@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'error_handling_service.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -161,39 +160,12 @@ class AppInitializationService {
       final garments = await _ordersDao!.getGarmentsByType(oldType.id);
 
       for (final garment in garments) {
-        // Update measurements to match new type
-        final updatedMeasurements = <String, String>{};
-
-        // Parse existing measurements from JSON
-        Map<String, String> existingMeasurements = {};
-        if (garment.measurements != null && garment.measurements!.isNotEmpty) {
-          try {
-            existingMeasurements = Map<String, String>.from(
-              jsonDecode(garment.measurements!),
-            );
-          } catch (e) {
-            // If parsing fails, start with empty map
-            existingMeasurements = {};
-          }
-        }
-
-        // Keep existing measurements that are still valid
-        for (final field in newType.measurementFields) {
-          if (existingMeasurements.containsKey(field)) {
-            updatedMeasurements[field] = existingMeasurements[field]!;
-          } else {
-            // Add default value for new fields
-            updatedMeasurements[field] = '';
-          }
-        }
-
-        // Update the garment with new type and cleaned measurements
+        // Update the garment with new type (measurements are now at order level)
         final updatedGarment = Garment(
           id: garment.id,
           orderId: garment.orderId,
           type: newType.toJson().toString(),
           quantity: garment.quantity,
-          measurements: jsonEncode(updatedMeasurements),
           notes: garment.notes,
           createdAt: garment.createdAt,
           updatedAt: garment.updatedAt,
@@ -227,7 +199,6 @@ class AppInitializationService {
             orderId: garment.orderId,
             type: otherType.toJson().toString(),
             quantity: garment.quantity,
-            measurements: jsonEncode(<String, String>{}), // Clear measurements
             notes: garment.notes,
             createdAt: garment.createdAt,
             updatedAt: garment.updatedAt,

@@ -87,6 +87,17 @@ class GarmentType {
     sortOrder: 8,
   );
 
+  // New built-in: Long Gown
+  static const GarmentType longGown = GarmentType(
+    id: 'long_gown',
+    name: 'long_gown',
+    displayName: 'Long Gown',
+    measurementFields: [],
+    measurementLabels: <String, String>{},
+    isBuiltIn: true,
+    sortOrder: 9,
+  );
+
   static const GarmentType kurtaTrouser = GarmentType(
     id: 'kurta_trouser',
     name: 'kurta_trouser',
@@ -116,6 +127,7 @@ class GarmentType {
     casualCoat,
     princeCoat,
     gownCoat,
+    longGown,
     waistcoat,
     kurtaTrouser,
   ];

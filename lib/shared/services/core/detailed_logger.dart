@@ -62,7 +62,11 @@ class DetailedLogger {
   }
 
   /// Log errors
-  static void error(String message, {Map<String, dynamic>? metadata, Object? exception}) {
+  static void error(
+    String message, {
+    Map<String, dynamic>? metadata,
+    Object? exception,
+  }) {
     _log('error', message, metadata: metadata, exception: exception);
   }
 
@@ -96,9 +100,8 @@ class DetailedLogger {
     if (!kDebugMode) return;
 
     final prefix = _logPrefixes[category] ?? '📝';
-    final timestamp = DateTime.now().toIso8601String().substring(11, 23);
-    final logMessage = '$prefix [$category.toUpperCase()] $message';
-    
+    final logMessage = '$prefix [${category.toUpperCase()}] $message';
+
     // Log to console
     developer.log(
       logMessage,
@@ -144,7 +147,10 @@ class DetailedLogger {
   /// Log method exit with timing
   static void methodExit(String methodName, {Map<String, dynamic>? result}) {
     final duration = PerformanceLogger.endTiming(methodName);
-    debug('Exiting $methodName (${duration.inMilliseconds}ms)', metadata: result);
+    debug(
+      'Exiting $methodName (${duration.inMilliseconds}ms)',
+      metadata: result,
+    );
   }
 
   /// Log database query with performance tracking
@@ -154,25 +160,35 @@ class DetailedLogger {
       if (rowCount != null) 'row_count': rowCount,
       if (duration != null) 'duration_ms': duration.inMilliseconds,
     };
-    
-    db('Query executed: ${query.length > 50 ? '${query.substring(0, 50)}...' : query}', 
-       metadata: metadata);
-    
+
+    db(
+      'Query executed: ${query.length > 50 ? '${query.substring(0, 50)}...' : query}',
+      metadata: metadata,
+    );
+
     if (duration != null) {
-      PerformanceLogger.logDatabaseOperation(query, duration, rowCount: rowCount);
+      PerformanceLogger.logDatabaseOperation(
+        query,
+        duration,
+        rowCount: rowCount,
+      );
     }
   }
 
   /// Log network request with performance tracking
-  static void netRequest(String endpoint, {int? bytesTransferred, Duration? duration}) {
+  static void netRequest(
+    String endpoint, {
+    int? bytesTransferred,
+    Duration? duration,
+  }) {
     final metadata = <String, dynamic>{
       'endpoint': endpoint,
       if (bytesTransferred != null) 'bytes_transferred': bytesTransferred,
       if (duration != null) 'duration_ms': duration.inMilliseconds,
     };
-    
+
     net('Request to $endpoint', metadata: metadata);
-    
+
     if (duration != null) {
       PerformanceLogger.logNetworkOperation(
         'Request to $endpoint',
@@ -189,7 +205,11 @@ class DetailedLogger {
   }
 
   /// Log state changes
-  static void stateChange(String stateName, dynamic oldValue, dynamic newValue) {
+  static void stateChange(
+    String stateName,
+    dynamic oldValue,
+    dynamic newValue,
+  ) {
     ui('State changed: $stateName from $oldValue to $newValue');
   }
 
@@ -220,7 +240,9 @@ class DetailedLogger {
 
   /// Log data flow events
   static void dataFlow(String direction, String dataType, {int? count}) {
-    sync('Data flow: $direction $dataType${count != null ? ' ($count items)' : ''}');
+    sync(
+      'Data flow: $direction $dataType${count != null ? ' ($count items)' : ''}',
+    );
   }
 
   /// Log configuration changes
@@ -235,11 +257,20 @@ class DetailedLogger {
 
   /// Log cache operations
   static void cache(String operation, String key, {dynamic value}) {
-    db('Cache $operation: $key${value != null ? ' (${value.runtimeType})' : ''}');
+    db(
+      'Cache $operation: $key${value != null ? ' (${value.runtimeType})' : ''}',
+    );
   }
 
   /// Log background task events
-  static void backgroundTask(String task, {String? status, Map<String, dynamic>? data}) {
-    systemEvent('Background task: $task${status != null ? ' - $status' : ''}', data: data);
+  static void backgroundTask(
+    String task, {
+    String? status,
+    Map<String, dynamic>? data,
+  }) {
+    systemEvent(
+      'Background task: $task${status != null ? ' - $status' : ''}',
+      data: data,
+    );
   }
 }

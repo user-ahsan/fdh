@@ -107,9 +107,9 @@ class SyncEngine {
       return;
     }
     _globalInProgress = true;
-    
+
     PerformanceLogger.startTiming('syncAll');
-    
+
     // Authentication guard
     final session = _sp.auth.currentSession;
     if (session == null) {
@@ -144,7 +144,7 @@ class SyncEngine {
     // Optionally persist a global cursor
     await _setCursor('sync_cursor_last_batch', batchStart);
     _globalInProgress = false;
-    
+
     PerformanceLogger.endTiming('syncAll', context: 'full sync completed');
   }
 
@@ -839,18 +839,11 @@ class SyncEngine {
         final String storedType = remoteType is String
             ? remoteType
             : jsonEncode(remoteType ?? '');
-        final dynamic remoteMeasurements = rg['measurements'];
-        final String? storedMeasurements = remoteMeasurements == null
-            ? null
-            : (remoteMeasurements is String
-                  ? remoteMeasurements
-                  : jsonEncode(remoteMeasurements));
         final garment = GarmentsCompanion(
           id: Value(gid),
           orderId: Value(localOrderId),
           type: Value(storedType),
           quantity: Value((rg['quantity'] as int?) ?? 1),
-          measurements: Value(storedMeasurements),
           notes: Value(rg['notes'] as String?),
           createdAt: Value(DateTime.parse(rg['created_at'] as String)),
           updatedAt: Value(DateTime.parse(rg['updated_at'] as String)),
@@ -877,22 +870,11 @@ class SyncEngine {
             typePayload = lg.type;
           }
 
-          // 'measurements' is JSONB in Supabase → send decoded JSON if possible
-          dynamic measurementsPayload;
-          if (lg.measurements != null) {
-            try {
-              measurementsPayload = jsonDecode(lg.measurements!);
-            } catch (_) {
-              measurementsPayload = null;
-            }
-          }
-
           final payload = <String, dynamic>{
             'order_id': remoteOrderId,
             'owner': uid,
             'type': typePayload,
             'quantity': lg.quantity,
-            'measurements': measurementsPayload,
             'notes': lg.notes,
             'created_at': lg.createdAt.toIso8601String(),
             'updated_at': lg.updatedAt.toIso8601String(),

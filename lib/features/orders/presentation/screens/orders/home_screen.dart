@@ -6,8 +6,9 @@ import '../../../data/db/app_database.dart' as app_db;
 import 'create_order_screen.dart';
 import 'order_detail_screen.dart';
 import '../../../../../shared/widgets/app_drawer.dart';
-import '../../../../../shared/services/core/settings_service.dart';
+import '../../../../../shared/services/core/detailed_logger.dart';
 import '../settings/settings_screen.dart';
+import '../../widgets/order_card_widget.dart';
 
 class HomeScreen extends HookConsumerWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -247,9 +248,16 @@ class HomeScreen extends HookConsumerWidget {
                   itemCount: filteredOrders.length,
                   itemBuilder: (context, index) {
                     final order = filteredOrders[index];
-                    return OrderCard(
+                    return OrderCardWidget(
                       order: order,
                       onTap: () {
+                        DetailedLogger.ui(
+                          'Order tapped from list',
+                          metadata: {
+                            'orderId': order.id,
+                            'orderNumber': order.orderNumber,
+                          },
+                        );
                         Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (context) =>
@@ -309,69 +317,6 @@ class HomeScreen extends HookConsumerWidget {
         child: const Icon(Icons.add),
       ),
     );
-  }
-}
-
-class OrderCard extends StatelessWidget {
-  final app_db.Order order;
-  final VoidCallback onTap;
-
-  const OrderCard({Key? key, required this.order, required this.onTap})
-    : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: ListTile(
-        onTap: onTap,
-        title: Text(
-          order.customerName,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(order.orderNumber),
-            Text(order.phone),
-            Text(
-              'Delivery: ${SettingsService.formatDate(order.deliveryDate)}',
-              style: TextStyle(
-                color: _isOverdue(order.deliveryDate) ? Colors.red : null,
-              ),
-            ),
-          ],
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _buildSyncStatusIcon(order.syncStatus),
-            const SizedBox(height: 4),
-            Text('Order items', style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
-        isThreeLine: true,
-      ),
-    );
-  }
-
-  Widget _buildSyncStatusIcon(String syncStatus) {
-    switch (syncStatus) {
-      case 'synced':
-        return const Icon(Icons.cloud_done, color: Colors.green, size: 16);
-      case 'syncing':
-        return const Icon(Icons.cloud_sync, color: Colors.blue, size: 16);
-      case 'failed':
-        return const Icon(Icons.cloud_off, color: Colors.red, size: 16);
-      default:
-        return const Icon(Icons.cloud_upload, color: Colors.orange, size: 16);
-    }
-  }
-
-  // Removed unused _formatDate; using SettingsService.formatDate
-
-  bool _isOverdue(DateTime deliveryDate) {
-    return deliveryDate.isBefore(DateTime.now());
   }
 }
 
@@ -440,9 +385,16 @@ class OrderSearchDelegate extends SearchDelegate<String> {
           itemCount: orders.length,
           itemBuilder: (context, index) {
             final order = orders[index];
-            return OrderCard(
+            return OrderCardWidget(
               order: order,
               onTap: () {
+                DetailedLogger.ui(
+                  'Order tapped from search',
+                  metadata: {
+                    'orderId': order.id,
+                    'orderNumber': order.orderNumber,
+                  },
+                );
                 Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (context) => OrderDetailScreen(orderId: order.id),

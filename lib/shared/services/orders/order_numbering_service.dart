@@ -8,6 +8,17 @@ class OrderNumberingService {
 
   OrderNumberingService(this._ordersDao, this._supabase);
 
+  // Set custom starting number for order sequence
+  Future<void> setCustomStartingNumber(int number) async {
+    try {
+      final currentYear = DateTime.now().year;
+      await SettingsService.setOrderStartCounterForYear(currentYear, number - 1);
+    } catch (e) {
+      // Log error but don't throw - this is not critical
+      print('Failed to set custom starting number: $e');
+    }
+  }
+
   // Generate order number with format: YYYY-N (no zero padding), counter resets per year
   Future<String> generateOrderNumber() async {
     try {

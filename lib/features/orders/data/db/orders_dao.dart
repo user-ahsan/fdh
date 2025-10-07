@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../../../shared/services/validation/input_validation_service.dart';
@@ -10,6 +11,18 @@ part 'orders_dao.g.dart';
 @DriftAccessor(tables: [Orders, Garments, Attachments, SyncLogs])
 class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   OrdersDao(super.db);
+
+  // Helper method to decode measurements from order
+  Map<String, String> decodeOrderMeasurements(Order order) {
+    if (order.measurements == null || order.measurements!.isEmpty) {
+      return <String, String>{};
+    }
+    try {
+      return Map<String, String>.from(jsonDecode(order.measurements!));
+    } catch (e) {
+      return <String, String>{};
+    }
+  }
 
   // Order CRUD operations
   Future<void> insertOrder(
@@ -93,7 +106,6 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       GarmentsCompanion(
         type: Value(garment.type),
         quantity: Value(garment.quantity),
-        measurements: Value(garment.measurements),
         notes: Value(garment.notes),
       ),
     );

@@ -245,6 +245,10 @@ class ExportImportService {
               deliveryDate: Value(order.deliveryDate),
               status: Value(order.status),
               notes: Value(order.notes),
+              measurements: Value(order.measurements),
+              total: Value(order.total),
+              paid: Value(order.paid),
+              remaining: Value(order.remaining),
               createdAt: Value(order.createdAt),
               updatedAt: Value(order.updatedAt),
               syncStatus: const Value('pending'),
@@ -257,16 +261,12 @@ class ExportImportService {
               final type = (g['type'] as String?) ?? 'unknown';
               final qv = g['quantity'];
               final quantity = qv is int ? qv : (qv is num ? qv.toInt() : 1);
-              final measurementsMap = g['measurements'] is Map
-                  ? g['measurements'] as Map
-                  : {};
               final notes = g['notes'] as String?;
               return GarmentsCompanion(
                 id: Value(id),
                 orderId: Value(order.id),
                 type: Value(type),
                 quantity: Value(quantity),
-                measurements: Value(jsonEncode(measurementsMap)),
                 notes: Value(notes),
               );
             }).toList(),
@@ -399,13 +399,7 @@ class ExportImportService {
     // Ensure quantity is int
     final q = json['quantity'];
     if (q is double) json['quantity'] = q.toInt();
-    // Ensure measurements is a map of string->string
-    final m = json['measurements'];
-    if (m is Map) {
-      final out = <String, String>{};
-      m.forEach((k, v) => out[k.toString()] = v.toString());
-      json['measurements'] = out;
-    }
+    // Measurements are now at order level, not garment level
     return json;
   }
 

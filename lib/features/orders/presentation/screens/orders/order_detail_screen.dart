@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -6,12 +5,12 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../../../shared/providers/providers.dart';
 import '../../../data/db/app_database.dart' as app_db;
 import '../../../../../shared/models/garment_type.dart';
-// Composite garments removed
 import '../../../../../shared/models/order_detail.dart';
 import 'create_order_screen.dart';
 import '../../../../printing/presentation/print_preview_screen.dart';
 import '../../../../../shared/services/core/settings_service.dart';
-// Removed unused image_attachment_service import
+import '../../../../../shared/services/core/detailed_logger.dart';
+import '../../../../../shared/widgets/measurement_display.dart';
 
 class OrderDetailScreen extends HookConsumerWidget {
   final String orderId;
@@ -170,6 +169,10 @@ class OrderDetailScreen extends HookConsumerWidget {
 
           // Garments
           _buildGarmentsSection(ref, order),
+          const SizedBox(height: 16),
+
+          // Measurements
+          _buildMeasurementsSection(ref, order),
           const SizedBox(height: 16),
 
           // Notes
@@ -437,33 +440,42 @@ class OrderDetailScreen extends HookConsumerWidget {
               const SizedBox(height: 4),
               Text(garment.notes!, style: const TextStyle(fontSize: 14)),
             ],
-            if (garment.measurements != null &&
-                garment.measurements!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              const Text(
-                'Measurements:',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 4),
-              ...Map<String, String>.from(
-                jsonDecode(garment.measurements!),
-              ).entries.map((entry) {
-                return Padding(
-                  padding: const EdgeInsets.only(left: 8.0, bottom: 2.0),
-                  child: Text(
-                    '${entry.key}: ${entry.value} inches',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                );
-              }),
-            ],
           ],
         ),
       ),
     );
   }
 
-  // Composite card removed
+  Widget _buildMeasurementsSection(WidgetRef ref, app_db.Order order) {
+    DetailedLogger.ui(
+      'Building measurements section',
+      metadata: {'orderId': order.id},
+    );
+
+    final measurements = ref
+        .read(ordersDaoProvider)
+        .decodeOrderMeasurements(order);
+
+    DetailedLogger.businessLogic(
+      'Order measurements loaded',
+      data: {
+        'orderId': order.id,
+        'measurementsCount': measurements.length,
+        'fields': measurements.keys.toList(),
+      },
+    );
+
+    if (measurements.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: MeasurementDisplay(measurements: measurements),
+      ),
+    );
+  }
 
   Widget _buildSyncStatusCard(app_db.Order order) {
     Color statusColor;

@@ -11,6 +11,7 @@ class Order {
   final DateTime deliveryDate;
   final String status;
   final String? notes;
+  final String? measurements;
   final double total;
   final double paid;
   final double remaining;
@@ -32,6 +33,7 @@ class Order {
     required this.deliveryDate,
     this.status = 'active',
     this.notes,
+    this.measurements,
     this.total = 0.0,
     this.paid = 0.0,
     this.remaining = 0.0,
@@ -83,6 +85,7 @@ class Order {
     DateTime? deliveryDate,
     String? status,
     String? notes,
+    String? measurements,
     double? total,
     double? paid,
     double? remaining,
@@ -104,6 +107,7 @@ class Order {
       deliveryDate: deliveryDate ?? this.deliveryDate,
       status: status ?? this.status,
       notes: notes ?? this.notes,
+      measurements: measurements ?? this.measurements,
       total: total ?? this.total,
       paid: paid ?? this.paid,
       remaining: remaining ?? this.remaining,
@@ -128,6 +132,7 @@ class Order {
       'delivery_date': deliveryDate.toIso8601String().split('T')[0],
       'status': status,
       'notes': notes,
+      'measurements': measurements,
       'total': total,
       'paid': paid,
       'remaining': remaining,
@@ -152,6 +157,7 @@ class Order {
       deliveryDate: DateTime.parse(json['delivery_date'] as String),
       status: json['status'] as String? ?? 'active',
       notes: json['notes'] as String?,
+      measurements: json['measurements'] as String?,
       total: (json['total'] as num?)?.toDouble() ?? 0.0,
       paid: (json['paid'] as num?)?.toDouble() ?? 0.0,
       remaining: (json['remaining'] as num?)?.toDouble() ?? 0.0,

@@ -1,8 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'dart:developer' as developer;
 
-import 'performance_logger.dart';
+import '../services/core/performance_logger.dart';
 
 class PerformanceMonitor extends StatefulWidget {
   const PerformanceMonitor({Key? key}) : super(key: key);
@@ -55,7 +54,7 @@ class _PerformanceMonitorState extends State<PerformanceMonitor> {
               color: Colors.white,
             ),
           ),
-          
+
           if (_isVisible) ...[
             const SizedBox(height: 10),
             Container(
@@ -102,7 +101,7 @@ class _PerformanceMonitorState extends State<PerformanceMonitor> {
                       final count = data['count'] as int;
                       final maxMs = data['max_ms'] as int;
                       final minMs = data['min_ms'] as int;
-                      
+
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 2),
                         child: Column(
@@ -148,22 +147,14 @@ class _PerformanceMonitorState extends State<PerformanceMonitor> {
 /// Debug-only performance overlay that can be added to any screen
 class PerformanceOverlay extends StatelessWidget {
   final Widget child;
-  
-  const PerformanceOverlay({
-    Key? key,
-    required this.child,
-  }) : super(key: key);
+
+  const PerformanceOverlay({Key? key, required this.child}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     if (!kDebugMode) return child;
-    
-    return Stack(
-      children: [
-        child,
-        const PerformanceMonitor(),
-      ],
-    );
+
+    return Stack(children: [child, const PerformanceMonitor()]);
   }
 }
 

@@ -11,6 +11,7 @@ class Orders extends Table {
   DateTimeColumn get deliveryDate => dateTime()();
   TextColumn get status => text().withDefault(const Constant('active'))();
   TextColumn get notes => text().nullable()();
+  TextColumn get measurements => text().nullable()();
   RealColumn get total => real().withDefault(const Constant(0))();
   RealColumn get paid => real().withDefault(const Constant(0))();
   RealColumn get remaining => real().withDefault(const Constant(0))();
@@ -30,7 +31,6 @@ class Garments extends Table {
   TextColumn get orderId => text().references(Orders, #id)();
   TextColumn get type => text()();
   IntColumn get quantity => integer().withDefault(const Constant(1))();
-  TextColumn get measurements => text().nullable()();
   TextColumn get notes => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();

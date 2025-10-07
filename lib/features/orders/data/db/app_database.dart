@@ -17,7 +17,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase._internal() : super(openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -64,6 +64,14 @@ class AppDatabase extends _$AppDatabase {
         await m.issueCustomQuery(
           "ALTER TABLE attachments ADD COLUMN retry_count INTEGER DEFAULT 0",
         );
+      }
+      if (from < 4) {
+        // Move measurements from garments to orders table
+        await m.issueCustomQuery(
+          "ALTER TABLE orders ADD COLUMN measurements TEXT",
+        );
+        // Note: Existing orders will have null measurements, which is fine
+        // Existing garment measurements are not migrated as they're now order-level
       }
     },
     beforeOpen: (details) async {

@@ -278,6 +278,7 @@ class SyncService {
         'delivery_date': order.deliveryDate.toIso8601String().split('T')[0],
         'status': order.status,
         'notes': order.notes,
+        'measurements': order.measurements,
         'total': cappedTotal,
         'paid': cappedPaid,
         'remaining': cappedRemaining,
@@ -286,7 +287,6 @@ class SyncService {
               (g) => {
                 'type': g.type,
                 'quantity': g.quantity,
-                'measurements': g.measurements,
                 'notes': g.notes,
               },
             )

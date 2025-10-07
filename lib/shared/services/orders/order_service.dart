@@ -25,26 +25,34 @@ class OrderService {
     double total = 0.0,
     double paid = 0.0,
     List<models.Garment> garments = const [],
+    Map<String, String> measurements = const {},
   }) async {
-    DetailedLogger.methodEntry('createOrder', params: {
-      'customerName': customerName,
-      'phone': phone,
-      'address': address,
-      'deliveryDate': deliveryDate.toIso8601String(),
-      'total': total,
-      'paid': paid,
-      'garmentsCount': garments.length,
-      'notes': notes,
-    });
-
-    try {
-      DetailedLogger.businessLogic('Creating new order', data: {
-        'customer': customerName,
+    DetailedLogger.methodEntry(
+      'createOrder',
+      params: {
+        'customerName': customerName,
         'phone': phone,
+        'address': address,
+        'deliveryDate': deliveryDate.toIso8601String(),
         'total': total,
         'paid': paid,
-        'garments': garments.length,
-      });
+        'garmentsCount': garments.length,
+        'notes': notes,
+        'measurementsCount': measurements.length,
+      },
+    );
+
+    try {
+      DetailedLogger.businessLogic(
+        'Creating new order',
+        data: {
+          'customer': customerName,
+          'phone': phone,
+          'total': total,
+          'paid': paid,
+          'garments': garments.length,
+        },
+      );
 
       // Generate order number
       PerformanceLogger.startTiming('generateOrderNumber');
@@ -61,24 +69,30 @@ class OrderService {
       // Log garment details
       for (int i = 0; i < garments.length; i++) {
         final garment = garments[i];
-        DetailedLogger.businessLogic('Garment $i details', data: {
-          'type': garment.type.name,
-          'quantity': garment.quantity,
-          'measurements': garment.measurements,
-          'notes': garment.notes,
-        });
+        DetailedLogger.businessLogic(
+          'Garment $i details',
+          data: {
+            'type': garment.type.name,
+            'quantity': garment.quantity,
+            'measurements': garment.measurements,
+            'notes': garment.notes,
+          },
+        );
       }
 
       // Ensure schema up-to-date, then save to database
       PerformanceLogger.startTiming('ensureSchemaUpToDate');
       await AppDatabase.instance.ensureSchemaUpToDate();
       PerformanceLogger.endTiming('ensureSchemaUpToDate');
-      
-      DetailedLogger.db('Saving order to local database', metadata: {
-        'orderId': orderId,
-        'orderNumber': orderNumber,
-        'garmentsCount': garments.length,
-      });
+
+      DetailedLogger.db(
+        'Saving order to local database',
+        metadata: {
+          'orderId': orderId,
+          'orderNumber': orderNumber,
+          'garmentsCount': garments.length,
+        },
+      );
 
       PerformanceLogger.startTiming('insertOrder');
       await _ordersDao.insertOrder(
@@ -92,6 +106,9 @@ class OrderService {
           deliveryDate: Value(deliveryDate),
           status: const Value('active'),
           notes: Value(notes),
+          measurements: Value(
+            measurements.isNotEmpty ? jsonEncode(measurements) : null,
+          ),
           total: Value(total),
           paid: Value(paid),
           remaining: Value(total - paid),
@@ -108,7 +125,6 @@ class OrderService {
                 orderId: Value(orderId),
                 type: Value(g.type.name),
                 quantity: Value(g.quantity),
-                measurements: Value(jsonEncode(g.measurements)),
                 notes: Value(g.notes),
                 createdAt: Value(now),
                 updatedAt: Value(now),
@@ -116,8 +132,11 @@ class OrderService {
             )
             .toList(),
       );
-      PerformanceLogger.endTiming('insertOrder', context: '${garments.length} garments');
-      
+      PerformanceLogger.endTiming(
+        'insertOrder',
+        context: '${garments.length} garments',
+      );
+
       DetailedLogger.success('Order saved to local database successfully');
 
       // Temporary attachments are persisted by UI right after order creation.
@@ -129,26 +148,38 @@ class OrderService {
       DetailedLogger.success('Background sync scheduled');
 
       // Return the created order
-      DetailedLogger.db('Retrieving created order', metadata: {'orderId': orderId});
+      DetailedLogger.db(
+        'Retrieving created order',
+        metadata: {'orderId': orderId},
+      );
       final createdOrder = await _ordersDao.getOrderById(orderId);
-      DetailedLogger.success('Order created successfully: ${createdOrder?.orderNumber}');
-      
-      DetailedLogger.methodExit('createOrder', result: {
-        'orderId': orderId,
-        'orderNumber': orderNumber,
-        'customerName': customerName,
-        'garmentsCount': garments.length,
-        'total': total,
-        'paid': paid,
-      });
-      
+      DetailedLogger.success(
+        'Order created successfully: ${createdOrder?.orderNumber}',
+      );
+
+      DetailedLogger.methodExit(
+        'createOrder',
+        result: {
+          'orderId': orderId,
+          'orderNumber': orderNumber,
+          'customerName': customerName,
+          'garmentsCount': garments.length,
+          'total': total,
+          'paid': paid,
+        },
+      );
+
       return createdOrder!;
     } catch (e) {
-      DetailedLogger.error('Failed to create order: $e', exception: e, metadata: {
-        'customerName': customerName,
-        'phone': phone,
-        'garmentsCount': garments.length,
-      });
+      DetailedLogger.error(
+        'Failed to create order: $e',
+        exception: e,
+        metadata: {
+          'customerName': customerName,
+          'phone': phone,
+          'garmentsCount': garments.length,
+        },
+      );
       DetailedLogger.methodExit('createOrder', result: {'error': e.toString()});
       rethrow;
     }
@@ -195,48 +226,62 @@ class OrderService {
     double total = 0.0,
     double paid = 0.0,
     List<models.Garment> garments = const [],
+    Map<String, String>? measurements,
   }) async {
-    DetailedLogger.methodEntry('updateOrder', params: {
-      'orderId': orderId,
-      'customerName': customerName,
-      'phone': phone,
-      'address': address,
-      'deliveryDate': deliveryDate.toIso8601String(),
-      'total': total,
-      'paid': paid,
-      'garmentsCount': garments.length,
-      'notes': notes,
-    });
+    DetailedLogger.methodEntry(
+      'updateOrder',
+      params: {
+        'orderId': orderId,
+        'customerName': customerName,
+        'phone': phone,
+        'address': address,
+        'deliveryDate': deliveryDate.toIso8601String(),
+        'total': total,
+        'paid': paid,
+        'garmentsCount': garments.length,
+        'notes': notes,
+        'measurementsCount': measurements?.length ?? 0,
+      },
+    );
 
     try {
       final now = DateTime.now().toUtc();
 
       // Get existing order
-      DetailedLogger.db('Retrieving existing order', metadata: {'orderId': orderId});
+      DetailedLogger.db(
+        'Retrieving existing order',
+        metadata: {'orderId': orderId},
+      );
       final existingOrder = await _ordersDao.getOrderById(orderId);
       if (existingOrder == null) {
         DetailedLogger.error('Order not found', metadata: {'orderId': orderId});
         throw Exception('Order not found');
       }
 
-      DetailedLogger.businessLogic('Updating existing order', data: {
-        'existingOrderNumber': existingOrder.orderNumber,
-        'existingCustomer': existingOrder.customerName,
-        'newCustomer': customerName,
-        'existingTotal': existingOrder.total,
-        'newTotal': total,
-        'garmentsCount': garments.length,
-      });
+      DetailedLogger.businessLogic(
+        'Updating existing order',
+        data: {
+          'existingOrderNumber': existingOrder.orderNumber,
+          'existingCustomer': existingOrder.customerName,
+          'newCustomer': customerName,
+          'existingTotal': existingOrder.total,
+          'newTotal': total,
+          'garmentsCount': garments.length,
+        },
+      );
 
       // Log garment changes
       for (int i = 0; i < garments.length; i++) {
         final garment = garments[i];
-        DetailedLogger.businessLogic('Updated garment $i', data: {
-          'type': garment.type.name,
-          'quantity': garment.quantity,
-          'measurements': garment.measurements,
-          'notes': garment.notes,
-        });
+        DetailedLogger.businessLogic(
+          'Updated garment $i',
+          data: {
+            'type': garment.type.name,
+            'quantity': garment.quantity,
+            'measurements': garment.measurements,
+            'notes': garment.notes,
+          },
+        );
       }
 
       // Update order
@@ -252,6 +297,11 @@ class OrderService {
           deliveryDate: Value(deliveryDate),
           status: Value(existingOrder.status),
           notes: Value(notes),
+          measurements: Value(
+            measurements != null && measurements.isNotEmpty
+                ? jsonEncode(measurements)
+                : null,
+          ),
           total: Value(total),
           paid: Value(paid),
           remaining: Value(total - paid),
@@ -265,15 +315,18 @@ class OrderService {
       PerformanceLogger.endTiming('updateOrder', context: 'order $orderId');
 
       // Update garments
-      DetailedLogger.db('Deleting existing garments', metadata: {'orderId': orderId});
+      DetailedLogger.db(
+        'Deleting existing garments',
+        metadata: {'orderId': orderId},
+      );
       PerformanceLogger.startTiming('deleteGarmentsForOrder');
       await _ordersDao.deleteGarmentsForOrder(orderId);
       PerformanceLogger.endTiming('deleteGarmentsForOrder');
 
-      DetailedLogger.db('Inserting updated garments', metadata: {
-        'orderId': orderId,
-        'garmentsCount': garments.length,
-      });
+      DetailedLogger.db(
+        'Inserting updated garments',
+        metadata: {'orderId': orderId, 'garmentsCount': garments.length},
+      );
       PerformanceLogger.startTiming('insertUpdatedGarments');
       for (final garment in garments) {
         await _ordersDao.insertGarment(
@@ -282,38 +335,52 @@ class OrderService {
             orderId: Value(orderId),
             type: Value(garment.type.name),
             quantity: Value(garment.quantity),
-            measurements: Value(jsonEncode(garment.measurements)),
             notes: Value(garment.notes),
           ),
         );
       }
-      PerformanceLogger.endTiming('insertUpdatedGarments', context: '${garments.length} garments');
+      PerformanceLogger.endTiming(
+        'insertUpdatedGarments',
+        context: '${garments.length} garments',
+      );
 
       // Trigger sync
       DetailedLogger.sync('Triggering sync for updated order');
       await _syncService.syncPendingOrders();
 
       // Return updated order
-      DetailedLogger.db('Retrieving updated order', metadata: {'orderId': orderId});
+      DetailedLogger.db(
+        'Retrieving updated order',
+        metadata: {'orderId': orderId},
+      );
       final updatedOrder = await _ordersDao.getOrderById(orderId);
-      
-      DetailedLogger.success('Order updated successfully: ${updatedOrder?.orderNumber}');
-      DetailedLogger.methodExit('updateOrder', result: {
-        'orderId': orderId,
-        'orderNumber': updatedOrder?.orderNumber,
-        'customerName': customerName,
-        'garmentsCount': garments.length,
-        'total': total,
-        'paid': paid,
-      });
-      
+
+      DetailedLogger.success(
+        'Order updated successfully: ${updatedOrder?.orderNumber}',
+      );
+      DetailedLogger.methodExit(
+        'updateOrder',
+        result: {
+          'orderId': orderId,
+          'orderNumber': updatedOrder?.orderNumber,
+          'customerName': customerName,
+          'garmentsCount': garments.length,
+          'total': total,
+          'paid': paid,
+        },
+      );
+
       return updatedOrder!;
     } catch (e) {
-      DetailedLogger.error('Failed to update order: $e', exception: e, metadata: {
-        'orderId': orderId,
-        'customerName': customerName,
-        'garmentsCount': garments.length,
-      });
+      DetailedLogger.error(
+        'Failed to update order: $e',
+        exception: e,
+        metadata: {
+          'orderId': orderId,
+          'customerName': customerName,
+          'garmentsCount': garments.length,
+        },
+      );
       DetailedLogger.methodExit('updateOrder', result: {'error': e.toString()});
       rethrow;
     }

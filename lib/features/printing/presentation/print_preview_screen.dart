@@ -1,0 +1,279 @@
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../../shared/models/order_detail.dart';
+import '../domain/printers/pdf_printer.dart';
+import '../domain/printers/printer_interface.dart';
+
+class PrintPreviewScreen extends HookConsumerWidget {
+  final OrderDetail order;
+  final String printType; // 'customer_receipt' or 'tailor_sheet'
+
+  const PrintPreviewScreen({
+    super.key,
+    required this.order,
+    required this.printType,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final printer = useMemoized(() => PdfPrinter(), []);
+    final pdfBytes = useState<Uint8List?>(null);
+    final isLoading = useState(true);
+    final error = useState<String?>(null);
+
+    useEffect(() {
+      _generatePdf(printer, pdfBytes, isLoading, error);
+      return null;
+    }, []);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_getTitle()),
+        actions: [
+          if (pdfBytes.value != null) ...[
+            IconButton(
+              icon: const Icon(Icons.print),
+              onPressed: () => _printPdf(context, printer, pdfBytes.value!),
+              tooltip: 'Print PDF',
+            ),
+            IconButton(
+              icon: const Icon(Icons.save),
+              onPressed: () => _savePdf(context, printer, pdfBytes.value!),
+              tooltip: 'Save PDF',
+            ),
+            IconButton(
+              icon: const Icon(Icons.share),
+              onPressed: () => _sharePdf(context, pdfBytes.value!),
+              tooltip: 'Share PDF',
+            ),
+          ],
+        ],
+      ),
+      body: _buildBody(context, pdfBytes.value, isLoading.value, error.value),
+    );
+  }
+
+  String _getTitle() {
+    switch (printType) {
+      case 'customer_receipt':
+        return 'Customer Receipt Preview';
+      case 'tailor_sheet':
+        return 'Tailor Job Sheet Preview';
+      default:
+        return 'Print Preview';
+    }
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    Uint8List? pdfBytes,
+    bool isLoading,
+    String? error,
+  ) {
+    if (isLoading) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Generating PDF...'),
+          ],
+        ),
+      );
+    }
+
+    if (error != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error, size: 64, color: Colors.red),
+            const SizedBox(height: 16),
+            Text(
+              'Error generating PDF',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              error,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Go Back'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (pdfBytes == null) {
+      return const Center(child: Text('No PDF data available'));
+    }
+
+    return Column(
+      children: [
+        // Action buttons
+        Container(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _printPdf(context, PdfPrinter(), pdfBytes),
+                  icon: const Icon(Icons.print),
+                  label: const Text('Print'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _savePdf(context, PdfPrinter(), pdfBytes),
+                  icon: const Icon(Icons.save),
+                  label: const Text('Save'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _sharePdf(context, pdfBytes),
+                  icon: const Icon(Icons.share),
+                  label: const Text('Share'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // PDF preview
+        Expanded(
+          child: PdfPreview(
+            build: (format) => pdfBytes,
+            allowPrinting: true,
+            allowSharing: true,
+            canChangePageFormat: false,
+            canChangeOrientation: false,
+            canDebug: false,
+            pdfFileName: _getFileName(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _generatePdf(
+    PrinterInterface printer,
+    ValueNotifier<Uint8List?> pdfBytes,
+    ValueNotifier<bool> isLoading,
+    ValueNotifier<String?> error,
+  ) async {
+    try {
+      isLoading.value = true;
+      error.value = null;
+
+      Uint8List bytes;
+      switch (printType) {
+        case 'customer_receipt':
+          bytes = await printer.generateCustomerPdf(order);
+          break;
+        case 'tailor_sheet':
+          bytes = await printer.generateTailorPdf(order);
+          break;
+        default:
+          throw Exception('Unknown print type: $printType');
+      }
+
+      pdfBytes.value = bytes;
+    } catch (e) {
+      error.value = e.toString();
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  Future<void> _printPdf(
+    BuildContext context,
+    PrinterInterface printer,
+    Uint8List pdfBytes,
+  ) async {
+    try {
+      await printer.printPdf(pdfBytes);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error printing PDF: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _savePdf(
+    BuildContext context,
+    PrinterInterface printer,
+    Uint8List pdfBytes,
+  ) async {
+    try {
+      final filename = _getFileName();
+      final filePath = await printer.savePdfToFile(pdfBytes, filename);
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('PDF saved to: $filePath'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error saving PDF: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _sharePdf(BuildContext context, Uint8List pdfBytes) async {
+    try {
+      final filename = _getFileName();
+      await Share.shareXFiles([
+        XFile.fromData(pdfBytes, name: filename, mimeType: 'application/pdf'),
+      ], text: 'Order ${order.orderNumber} - ${_getTitle()}');
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error sharing PDF: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  String _getFileName() {
+    final timestamp = DateTime.now().toIso8601String().split('T').first;
+    switch (printType) {
+      case 'customer_receipt':
+        return 'receipt_${order.orderNumber}_$timestamp.pdf';
+      case 'tailor_sheet':
+        return 'jobsheet_${order.orderNumber}_$timestamp.pdf';
+      default:
+        return 'document_${order.orderNumber}_$timestamp.pdf';
+    }
+  }
+}

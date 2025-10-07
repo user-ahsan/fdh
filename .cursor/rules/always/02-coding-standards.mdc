@@ -1,0 +1,30 @@
+---
+alwaysApply: true
+---
+
+# Coding Standards and Architecture
+
+- Follow Effective Dart and `docs/flutter-rules-template.md`.
+- Production-only code: no `print`, `debugPrint`, `// TODO`, or ad-hoc debugging helpers.
+- Strong typing mandatory: avoid `dynamic`; prefer explicit types; use `final` where possible.
+- State management: Riverpod only; expose business logic via providers; do not introduce alternative patterns.
+- Persistence: Use Drift DAOs in `lib/src/db/`; do not embed raw SQL in UI; keep queries typed and centralized.
+- Services: Place business logic (sync, printing, exports) under `lib/src/services/`; keep UI declarative and side-effect free.
+- Widgets: Compose small widgets; extract large `build()` logic into private widgets; use `const` constructors where possible; avoid heavy work in `build()`.
+- Lists: Prefer `ListView.builder` and pagination/streaming as appropriate.
+- Errors: Wrap async operations in `try/catch`; handle `Stream` errors via `onError` and guarded listeners; surface user-friendly messages when in UI scope.
+- Comments: Add concise comments only for non-obvious logic; no trailing or placeholder comments.
+
+# Coding Standards and Architecture
+
+- Follow Effective Dart and `docs/flutter-rules-template.md`.
+- Production-only code: no `print`, `debugPrint`, `// TODO`, or ad-hoc debugging helpers.
+- Strong typing mandatory: avoid `dynamic`; prefer explicit types; use `final` where possible.
+- State management: Riverpod only; expose business logic via providers; do not introduce alternative patterns.
+- Persistence: Use Drift DAOs in `lib/src/db/`; do not embed raw SQL in UI; keep queries typed and centralized.
+- Services: Place business logic (sync, printing, exports) under `lib/src/services/`; keep UI declarative and side-effect free.
+- Widgets: Compose small widgets; extract large `build()` logic into private widgets; use `const` constructors where possible; avoid heavy work in `build()`.
+- Lists: Prefer `ListView.builder` and pagination/streaming as appropriate.
+- Errors: Wrap async operations in `try/catch`; handle `Stream` errors via `onError` and guarded listeners; surface user-friendly messages when in UI scope.
+- Comments: Add concise comments only for non-obvious logic; no trailing or placeholder comments.
+

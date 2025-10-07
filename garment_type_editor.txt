@@ -1,0 +1,149 @@
+{
+  "screen": {
+    "name": "Garment Types & Measurements",
+    "location": "Tools",
+    "features": [
+      "List built-in and custom garment types together",
+      "Built-ins are not deletable but can be deactivated and overridden for labels/fields",
+      "Create/edit custom types: name, display name, active toggle, sort order",
+      "Manage measurement fields per type: add/remove/reorder fields, edit per-field label",
+      "Live preview of garment type measurements using MeasurementFieldsEditor",
+      "Persist to local Drift GarmentTypes table; merge with built-ins via Riverpod provider",
+      "Navigation: ListTile in ToolsScreen links to management screen"
+    ]
+  },
+  "data_layer": {
+    "drift_table": {
+      "name": "GarmentTypes",
+      "fields": [
+        "id (text, PK)",
+        "name (text, unique)",
+        "displayName (text)",
+        "measurementFields (text JSON string)",
+        "measurementLabels (text JSON string)",
+        "isBuiltIn (bool, default false)",
+        "isActive (bool, default true)",
+        "sortOrder (int, default 0)",
+        "updatedAt (dateTime)"
+      ]
+    },
+    "dao": {
+      "file": "lib/features/orders/data/dao/garment_types_dao.dart",
+      "methods": [
+        "watchAll()",
+        "insertOrUpdate(GarmentType)",
+        "deleteCustom(id)",
+        "setActive(id, bool)",
+        "reorder(List)",
+        "JSON (de)serialization helpers"
+      ],
+      "uniqueness": "Checks on name/id"
+    },
+    "providers": [
+      {
+        "file": "lib/shared/providers/providers.dart",
+        "add": [
+          "garmentTypesDaoProvider",
+          "garmentTypesProvider (streams customs from DAO, merges with GarmentType.builtInValues, applies overrides by id/name, filters by isActive, sorts by sortOrder)"
+        ]
+      }
+    ]
+  },
+  "validation_and_ux": {
+    "field_key_uniqueness": true,
+    "non_empty_name_displayName": true,
+    "confirm_on_delete_customs_only": true,
+    "built_in_deactivation": true,
+    "optimistic_saves": true,
+    "error_handling": "SnackBar",
+    "out_of_scope": [
+      "composite groups",
+      "order screens",
+      "printing",
+      "export/import",
+      "sync changes"
+    ]
+  },
+  "garments_editing_screen": {
+    "features": [
+      "List and search garment types (built-in + custom), with active status and sort order",
+      "Create new garment type; edit name, displayName, isActive, sortOrder",
+      "Edit measurement schema per type: add/remove fields (string keys), reorder fields (drag handle), edit per-field label (stored in measurementLabels[fieldKey])",
+      "Built-in protections: built-ins cannot be deleted; can be deactivated; can be overridden for labels/fields via custom entry with same id/name (merge logic in provider)",
+      "Live preview: embedded preview using MeasurementFieldsEditor with current schema",
+      "Persistence: Save to local Drift; auto-updates the provider stream; optimistic UI",
+      "Safety: unsaved-change prompt on navigate away; confirmation on destructive actions"
+    ]
+  },
+  "files_and_code_to_edit": [
+    {
+      "file": "lib/features/orders/presentation/screens/garments/garment_type_management_screen.dart",
+      "description": "New screen as HookConsumerWidget with list of types from garmentTypesProvider, FAB 'Add type', type editor (TextField for name, displayName, Switch for isActive, numeric for sortOrder), measurement editor (reorderable list, per-row label editor, add/remove field, validations), preview section using MeasurementFieldsEditor, save/delete actions wired to DAO"
+    },
+    {
+      "file": "lib/features/orders/presentation/screens/tools/tools_screen.dart",
+      "description": "Add ListTile 'Garment Types & Measurements' that Navigator.pushes to GarmentTypeManagementScreen"
+    },
+    {
+      "file": "lib/features/orders/data/db/drift_tables.dart",
+      "description": "Add class GarmentTypes extends Table with specified fields"
+    },
+    {
+      "file": "lib/features/orders/data/dao/garment_types_dao.dart",
+      "description": "Implement DAO methods for garment types"
+    },
+    {
+      "file": "lib/shared/providers/providers.dart",
+      "description": "Add garmentTypesDaoProvider and garmentTypesProvider"
+    },
+    {
+      "file": "lib/shared/models/garment_type.dart",
+      "description": "Ensure isActive, sortOrder, measurementFields, measurementLabels are used by UI and DAO"
+    }
+  ],
+  "reusable_widgets": [
+    "Field row editor (key + label + drag handle + delete)",
+    "Confirm dialog utility"
+  ],
+  "notes": [
+    "No new packages",
+    "No config changes",
+    "No platform/build edits",
+    "Riverpod only for state"
+  ],
+  "done_in_gament_type-tweaks.txt": [
+    "UI/UX → Tools → Garment Types Management (lines 45–51): implemented screen with list/edit/create, built-ins locked for deletion, active toggle, label/order edits, add new type, preview, persist to GarmentTypes, merge with built-ins",
+    "State Management and Services → Providers (lines 80–83): garmentTypesProvider implemented; garmentGroupsProvider not in scope yet (leave pending)",
+    "DAO Additions (lines 84–87): garmentTypesDao implemented; ordersDao group methods pending",
+    "Data Model Changes → Custom Garment Types (lines 37–41): local Drift GarmentTypes table created; merge logic on read; measurements shape unchanged"
+  ],
+  "pending_in_gament_type-tweaks.txt": [
+    "Composite grouping for garments (lines 33–36)",
+    "Create Order screen changes (lines 53–63)",
+    "Order Detail screen grouping and inline edits (lines 64–70)",
+    "Printing job-sheet grouping (lines 71–74)",
+    "Export/Import adjustments for garment_types (lines 96–99)",
+    "Sync payload adjustments (lines 93–95)",
+    "Alterations flow, revisions, and tests (remaining sections)"
+  ],
+  "supabase_check": {
+    "tables": [
+      "public.garment_types (fields: display_name, measurement_fields, measurement_labels, is_built_in, is_active, sort_order)",
+      "public.garments",
+      "public.orders",
+      "public.sync_logs",
+      "public.user_settings",
+      "public.app_settings"
+    ],
+    "storage": {
+      "buckets": 1,
+      "objects": 20
+    },
+    "implication": "Cloud garment_types table is compatible with local model; for this milestone, persist locally first; sync/export can be added later"
+  },
+  "clarification_needed": {
+    "built_ins": "Proceed with deactivation unless hard delete is preferred",
+    "secondary_label": "If additional secondary label per field (e.g., bilingual) is needed, confirm if measurementAltLabels: Map<String, String> should be added"
+  },
+  "summary": "Planned and scoped the Garment Types & Measurements screen with create/edit of types and measurement fields, built-in protections, live preview, and local Drift persistence with Riverpod provider merge. Identified exact files to add/update. Marked done items for the screen and data/provider foundation; left grouping, order screens, printing, and sync/export as pending. Verified Supabase has public.garment_types and storage; cloud sync to be integrated later."
+}

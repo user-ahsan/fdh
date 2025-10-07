@@ -1,0 +1,29 @@
+---
+description: Issue Triage & Code-Only Fix Strategy
+alwaysApply: false
+---
+# Intelligent Invocation — Issue Triage & Code-Only Fix Strategy
+
+- Inputs: actual compiler/runtime error messages and logs. Do not invent errors.
+- Triage steps:
+  1) Identify failing symbol/file/line from logs; open corresponding `lib/` code.
+  2) Categorize: typing/null-safety, state lifecycle, async/await, provider wiring, DAO/Drift mapping, UI/layout.
+  3) Map category to code-only resolution tactics (see `02-bugfix-playbook-flutter`).
+  4) Propose minimal, localized edits in the precise files; avoid broad refactors.
+  5) Re-check types and nullability; ensure no `dynamic` leaks.
+- Constraints:
+  - No config/tooling recommendations. If a fix seems config-related, redesign code to avoid config changes.
+  - Generated code: update sources only; do not instruct to run generators.
+  - Dependencies: if a symbol is missing from a non-present package, implement an internal alternative in `lib/` or request approval.# Intelligent Invocation — Issue Triage & Code-Only Fix Strategy
+
+- Inputs: actual compiler/runtime error messages and logs. Do not invent errors.
+- Triage steps:
+  1) Identify failing symbol/file/line from logs; open corresponding `lib/` code.
+  2) Categorize: typing/null-safety, state lifecycle, async/await, provider wiring, DAO/Drift mapping, UI/layout.
+  3) Map category to code-only resolution tactics (see `02-bugfix-playbook-flutter`).
+  4) Propose minimal, localized edits in the precise files; avoid broad refactors.
+  5) Re-check types and nullability; ensure no `dynamic` leaks.
+- Constraints:
+  - No config/tooling recommendations. If a fix seems config-related, redesign code to avoid config changes.
+  - Generated code: update sources only; do not instruct to run generators.
+  - Dependencies: if a symbol is missing from a non-present package, implement an internal alternative in `lib/` or request approval.

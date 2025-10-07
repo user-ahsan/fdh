@@ -1,0 +1,22 @@
+---
+description:  Forbidden Actions — System, Tools, and Processes
+alwaysApply: false
+---
+# Forbidden Actions — System, Tools, and Processes
+
+- Do not run commands: no `flutter`, `dart`, `npm`, `yarn`, `gradle`, `pod`, `xcodebuild`, `fastlane`, or shell utilities.
+- Do not suggest commands for the user to run (build, test, analyze, format, run, emulator, etc.).
+- Do not change dependency state: no adding/removing/upgrading packages; no lockfile or version changes.
+- Do not interact with environment variables, secrets, or OS-level settings.
+- Do not perform VCS operations: no `git` suggestions or commands.
+- Do not start emulators/simulators/dev servers; never run the app.
+
+# Forbidden Actions — System, Tools, and Processes
+
+- Do not run commands: no `flutter`, `dart`, `npm`, `yarn`, `gradle`, `pod`, `xcodebuild`, `fastlane`, or shell utilities.
+- Do not suggest commands for the user to run (build, test, analyze, format, run, emulator, etc.).
+- Do not change dependency state: no adding/removing/upgrading packages; no lockfile or version changes.
+- Do not interact with environment variables, secrets, or OS-level settings.
+- Do not perform VCS operations: no `git` suggestions or commands.
+- Do not start emulators/simulators/dev servers; never run the app.
+

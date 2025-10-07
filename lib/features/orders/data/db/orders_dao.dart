@@ -1,0 +1,471 @@
+import 'package:drift/drift.dart';
+
+import '../../../../shared/services/validation/input_validation_service.dart';
+import 'app_database.dart';
+import 'drift_tables.dart';
+
+part 'orders_dao.g.dart';
+
+@DriftAccessor(tables: [Orders, Garments, Attachments, SyncLogs])
+class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
+  OrdersDao(super.db);
+
+  // Order CRUD operations
+  Future<void> insertOrder(
+    OrdersCompanion order,
+    List<GarmentsCompanion> garments,
+  ) async {
+    await transaction(() async {
+      await into(orders).insert(order);
+      for (final garment in garments) {
+        await into(this.garments).insert(garment);
+      }
+    });
+  }
+
+  Future<void> updateOrder(OrdersCompanion order) async {
+    await (update(
+      orders,
+    )..where((o) => o.id.equals(order.id.value))).write(order);
+  }
+
+  Future<void> deleteOrder(String orderId) async {
+    final validatedId = InputValidationService.validateOrderId(orderId);
+    await db.safeExecute(() async {
+      await transaction(() async {
+        await (delete(orders)..where((o) => o.id.equals(validatedId))).go();
+      });
+    });
+  }
+
+  Future<void> markOrderDeleted(String orderId) async {
+    final validatedId = InputValidationService.validateOrderId(orderId);
+    await db.safeExecute(() async {
+      await (update(orders)..where((o) => o.id.equals(validatedId))).write(
+        OrdersCompanion(deleted: const Value(true)),
+      );
+    });
+  }
+
+  Future<void> markOrderComplete(String orderId) async {
+    final validatedId = InputValidationService.validateOrderId(orderId);
+    await db.safeExecute(() async {
+      await (update(orders)..where((o) => o.id.equals(validatedId))).write(
+        OrdersCompanion(
+          status: const Value('completed'),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+    });
+  }
+
+  // Additional methods for app initialization
+  Future<List<Order>> getUnsyncedOrders() async {
+    return await (select(orders)..where(
+          (o) => o.syncStatus.equals('pending') & o.deleted.equals(false),
+        ))
+        .get();
+  }
+
+  Future<List<Order>> getAllOrders() async {
+    return await (select(orders)
+          ..where((o) => o.deleted.equals(false))
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+          ]))
+        .get();
+  }
+
+  Future<List<Garment>> getGarmentsByType(String garmentTypeId) async {
+    return await (select(
+      garments,
+    )..where((g) => g.type.contains(garmentTypeId))).get();
+  }
+
+  Future<void> updateGarment(Garment garment) async {
+    await (update(garments)..where((g) => g.id.equals(garment.id))).write(
+      GarmentsCompanion(
+        type: Value(garment.type),
+        quantity: Value(garment.quantity),
+        measurements: Value(garment.measurements),
+        notes: Value(garment.notes),
+      ),
+    );
+  }
+
+  Future<void> markOrderActive(String orderId) async {
+    final validatedId = InputValidationService.validateOrderId(orderId);
+    await db.safeExecute(() async {
+      await (update(orders)..where((o) => o.id.equals(validatedId))).write(
+        OrdersCompanion(
+          status: const Value('active'),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+    });
+  }
+
+  // Order queries
+  Stream<List<Order>> watchActiveOrders() {
+    return (select(orders)
+          ..where((o) => o.status.equals('active') & o.deleted.equals(false))
+          ..orderBy([(t) => OrderingTerm(expression: t.deliveryDate)]))
+        .watch();
+  }
+
+  Stream<List<Order>> watchCompletedOrders() {
+    return (select(orders)
+          ..where((o) => o.status.equals('completed') & o.deleted.equals(false))
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+          ]))
+        .watch();
+  }
+
+  Stream<List<Order>> watchAllOrders() {
+    return (select(orders)
+          ..where((o) => o.deleted.equals(false))
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+          ]))
+        .watch();
+  }
+
+  Future<List<Order>> getActiveOrders() async {
+    return await (select(orders)
+          ..where((o) => o.status.equals('active') & o.deleted.equals(false))
+          ..orderBy([(t) => OrderingTerm(expression: t.deliveryDate)]))
+        .get();
+  }
+
+  Future<Order?> getOrderById(String id) async {
+    final validatedId = InputValidationService.validateOrderId(id);
+    return await db.safeExecute(() async {
+      final query = select(orders)..where((o) => o.id.equals(validatedId));
+      return await query.getSingleOrNull();
+    });
+  }
+
+  Future<List<Order>> searchOrders(String query) async {
+    final validatedQuery = InputValidationService.validateSearchQuery(query);
+    final lowerQuery = validatedQuery.toLowerCase();
+    return await db.safeExecute(() async {
+      return await (select(orders)
+            ..where(
+              (o) =>
+                  o.customerName.lower().contains(lowerQuery) |
+                  o.phone.contains(validatedQuery) |
+                  o.orderNumber.lower().contains(lowerQuery) |
+                  o.notes.lower().contains(lowerQuery),
+            )
+            ..orderBy([
+              (t) => OrderingTerm(
+                expression: t.createdAt,
+                mode: OrderingMode.desc,
+              ),
+            ]))
+          .get();
+    });
+  }
+
+  Future<List<Order>> searchOrdersWithFilters({
+    String? query,
+    String? status,
+    DateTime? startDate,
+    DateTime? endDate,
+    String sortBy = 'created_at',
+    String sortOrder = 'desc',
+  }) async {
+    var queryBuilder = select(orders);
+
+    // Apply search filter
+    if (query != null && query.isNotEmpty) {
+      final lowerQuery = query.toLowerCase();
+      queryBuilder = queryBuilder
+        ..where(
+          (o) =>
+              o.customerName.lower().contains(lowerQuery) |
+              o.phone.contains(query) |
+              o.orderNumber.lower().contains(lowerQuery) |
+              o.notes.lower().contains(lowerQuery),
+        );
+    }
+
+    // Apply status filter
+    if (status != null && status != 'all') {
+      queryBuilder = queryBuilder..where((o) => o.status.equals(status));
+    }
+
+    // Apply date range filter
+    if (startDate != null) {
+      queryBuilder = queryBuilder
+        ..where((o) => o.createdAt.isBiggerOrEqualValue(startDate));
+    }
+    if (endDate != null) {
+      queryBuilder = queryBuilder
+        ..where((o) => o.createdAt.isSmallerOrEqualValue(endDate));
+    }
+
+    // Apply sorting
+    OrderingMode mode = sortOrder == 'desc'
+        ? OrderingMode.desc
+        : OrderingMode.asc;
+    switch (sortBy) {
+      case 'customer_name':
+        queryBuilder = queryBuilder
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.customerName, mode: mode),
+          ]);
+        break;
+      case 'order_number':
+        queryBuilder = queryBuilder
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.orderNumber, mode: mode),
+          ]);
+        break;
+      case 'delivery_date':
+        queryBuilder = queryBuilder
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.deliveryDate, mode: mode),
+          ]);
+        break;
+      case 'status':
+        queryBuilder = queryBuilder
+          ..orderBy([(t) => OrderingTerm(expression: t.status, mode: mode)]);
+        break;
+      case 'created_at':
+      default:
+        queryBuilder = queryBuilder
+          ..orderBy([(t) => OrderingTerm(expression: t.createdAt, mode: mode)]);
+        break;
+    }
+
+    return await queryBuilder.get();
+  }
+
+  Future<Order?> getOrderByNumber(String orderNumber) async {
+    final validatedOrderNumber = InputValidationService.validateOrderNumber(
+      orderNumber,
+    );
+    return await db.safeExecute(() async {
+      return await (select(orders)
+            ..where((o) => o.orderNumber.equals(validatedOrderNumber)))
+          .getSingleOrNull();
+    });
+  }
+
+  // Sync operations
+  Future<List<Order>> getPendingSyncOrders() async {
+    return await (select(
+      orders,
+    )..where((o) => o.syncStatus.isIn(['pending', 'failed']))).get();
+  }
+
+  Future<void> markOrderSyncing(String id) async {
+    final validatedId = InputValidationService.validateOrderId(id);
+    await db.safeExecute(() async {
+      await (update(orders)..where((o) => o.id.equals(validatedId))).write(
+        OrdersCompanion(syncStatus: const Value('syncing')),
+      );
+    });
+  }
+
+  Future<void> markOrderSynced(
+    String id,
+    String remoteId,
+    DateTime updatedAt,
+  ) async {
+    final validatedId = InputValidationService.validateOrderId(id);
+    final validatedRemoteId = InputValidationService.validateOrderId(remoteId);
+    await db.safeExecute(() async {
+      await (update(orders)..where((o) => o.id.equals(validatedId))).write(
+        OrdersCompanion(
+          syncStatus: const Value('synced'),
+          remoteId: Value(validatedRemoteId),
+          updatedAt: Value(updatedAt),
+        ),
+      );
+    });
+  }
+
+  Future<void> markOrderSyncFailed(String id, String errorMessage) async {
+    final validatedId = InputValidationService.validateOrderId(id);
+    final validatedErrorMessage = InputValidationService.validateErrorMessage(
+      errorMessage,
+    );
+
+    await db.safeExecute(() async {
+      await (update(orders)..where((o) => o.id.equals(validatedId))).write(
+        OrdersCompanion(syncStatus: const Value('failed')),
+      );
+
+      // Log the error
+      await insertSyncLog(
+        SyncLogsCompanion(
+          id: Value(InputValidationService.generateSafeId()),
+          orderId: Value(validatedId),
+          status: const Value('failed'),
+          errorMessage: Value(validatedErrorMessage),
+          attemptCount: const Value(1),
+          createdAt: Value(DateTime.now().toUtc()),
+          lastAttemptAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+    });
+  }
+
+  // Garment operations
+  Future<List<Garment>> getGarmentsForOrder(String orderId) async {
+    final validatedId = InputValidationService.validateOrderId(orderId);
+    return await db.safeExecute(() async {
+      return await (select(
+        garments,
+      )..where((g) => g.orderId.equals(validatedId))).get();
+    });
+  }
+
+  Future<void> insertGarment(GarmentsCompanion garment) async {
+    await into(garments).insert(garment);
+  }
+
+  Future<void> deleteGarment(String garmentId) async {
+    final validatedId = InputValidationService.validateOrderId(garmentId);
+    await db.safeExecute(() async {
+      await (delete(garments)..where((g) => g.id.equals(validatedId))).go();
+    });
+  }
+
+  Future<void> deleteGarmentsForOrder(String orderId) async {
+    final validatedId = InputValidationService.validateOrderId(orderId);
+    await db.safeExecute(() async {
+      await (delete(
+        garments,
+      )..where((g) => g.orderId.equals(validatedId))).go();
+    });
+  }
+
+  // Attachment operations
+  Future<List<Attachment>> getAttachmentsForOrder(String orderId) async {
+    final validatedId = InputValidationService.validateOrderId(orderId);
+    return await db.safeExecute(() async {
+      return await (select(
+        attachments,
+      )..where((a) => a.orderId.equals(validatedId))).get();
+    });
+  }
+
+  Future<void> insertAttachment(AttachmentsCompanion attachment) async {
+    await into(attachments).insert(attachment);
+  }
+
+  Future<void> updateAttachment(AttachmentsCompanion attachment) async {
+    await (update(
+      attachments,
+    )..where((a) => a.id.equals(attachment.id.value))).write(attachment);
+  }
+
+  Future<void> deleteAttachment(String attachmentId) async {
+    final validatedId = InputValidationService.validateOrderId(attachmentId);
+    await db.safeExecute(() async {
+      await (delete(attachments)..where((a) => a.id.equals(validatedId))).go();
+    });
+  }
+
+  /// Delete all orders and related records (garments, attachments, sync logs)
+  Future<void> deleteAllOrdersAndRelated() async {
+    await db.safeExecute(() async {
+      await transaction(() async {
+        await delete(attachments).go();
+        await delete(garments).go();
+        await delete(orders).go();
+        await delete(syncLogs).go();
+      });
+    });
+  }
+
+  // Sync log operations
+  Future<void> insertSyncLog(SyncLogsCompanion syncLog) async {
+    await into(syncLogs).insert(syncLog);
+  }
+
+  Future<List<SyncLog>> getSyncLogs() async {
+    return await (select(
+      syncLogs,
+    )..orderBy([(s) => OrderingTerm.desc(s.createdAt)])).get();
+  }
+
+  Future<List<SyncLog>> getFailedSyncLogs() async {
+    return await (select(syncLogs)
+          ..where((s) => s.status.equals('failed'))
+          ..orderBy([(s) => OrderingTerm.desc(s.createdAt)]))
+        .get();
+  }
+
+  Future<List<SyncLog>> getSyncLogsForOrder(String orderId) async {
+    final validatedId = InputValidationService.validateOrderId(orderId);
+    return await db.safeExecute(() async {
+      return await (select(syncLogs)
+            ..where((s) => s.orderId.equals(validatedId))
+            ..orderBy([
+              (t) => OrderingTerm(
+                expression: t.createdAt,
+                mode: OrderingMode.desc,
+              ),
+            ]))
+          .get();
+    });
+  }
+
+  Future<List<SyncLog>> getAllSyncLogs() async {
+    return await (select(syncLogs)..orderBy([
+          (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+        ]))
+        .get();
+  }
+
+  // Statistics
+  Future<int> getTotalOrdersCount() async {
+    final result =
+        await (selectOnly(orders)
+              ..addColumns([orders.id.count()])
+              ..where(orders.deleted.equals(false)))
+            .getSingle();
+    return result.read(orders.id.count()) ?? 0;
+  }
+
+  Future<int> getActiveOrdersCount() async {
+    final result =
+        await (selectOnly(orders)
+              ..addColumns([orders.id.count()])
+              ..where(
+                orders.status.equals('active') & orders.deleted.equals(false),
+              ))
+            .getSingle();
+    return result.read(orders.id.count()) ?? 0;
+  }
+
+  Future<int> getPendingSyncCount() async {
+    final result =
+        await (selectOnly(orders)
+              ..addColumns([orders.id.count()])
+              ..where(orders.syncStatus.isIn(['pending', 'failed'])))
+            .getSingle();
+    return result.read(orders.id.count()) ?? 0;
+  }
+
+  Future<int> getSyncedCount() async {
+    final result =
+        await (selectOnly(orders)
+              ..addColumns([orders.id.count()])
+              ..where(orders.syncStatus.equals('synced')))
+            .getSingle();
+    return result.read(orders.id.count()) ?? 0;
+  }
+
+  Future<void> clearSyncLogs() async {
+    await delete(syncLogs).go();
+  }
+}

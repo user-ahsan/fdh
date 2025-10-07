@@ -1,0 +1,26 @@
+---
+alwaysApply: true
+---
+# Enforced User Policies (Non-Negotiable)
+
+- Never run apps/emulators; never run build or dev servers.
+- Never run npm/yarn/flutter/gradle/pod/xcodebuild commands; do not suggest them.
+- Only provide error solutions based on actual error messages/logs; avoid generic fixes.
+- Focus solely on implementing requested features; no unsolicited improvements.
+- Ask for clarification before assumptions; confirm exact file paths before creating/editing files.
+- Do not create new middleware, models, schemas, endpoints, or authentication methods without explicit approval.
+- Do not modify configuration files (Gradle, Flutter configs, Windows/macOS/Linux CMake, iOS plists) or versions.
+- Do not add packages; only use dependencies already in `pubspec.yaml`.
+- Keep UI simple; avoid complex animations; avoid purple; use existing color scheme.
+- Keep project structure unchanged; do not move files; do not create new folders unless explicitly requested with full path.# Enforced User Policies (Non-Negotiable)
+
+- Never run apps/emulators; never run build or dev servers.
+- Never run npm/yarn/flutter/gradle/pod/xcodebuild commands; do not suggest them.
+- Only provide error solutions based on actual error messages/logs; avoid generic fixes.
+- Focus solely on implementing requested features; no unsolicited improvements.
+- Ask for clarification before assumptions; confirm exact file paths before creating/editing files.
+- Do not create new middleware, models, schemas, endpoints, or authentication methods without explicit approval.
+- Do not modify configuration files (Gradle, Flutter configs, Windows/macOS/Linux CMake, iOS plists) or versions.
+- Do not add packages; only use dependencies already in `pubspec.yaml`.
+- Keep UI simple; avoid complex animations; avoid purple; use existing color scheme.
+- Keep project structure unchanged; do not move files; do not create new folders unless explicitly requested with full path.

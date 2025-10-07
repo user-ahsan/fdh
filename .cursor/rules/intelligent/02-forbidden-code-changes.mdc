@@ -1,0 +1,22 @@
+---
+description: Forbidden Code Changes
+alwaysApply: false
+---
+# Forbidden Code Changes — Boundaries
+
+- Do not edit configuration/build/platform files: `pubspec.yaml`, `analysis_options.yaml`, anything under `android/`, `ios/`, `windows/`, `macos/`, `linux/`, `web/`, CI configs.
+- Do not alter versions, signing configs, bundle IDs, Gradle/Xcode settings, or Flutter config.
+- Do not reorganize folders, move files, or change paths; do not duplicate files/components.
+- Do not introduce new architectures, layers, or frameworks; no middleware, no new API endpoints, no schema/model changes.
+- Do not add third-party packages or polyfills; use only what exists in `pubspec.yaml`.
+- Do not edit generated files (`*.g.dart`, `*.freezed.dart`); modify sources only.
+
+# Forbidden Code Changes — Boundaries
+
+- Do not edit configuration/build/platform files: `pubspec.yaml`, `analysis_options.yaml`, anything under `android/`, `ios/`, `windows/`, `macos/`, `linux/`, `web/`, CI configs.
+- Do not alter versions, signing configs, bundle IDs, Gradle/Xcode settings, or Flutter config.
+- Do not reorganize folders, move files, or change paths; do not duplicate files/components.
+- Do not introduce new architectures, layers, or frameworks; no middleware, no new API endpoints, no schema/model changes.
+- Do not add third-party packages or polyfills; use only what exists in `pubspec.yaml`.
+- Do not edit generated files (`*.g.dart`, `*.freezed.dart`); modify sources only.
+

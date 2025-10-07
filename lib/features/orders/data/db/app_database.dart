@@ -1,0 +1,198 @@
+import 'package:drift/drift.dart';
+import 'open_connection.dart';
+import 'package:flutter/foundation.dart';
+
+import 'drift_tables.dart';
+import 'orders_dao.dart';
+
+part 'app_database.g.dart';
+
+@DriftDatabase(
+  tables: [Orders, Garments, Attachments, SyncLogs],
+  daos: [OrdersDao],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase() : super(openConnection());
+
+  AppDatabase._internal() : super(openConnection());
+
+  @override
+  int get schemaVersion => 3;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (Migrator m) async {
+      await m.createAll();
+    },
+    onUpgrade: (Migrator m, int from, int to) async {
+      // Handle schema migrations here
+      if (from < 2) {
+        // Add missing timestamps to garments table (SQLite: default must be constant)
+        await m.issueCustomQuery(
+          "ALTER TABLE garments ADD COLUMN created_at INTEGER",
+        );
+        await m.issueCustomQuery(
+          "UPDATE garments SET created_at = (strftime('%s','now') * 1000) WHERE created_at IS NULL",
+        );
+        await m.issueCustomQuery(
+          "ALTER TABLE garments ADD COLUMN updated_at INTEGER",
+        );
+        await m.issueCustomQuery(
+          "UPDATE garments SET updated_at = (strftime('%s','now') * 1000) WHERE updated_at IS NULL",
+        );
+      }
+      if (from < 3) {
+        // Add missing columns to attachments table for image support
+        await m.issueCustomQuery(
+          "ALTER TABLE attachments ADD COLUMN thumbnail_path TEXT",
+        );
+        await m.issueCustomQuery(
+          "ALTER TABLE attachments ADD COLUMN thumbnail_size INTEGER",
+        );
+        await m.issueCustomQuery(
+          "ALTER TABLE attachments ADD COLUMN thumbnail_uploaded INTEGER DEFAULT 0",
+        );
+        await m.issueCustomQuery(
+          "ALTER TABLE attachments ADD COLUMN thumbnail_remote_url TEXT",
+        );
+        await m.issueCustomQuery(
+          "ALTER TABLE attachments ADD COLUMN sync_status TEXT DEFAULT 'pending'",
+        );
+        await m.issueCustomQuery(
+          "ALTER TABLE attachments ADD COLUMN error_message TEXT",
+        );
+        await m.issueCustomQuery(
+          "ALTER TABLE attachments ADD COLUMN retry_count INTEGER DEFAULT 0",
+        );
+      }
+    },
+    beforeOpen: (details) async {
+      // Ensure required columns exist even on hot reload or old installs
+      await _runSelfHealMigrations();
+    },
+  );
+
+  // Singleton pattern
+  static AppDatabase? _instance;
+  static AppDatabase get instance => _instance ??= AppDatabase._internal();
+
+  static Future<void> ensureInitialized() async {
+    _instance ??= AppDatabase._internal();
+    // Run self-healing migrations to add any missing columns for older installs
+    await _instance!._runSelfHealMigrations();
+  }
+
+  // Safe execute wrapper for error handling
+  Future<T> safeExecute<T>(Future<T> Function() operation) async {
+    try {
+      return await operation();
+    } catch (e) {
+      // Log error but don't crash the app
+      if (kDebugMode) {
+        print('Database error: $e');
+      }
+      rethrow;
+    }
+  }
+
+  // Close database connection
+  @override
+  Future<void> close() async {
+    await attachedDatabase.close();
+  }
+
+  // Recreate the connection
+  static void resetInstance() {
+    _instance?.close();
+    _instance = null;
+  }
+
+  // Best-effort fix for users on older local schemas without bumping versions
+  Future<void> _runSelfHealMigrations() async {
+    try {
+      // Check garments table for created_at / updated_at, add if missing
+      final info = await customSelect('PRAGMA table_info(garments)').get();
+      final existingColumns = info
+          .map((r) => (r.data['name'] as String).toLowerCase())
+          .toSet();
+
+      if (!existingColumns.contains('created_at')) {
+        await customStatement(
+          "ALTER TABLE garments ADD COLUMN created_at INTEGER",
+        );
+        await customStatement(
+          "UPDATE garments SET created_at = (strftime('%s','now') * 1000) WHERE created_at IS NULL",
+        );
+      }
+      if (!existingColumns.contains('updated_at')) {
+        await customStatement(
+          "ALTER TABLE garments ADD COLUMN updated_at INTEGER",
+        );
+        await customStatement(
+          "UPDATE garments SET updated_at = (strftime('%s','now') * 1000) WHERE updated_at IS NULL",
+        );
+      }
+
+      // Check attachments table for new columns, add if missing
+      final attachmentInfo = await customSelect(
+        'PRAGMA table_info(attachments)',
+      ).get();
+      final attachmentColumns = attachmentInfo
+          .map((r) => (r.data['name'] as String).toLowerCase())
+          .toSet();
+
+      if (!attachmentColumns.contains('thumbnail_path')) {
+        await customStatement(
+          "ALTER TABLE attachments ADD COLUMN thumbnail_path TEXT",
+        );
+      }
+      if (!attachmentColumns.contains('thumbnail_size')) {
+        await customStatement(
+          "ALTER TABLE attachments ADD COLUMN thumbnail_size INTEGER",
+        );
+      }
+      if (!attachmentColumns.contains('thumbnail_uploaded')) {
+        await customStatement(
+          "ALTER TABLE attachments ADD COLUMN thumbnail_uploaded INTEGER DEFAULT 0",
+        );
+      }
+      if (!attachmentColumns.contains('thumbnail_remote_url')) {
+        await customStatement(
+          "ALTER TABLE attachments ADD COLUMN thumbnail_remote_url TEXT",
+        );
+      }
+      if (!attachmentColumns.contains('sync_status')) {
+        await customStatement(
+          "ALTER TABLE attachments ADD COLUMN sync_status TEXT DEFAULT 'pending'",
+        );
+      }
+      if (!attachmentColumns.contains('error_message')) {
+        await customStatement(
+          "ALTER TABLE attachments ADD COLUMN error_message TEXT",
+        );
+      }
+      if (!attachmentColumns.contains('retry_count')) {
+        await customStatement(
+          "ALTER TABLE attachments ADD COLUMN retry_count INTEGER DEFAULT 0",
+        );
+      }
+    } catch (_) {
+      // Ignore; regular migrations may handle this
+    }
+  }
+
+  // Public wrapper so services can ensure schema before critical writes
+  Future<void> ensureSchemaUpToDate() async {
+    await _runSelfHealMigrations();
+  }
+
+  // Clear all data from all tables
+  Future<void> clearAllData() async {
+    await transaction(() async {
+      await delete(orders).go();
+      await delete(garments).go();
+      await delete(attachments).go();
+      await delete(syncLogs).go();
+    });
+  }
+}

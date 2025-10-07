@@ -1,0 +1,146 @@
+
+General Goals
+
+- Enable editing and creation of garment types, including fields, labels, order, and activation status.
+- Allow "Pant Coat" to be represented as a composite garment (Coat + Trouser) under a single heading during order creation and in order details, with editable fields.
+- Maintain offline-first behavior; ensure export/import and sync integrity; update tailor job-sheet printing as needed.
+- Prepare for "alteration" flows (post-save measurement edits) with clear UX and robust persistence.
+
+Current State Summary (Relevant Files)
+
+- Garment type model and defaults:  
+  `lib/shared/models/garment_type.dart` (built-ins: coat, trouser, etc., with `measurementFields` and `measurementLabels`)
+- Garment entity per order:  
+
+  `lib/shared/models/order.dart` (Garment class); Drift tables Orders and Garments in `lib/features/orders/data/db/drift_tables.dart` (garment measurements as JSON string)
+- Create Order screen:  
+  `lib/features/orders/presentation/screens/orders/create_order_screen.dart` (uses `GarmentFormWidget`)
+- Garment form:  
+  `lib/features/orders/presentation/screens/garments/garment_form_widget.dart` (renders measurement fields by garment type)
+- Measurement editor component(s):  
+  `lib/shared/widgets/measurement_fields_editor.dart` (reusable inputs)
+- Tools screen and App Drawer:  
+  `lib/features/orders/presentation/screens/tools/tools_screen.dart`, `lib/shared/widgets/app_drawer.dart`
+- Export/import and images:  
+  `lib/features/orders/data/export/export_import_service.dart`, `lib/shared/services/media/image_attachment_service.dart`
+- Sync:  
+  `lib/shared/services/core/sync_engine.dart`, `lib/features/sync/data/sync_service.dart`
+- Order detail:  
+  `lib/features/orders/presentation/screens/orders/order_detail_screen.dart` (update to show subheadings and in-place edits)
+
+Data Model Changes (Local-First, Backward Compatible)
+
+**Composite Grouping for Garments**
+- Add optional `groupId` (string) and `groupName` (string, e.g., "Pant Coat") to Garments Drift table to group sub-garments under one logical item.
+- Quantity rule: group-level quantity is mirrored to each sub-garment; UI shows single source of truth at group header; persist same quantity on both rows for simplicity.
+
+**Custom Garment Types (Optional)**
+- New Drift table `GarmentTypes` with fields:  
+  `id`, `name`, `displayName`, `measurementFields` (JSON), `measurementLabels` (JSON), `isBuiltIn` (bool), `isActive` (bool), `sortOrder` (int), `updatedAt`
+- Riverpod provider exposes current active list: built-ins + active custom types (customs can override/extend labels/fields for built-ins by id/name).
+- No change to existing measurements shape (JSON map of field → value); keep inches.
+
+UI/UX Changes
+
+**Tools → Garment Types Management**
+- Add a ListTile in `ToolsScreen` titled "Garment Types & Measurements".
+- New screen: `GarmentTypeManagementScreen`:
+  - List built-in and custom types; built-ins locked for deletion.
+  - Toggle active status; edit label order; add new type.
+  - Edit measurement fields: add/remove/reorder, edit label per field, set default order, preview sample input rows.
+  - Persist to `GarmentTypes` table; merge with built-ins on read (customs can override labels/fields for built-ins by id/name).
+
+**Create Order Screen (`create_order_screen.dart`)**
+- Add quick-add for composite: "Pant Coat" inserts two garments in one action:
+  - Internally creates two garments: coat and trouser, both with same `groupId` and `groupName = 'Pant Coat'`.
+- Show grouped UI:
+  - Group card header: "Pant Coat (Qty: X)" with Edit/Remove; editing opens dual-pane sub-measurements editor.
+  - Inside group: subheadings "Coat Measurements" and "Pant Measurements" using existing `GarmentType.measurementFields`.
+  - Allow inline editing of measurements (use `MeasurementFieldsEditor`) and notes per sub-garment; quantity at group level (updates both).
+- For non-composite garments, current single-card flow remains unchanged.
+- Add "Convert to group" flow: if user adds "Coat" first, allow "Add Pant" into same group (sets `groupId` accordingly).
+- Validation: at least one garment; if group present, ensure at least one sub-garment has a measurement (or allow empty if shop prefers); keep flexible.
+
+**Order Detail Screen (`order_detail_screen.dart`)**
+- Render garments grouped by `groupId`:
+  - Group heading (e.g., "Pant Coat"), show quantity, notes summary.
+  - Sub-cards: "Coat Measurements" and "Pant Measurements" with table-like fields; allow inline editing.
+    - Tap-to-edit value fields; confirmation on save writes to local DB (offline) with optimistic UI, sets `sync_status = 'pending'`.
+  - Non-grouped garments render as today.
+
+**Printing (Tailor Job-Sheet)**
+- When grouping is present, print group heading and then each sub-garment's measurements under subheadings; otherwise unchanged.
+- No change to customer receipt (still hides measurements).
+
+**Navigation**
+- App Drawer remains: "Tools" opens Tools; the new "Garment Types & Measurements" lives inside Tools as requested.
+
+State Management and Services
+
+**Providers**
+- `garmentTypesProvider`: returns combined active list (built-ins + custom overrides).
+- `garmentGroupsProvider` (selector at screen scope): derived list grouping garments by `groupId` for rendering.
+
+**DAO Additions**
+- `ordersDao`: methods to upsert/edit garments with group fields, fetch garments grouped by `groupId`, update single measurement value, and batch update quantities for a group.
+- `garmentTypesDao`: CRUD and stream for types.
+
+**Validation**
+- Extend validation service to support numeric-only measurement fields and optional per-type required fields.
+
+Sync, Export/Import Adjustments
+
+**Sync Payload**
+- Include optional `groupId` and `groupName` fields for each garment. Server can ignore unknown fields; maintain current upsert behavior.
+
+**Export/Import**
+- Add `garment_types` to exports (likely in a new settings section of export JSON).
+- Orders export/import: include `groupId` and `groupName` on each garment object; importer maps through verbatim.
+
+**Conflict/Merge**
+- Last-write-wins per garment row. Grouping is metadata; no special conflict resolution required.
+
+Migrations (Local Drift Only; Server Optional)
+
+- Drift:
+  - Add columns `groupId` (text, nullable), `groupName` (text, nullable) to Garments.
+  - Create `GarmentTypes` table.
+  - Forward/backward migration: older app ignores new columns; defaults remain null.
+- Supabase (optional for full parity):
+  - If desired, add `group_id`, `group_name` columns in garments or JSON fields in orders.garments. Otherwise, safe to omit; client remains offline-first.
+
+Alterations Flow (Post-Save Measurement Edits)
+
+- UX: In Order Detail, "Edit Measurements" toggles editable mode for a garment or group; save commits to local DB and sets `order.sync_status = 'pending'`.
+- Optional revision trail: new Drift `MeasurementRevisions` table to log before/after per field with timestamp and garment id; surfaced in a simple "History" sheet on Order Detail.
+- Printing: always uses latest values; history is for audit only.
+
+Performance and UX Considerations
+
+- Defer heavy recompute using ValueNotifiers or Riverpod selectors per group/subsection.
+- Keep forms responsive; avoid rebuilding entire screen when editing a single measurement.
+
+Testing
+
+- Unit: group creation logic, DAO group updates, export/import roundtrip with group and custom types.
+- Widget: create order with Pant Coat → verify grouped UI; inline edits persist; order detail grouping; Tools screen garment type edit flows.
+- Integration: offline save/edit → sync cycle flagging and payload structure.
+
+Acceptance Criteria
+
+- Tools shows "Garment Types & Measurements"; user can create/edit types, change labels/fields, toggle active.
+- Create Order: selecting "Pant Coat" yields two subheadings with correct fields; group quantity applies to both; saves offline instantly.
+- Order Detail: shows Pant/Coat under a single heading; fields editable; edits persist and mark for sync.
+- Export/import preserves custom types, groups, and measurements; printing shows grouped job-sheet correctly.
+
+Rollout Plan
+
+- Ship behind a "Composite garments" flag (configurable in-app Settings, optional).
+- Migrate local DB on first run; auto-enable built-ins plus any custom types.
+- Provide a one-time tooltip for new grouping UI on Create Order.
+
+Risks and Mitigations
+
+- Data shape drift: keep measurements map unchanged; grouping via additive nullable fields.
+- User confusion: use clear subheadings and group chips; unify save action per group.
+- Sync schema mismatch: keep group fields client-only if server unchanged; still idempotent.

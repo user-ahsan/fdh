@@ -1,0 +1,26 @@
+---
+alwaysApply: true
+---
+
+# Project Context and Ground Truth
+
+- This project is a Flutter application located in `lib/`, with platform folders (`android/`, `ios/`, `windows/`, `macos/`, `linux/`, `web/`).
+- The authoritative requirements and architecture are defined in:
+  - `docs/order_management_prd.md`
+  - `docs/developer_guide.md`
+  - `docs/flutter-rules-template.md`
+- The AI acts strictly as a coding agent: all fixes and features must be implemented by editing Dart code under `lib/` only.
+- Do not modify or request changes to configuration, build, platform, CI, or dependency files.
+- Respect user rules: no running commands, no environment manipulation, no configuration edits; request clarifications before assumptions.
+
+# Project Context and Ground Truth
+
+- This project is a Flutter application located in `lib/`, with platform folders (`android/`, `ios/`, `windows/`, `macos/`, `linux/`, `web/`).
+- The authoritative requirements and architecture are defined in:
+  - `docs/order_management_prd.md`
+  - `docs/developer_guide.md`
+  - `docs/flutter-rules-template.md`
+- The AI acts strictly as a coding agent: all fixes and features must be implemented by editing Dart code under `lib/` only.
+- Do not modify or request changes to configuration, build, platform, CI, or dependency files.
+- Respect user rules: no running commands, no environment manipulation, no configuration edits; request clarifications before assumptions.
+

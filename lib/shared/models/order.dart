@@ -1,0 +1,434 @@
+import 'package:uuid/uuid.dart';
+import 'garment_type.dart';
+
+class Order {
+  final String id;
+  final String orderNumber;
+  final String customerName;
+  final String phone;
+  final String? address;
+  final DateTime orderReceivedAt;
+  final DateTime deliveryDate;
+  final String status;
+  final String? notes;
+  final double total;
+  final double paid;
+  final double remaining;
+  final List<Garment> garments;
+  final List<Attachment> attachments;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final String syncStatus;
+  final String? remoteId;
+  final bool deleted;
+
+  const Order({
+    required this.id,
+    required this.orderNumber,
+    required this.customerName,
+    required this.phone,
+    this.address,
+    required this.orderReceivedAt,
+    required this.deliveryDate,
+    this.status = 'active',
+    this.notes,
+    this.total = 0.0,
+    this.paid = 0.0,
+    this.remaining = 0.0,
+    this.garments = const [],
+    this.attachments = const [],
+    required this.createdAt,
+    required this.updatedAt,
+    this.syncStatus = 'pending',
+    this.remoteId,
+    this.deleted = false,
+  });
+
+  factory Order.create({
+    required String customerName,
+    required String phone,
+    String? address,
+    required DateTime deliveryDate,
+    String? notes,
+    double total = 0.0,
+    double paid = 0.0,
+    List<Garment> garments = const [],
+  }) {
+    final now = DateTime.now().toUtc();
+    return Order(
+      id: const Uuid().v4(),
+      orderNumber: '', // Will be set by OrderNumberGenerator
+      customerName: customerName,
+      phone: phone,
+      address: address,
+      orderReceivedAt: now,
+      deliveryDate: deliveryDate,
+      notes: notes,
+      total: total,
+      paid: paid,
+      remaining: total - paid,
+      garments: garments,
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
+  Order copyWith({
+    String? id,
+    String? orderNumber,
+    String? customerName,
+    String? phone,
+    String? address,
+    DateTime? orderReceivedAt,
+    DateTime? deliveryDate,
+    String? status,
+    String? notes,
+    double? total,
+    double? paid,
+    double? remaining,
+    List<Garment>? garments,
+    List<Attachment>? attachments,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? syncStatus,
+    String? remoteId,
+    bool? deleted,
+  }) {
+    return Order(
+      id: id ?? this.id,
+      orderNumber: orderNumber ?? this.orderNumber,
+      customerName: customerName ?? this.customerName,
+      phone: phone ?? this.phone,
+      address: address ?? this.address,
+      orderReceivedAt: orderReceivedAt ?? this.orderReceivedAt,
+      deliveryDate: deliveryDate ?? this.deliveryDate,
+      status: status ?? this.status,
+      notes: notes ?? this.notes,
+      total: total ?? this.total,
+      paid: paid ?? this.paid,
+      remaining: remaining ?? this.remaining,
+      garments: garments ?? this.garments,
+      attachments: attachments ?? this.attachments,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      remoteId: remoteId ?? this.remoteId,
+      deleted: deleted ?? this.deleted,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'order_number': orderNumber,
+      'customer_name': customerName,
+      'phone': phone,
+      'address': address,
+      'order_received_at': orderReceivedAt.toIso8601String(),
+      'delivery_date': deliveryDate.toIso8601String().split('T')[0],
+      'status': status,
+      'notes': notes,
+      'total': total,
+      'paid': paid,
+      'remaining': remaining,
+      'garments': garments.map((g) => g.toJson()).toList(),
+      'attachments': attachments.map((a) => a.toJson()).toList(),
+      'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt.toIso8601String(),
+      'sync_status': syncStatus,
+      'remote_id': remoteId,
+      'deleted': deleted,
+    };
+  }
+
+  factory Order.fromJson(Map<String, dynamic> json) {
+    return Order(
+      id: json['id'] as String,
+      orderNumber: json['order_number'] as String,
+      customerName: json['customer_name'] as String,
+      phone: json['phone'] as String,
+      address: json['address'] as String?,
+      orderReceivedAt: DateTime.parse(json['order_received_at'] as String),
+      deliveryDate: DateTime.parse(json['delivery_date'] as String),
+      status: json['status'] as String? ?? 'active',
+      notes: json['notes'] as String?,
+      total: (json['total'] as num?)?.toDouble() ?? 0.0,
+      paid: (json['paid'] as num?)?.toDouble() ?? 0.0,
+      remaining: (json['remaining'] as num?)?.toDouble() ?? 0.0,
+      garments:
+          (json['garments'] as List<dynamic>?)
+              ?.map((g) => Garment.fromJson(g as Map<String, dynamic>))
+              .toList() ??
+          [],
+      attachments:
+          (json['attachments'] as List<dynamic>?)
+              ?.map((a) => Attachment.fromJson(a as Map<String, dynamic>))
+              .toList() ??
+          [],
+      createdAt: DateTime.parse(json['created_at'] as String),
+      updatedAt: DateTime.parse(json['updated_at'] as String),
+      syncStatus: json['sync_status'] as String? ?? 'pending',
+      remoteId: json['remote_id'] as String?,
+      deleted: json['deleted'] as bool? ?? false,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is Order && other.id == id;
+  }
+
+  @override
+  int get hashCode => id.hashCode;
+
+  @override
+  String toString() {
+    return 'Order(id: $id, orderNumber: $orderNumber, customerName: $customerName, status: $status)';
+  }
+}
+
+class Garment {
+  final String id;
+  final String orderId;
+  final GarmentType type;
+  final int quantity;
+  final Map<String, String> measurements;
+  final String? notes;
+
+  const Garment({
+    required this.id,
+    required this.orderId,
+    required this.type,
+    this.quantity = 1,
+    this.measurements = const {},
+    this.notes,
+  });
+
+  factory Garment.create({
+    required String orderId,
+    required GarmentType type,
+    int quantity = 1,
+    Map<String, String> measurements = const {},
+    String? notes,
+  }) {
+    return Garment(
+      id: const Uuid().v4(),
+      orderId: orderId,
+      type: type,
+      quantity: quantity,
+      measurements: measurements,
+      notes: notes,
+    );
+  }
+
+  Garment copyWith({
+    String? id,
+    String? orderId,
+    GarmentType? type,
+    int? quantity,
+    Map<String, String>? measurements,
+    String? notes,
+  }) {
+    return Garment(
+      id: id ?? this.id,
+      orderId: orderId ?? this.orderId,
+      type: type ?? this.type,
+      quantity: quantity ?? this.quantity,
+      measurements: measurements ?? this.measurements,
+      notes: notes ?? this.notes,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'order_id': orderId,
+      'type': type.toJson(),
+      'quantity': quantity,
+      'measurements': measurements,
+      'notes': notes,
+    };
+  }
+
+  factory Garment.fromJson(Map<String, dynamic> json) {
+    return Garment(
+      id: json['id'] as String,
+      orderId: json['order_id'] as String,
+      type: GarmentType.fromJson(json['type'] as Map<String, dynamic>),
+      quantity: json['quantity'] as int? ?? 1,
+      measurements: Map<String, String>.from(
+        json['measurements'] as Map? ?? {},
+      ),
+      notes: json['notes'] as String?,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is Garment && other.id == id;
+  }
+
+  @override
+  int get hashCode => id.hashCode;
+
+  @override
+  String toString() {
+    return 'Garment(id: $id, type: $type, quantity: $quantity)';
+  }
+}
+
+class Attachment {
+  final String id;
+  final String orderId;
+  final String fileName;
+  final String filePath;
+  final String? thumbnailPath;
+  final String mimeType;
+  final int fileSize;
+  final int? thumbnailSize;
+  final DateTime createdAt;
+  final bool uploaded;
+  final bool thumbnailUploaded;
+  final String? remoteUrl;
+  final String? thumbnailRemoteUrl;
+  final String syncStatus;
+  final String? errorMessage;
+  final int retryCount;
+
+  const Attachment({
+    required this.id,
+    required this.orderId,
+    required this.fileName,
+    required this.filePath,
+    this.thumbnailPath,
+    required this.mimeType,
+    required this.fileSize,
+    this.thumbnailSize,
+    required this.createdAt,
+    this.uploaded = false,
+    this.thumbnailUploaded = false,
+    this.remoteUrl,
+    this.thumbnailRemoteUrl,
+    this.syncStatus = 'pending',
+    this.errorMessage,
+    this.retryCount = 0,
+  });
+
+  factory Attachment.create({
+    required String orderId,
+    required String fileName,
+    required String filePath,
+    String? thumbnailPath,
+    required String mimeType,
+    required int fileSize,
+    int? thumbnailSize,
+  }) {
+    return Attachment(
+      id: const Uuid().v4(),
+      orderId: orderId,
+      fileName: fileName,
+      filePath: filePath,
+      thumbnailPath: thumbnailPath,
+      mimeType: mimeType,
+      fileSize: fileSize,
+      thumbnailSize: thumbnailSize,
+      createdAt: DateTime.now().toUtc(),
+    );
+  }
+
+  Attachment copyWith({
+    String? id,
+    String? orderId,
+    String? fileName,
+    String? filePath,
+    String? thumbnailPath,
+    String? mimeType,
+    int? fileSize,
+    int? thumbnailSize,
+    DateTime? createdAt,
+    bool? uploaded,
+    bool? thumbnailUploaded,
+    String? remoteUrl,
+    String? thumbnailRemoteUrl,
+    String? syncStatus,
+    String? errorMessage,
+    int? retryCount,
+  }) {
+    return Attachment(
+      id: id ?? this.id,
+      orderId: orderId ?? this.orderId,
+      fileName: fileName ?? this.fileName,
+      filePath: filePath ?? this.filePath,
+      thumbnailPath: thumbnailPath ?? this.thumbnailPath,
+      mimeType: mimeType ?? this.mimeType,
+      fileSize: fileSize ?? this.fileSize,
+      thumbnailSize: thumbnailSize ?? this.thumbnailSize,
+      createdAt: createdAt ?? this.createdAt,
+      uploaded: uploaded ?? this.uploaded,
+      thumbnailUploaded: thumbnailUploaded ?? this.thumbnailUploaded,
+      remoteUrl: remoteUrl ?? this.remoteUrl,
+      thumbnailRemoteUrl: thumbnailRemoteUrl ?? this.thumbnailRemoteUrl,
+      syncStatus: syncStatus ?? this.syncStatus,
+      errorMessage: errorMessage ?? this.errorMessage,
+      retryCount: retryCount ?? this.retryCount,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'order_id': orderId,
+      'file_name': fileName,
+      'file_path': filePath,
+      'thumbnail_path': thumbnailPath,
+      'mime_type': mimeType,
+      'file_size': fileSize,
+      'thumbnail_size': thumbnailSize,
+      'created_at': createdAt.toIso8601String(),
+      'uploaded': uploaded,
+      'thumbnail_uploaded': thumbnailUploaded,
+      'remote_url': remoteUrl,
+      'thumbnail_remote_url': thumbnailRemoteUrl,
+      'sync_status': syncStatus,
+      'error_message': errorMessage,
+      'retry_count': retryCount,
+    };
+  }
+
+  factory Attachment.fromJson(Map<String, dynamic> json) {
+    return Attachment(
+      id: json['id'] as String,
+      orderId: json['order_id'] as String,
+      fileName: json['file_name'] as String,
+      filePath: json['file_path'] as String,
+      thumbnailPath: json['thumbnail_path'] as String?,
+      mimeType: json['mime_type'] as String,
+      fileSize: json['file_size'] as int,
+      thumbnailSize: json['thumbnail_size'] as int?,
+      createdAt: DateTime.parse(json['created_at'] as String),
+      uploaded: json['uploaded'] as bool? ?? false,
+      thumbnailUploaded: json['thumbnail_uploaded'] as bool? ?? false,
+      remoteUrl: json['remote_url'] as String?,
+      thumbnailRemoteUrl: json['thumbnail_remote_url'] as String?,
+      syncStatus: json['sync_status'] as String? ?? 'pending',
+      errorMessage: json['error_message'] as String?,
+      retryCount: json['retry_count'] as int? ?? 0,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is Attachment && other.id == id;
+  }
+
+  @override
+  int get hashCode => id.hashCode;
+
+  @override
+  String toString() {
+    return 'Attachment(id: $id, fileName: $fileName, uploaded: $uploaded, syncStatus: $syncStatus)';
+  }
+}

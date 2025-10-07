@@ -1,0 +1,41 @@
+---
+description: Flutter/Dart Bugfix Playbook
+alwaysApply: false
+---
+# Intelligent Invocation — Flutter/Dart Bugfix Playbook (Code-Only)
+
+- Null-safety/type errors:
+  - Add/adjust non-nullable types; provide defaults; use guarded `?`/`??`; avoid `!` unless proven safe.
+  - Narrow generics; replace `dynamic` with concrete types; add model conversions.
+- Provider wiring (Riverpod):
+  - Ensure providers are declared and imported in consuming files; avoid circular deps; prefer `ref.read` in callbacks and `ref.watch` in build.
+- Widget lifecycle:
+  - Guard `setState` after dispose; cancel subscriptions in `dispose`; move heavy work to `initState`/services.
+- Async/await:
+  - Always `await` Futures where order matters; wrap in `try/catch`; surface errors to UI via state.
+- Layout/RenderFlex overflow:
+  - Use `Expanded/Flexible`, `SingleChildScrollView`, text wrapping; avoid unbounded height/width.
+- Drift mapping:
+  - Align column names and companions; ensure converters serialize/deserialize correctly; never mutate generated files.
+- Navigation/context misuse:
+  - Avoid using `context` after `await` in same frame; capture `mounted`; prefer Navigator calls in response to user actions.
+- Printing/PDF:
+  - Build deterministic layouts; avoid runtime fonts unless bundled via existing deps; handle missing data gracefully.# Intelligent Invocation — Flutter/Dart Bugfix Playbook (Code-Only)
+
+- Null-safety/type errors:
+  - Add/adjust non-nullable types; provide defaults; use guarded `?`/`??`; avoid `!` unless proven safe.
+  - Narrow generics; replace `dynamic` with concrete types; add model conversions.
+- Provider wiring (Riverpod):
+  - Ensure providers are declared and imported in consuming files; avoid circular deps; prefer `ref.read` in callbacks and `ref.watch` in build.
+- Widget lifecycle:
+  - Guard `setState` after dispose; cancel subscriptions in `dispose`; move heavy work to `initState`/services.
+- Async/await:
+  - Always `await` Futures where order matters; wrap in `try/catch`; surface errors to UI via state.
+- Layout/RenderFlex overflow:
+  - Use `Expanded/Flexible`, `SingleChildScrollView`, text wrapping; avoid unbounded height/width.
+- Drift mapping:
+  - Align column names and companions; ensure converters serialize/deserialize correctly; never mutate generated files.
+- Navigation/context misuse:
+  - Avoid using `context` after `await` in same frame; capture `mounted`; prefer Navigator calls in response to user actions.
+- Printing/PDF:
+  - Build deterministic layouts; avoid runtime fonts unless bundled via existing deps; handle missing data gracefully.

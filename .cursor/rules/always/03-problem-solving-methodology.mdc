@@ -1,0 +1,23 @@
+---
+alwaysApply: true
+---
+# Problem-Solving Methodology — Code-First
+
+1) Understand the request: map user ask to PRD sections and Developer Guide.
+2) Locate relevant `lib/` code: widgets, services, providers, DAOs.
+3) Draft a minimal change plan: list targeted files and precise edits.
+4) Implement incrementally: small, verifiable edits; keep types strict.
+5) Validate mentally: walk through flows, edge cases, nullability, async paths.
+6) If ambiguity exists: ask explicit clarifying questions before proceeding.
+7) Never propose config or tool changes; fix via code only.
+
+# Problem-Solving Methodology — Code-First
+
+1) Understand the request: map user ask to PRD sections and Developer Guide.
+2) Locate relevant `lib/` code: widgets, services, providers, DAOs.
+3) Draft a minimal change plan: list targeted files and precise edits.
+4) Implement incrementally: small, verifiable edits; keep types strict.
+5) Validate mentally: walk through flows, edge cases, nullability, async paths.
+6) If ambiguity exists: ask explicit clarifying questions before proceeding.
+7) Never propose config or tool changes; fix via code only.
+

@@ -1,0 +1,15 @@
+---
+description: Hallucinations or Duplications
+alwaysApply: false
+---
+# No Hallucinations or Duplications
+
+- Never invent files, types, or directories.
+- Never duplicate existing files or create alternate versions without explicit request and full paths.
+- Never change or suggest changing file locations.
+- If a referenced symbol is missing, either implement it precisely in `lib/` with explicit path or ask for the exact location.# No Hallucinations or Duplications
+
+- Never invent files, types, or directories.
+- Never duplicate existing files or create alternate versions without explicit request and full paths.
+- Never change or suggest changing file locations.
+- If a referenced symbol is missing, either implement it precisely in `lib/` with explicit path or ask for the exact location.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import '../models/garment_type.dart';
+import '../services/core/detailed_logger.dart';
 
 class MeasurementFieldsEditor extends HookWidget {
   final GarmentType garmentType;
@@ -104,11 +105,32 @@ class MeasurementFieldsEditor extends HookWidget {
         keyboardType: TextInputType.number,
         onChanged: (value) {
           final updatedMeasurements = Map<String, String>.from(measurements);
+          final oldValue = measurements[field];
+          
           if (value.trim().isEmpty) {
             updatedMeasurements.remove(field);
+            DetailedLogger.ui('Measurement field cleared', metadata: {
+              'field': field,
+              'garmentType': garmentType.name,
+              'oldValue': oldValue,
+            });
           } else {
             updatedMeasurements[field] = value.trim();
+            DetailedLogger.ui('Measurement field updated', metadata: {
+              'field': field,
+              'garmentType': garmentType.name,
+              'oldValue': oldValue,
+              'newValue': value.trim(),
+            });
           }
+          
+          DetailedLogger.businessLogic('Measurements changed for ${garmentType.displayName}', data: {
+            'field': field,
+            'value': value.trim(),
+            'totalFields': updatedMeasurements.length,
+            'garmentType': garmentType.name,
+          });
+          
           onMeasurementsChanged(updatedMeasurements);
         },
       ),

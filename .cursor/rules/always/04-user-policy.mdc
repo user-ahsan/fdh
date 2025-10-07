@@ -21,6 +21,6 @@ alwaysApply: true
 - Ask for clarification before assumptions; confirm exact file paths before creating/editing files.
 - Do not create new middleware, models, schemas, endpoints, or authentication methods without explicit approval.
 - Do not modify configuration files (Gradle, Flutter configs, Windows/macOS/Linux CMake, iOS plists) or versions.
-- Do not add packages; only use dependencies already in `pubspec.yaml`.
+- Do not add packages; only use dependencies already in `pubspec.yaml`, without asking if user says yes add them .
 - Keep UI simple; avoid complex animations; avoid purple; use existing color scheme.
 - Keep project structure unchanged; do not move files; do not create new folders unless explicitly requested with full path.

@@ -98,13 +98,21 @@ class AppDatabase extends _$AppDatabase {
   // Close database connection
   @override
   Future<void> close() async {
-    await attachedDatabase.close();
+    try {
+      await super.close();
+    } catch (e) {
+      if (kDebugMode) {
+        print('Database close error: $e');
+      }
+    }
   }
 
   // Recreate the connection
-  static void resetInstance() {
-    _instance?.close();
-    _instance = null;
+  static Future<void> resetInstance() async {
+    if (_instance != null) {
+      await _instance!.close();
+      _instance = null;
+    }
   }
 
   // Best-effort fix for users on older local schemas without bumping versions

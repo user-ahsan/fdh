@@ -3,6 +3,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/services/core/app_initialization_service.dart';
+import '../../../../../shared/services/core/detailed_logger.dart';
 import '../../../../sync/data/garment_type_sync_service.dart';
 import '../../../../../shared/models/garment_type.dart';
 import '../../../../../shared/providers/providers.dart';
@@ -1144,6 +1145,7 @@ class _GarmentTypeEditorScreenState extends State<_GarmentTypeEditorScreen> {
   void _handleAddFieldInline() {
     final label = newFieldLabelController.text.trim();
     if (label.isEmpty) {
+      DetailedLogger.warning('Attempted to add empty measurement field label');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please enter a display label'),
@@ -1154,6 +1156,7 @@ class _GarmentTypeEditorScreenState extends State<_GarmentTypeEditorScreen> {
     }
     final baseKey = _normalizeKey(label);
     if (baseKey.isEmpty) {
+      DetailedLogger.warning('Invalid measurement field label', metadata: {'label': label});
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Invalid label'),
@@ -1163,25 +1166,69 @@ class _GarmentTypeEditorScreenState extends State<_GarmentTypeEditorScreen> {
       return;
     }
     final key = _makeUniqueKey(baseKey);
+    
+    DetailedLogger.businessLogic('Adding measurement field', data: {
+      'label': label,
+      'baseKey': baseKey,
+      'finalKey': key,
+      'currentFieldsCount': measurementFields.length,
+    });
+    
     setState(() {
       measurementFields.add(key);
       measurementLabels[key] = label;
       newFieldLabelController.clear();
     });
+    
+    DetailedLogger.success('Measurement field added successfully', metadata: {
+      'key': key,
+      'label': label,
+      'newFieldsCount': measurementFields.length,
+    });
   }
 
   void _removeMeasurementField(String field) {
+    final label = measurementLabels[field];
+    
+    DetailedLogger.businessLogic('Removing measurement field', data: {
+      'field': field,
+      'label': label,
+      'currentFieldsCount': measurementFields.length,
+    });
+    
     setState(() {
       measurementFields.remove(field);
       measurementLabels.remove(field);
     });
+    
+    DetailedLogger.success('Measurement field removed successfully', metadata: {
+      'field': field,
+      'label': label,
+      'newFieldsCount': measurementFields.length,
+    });
   }
 
   void _onReorder(int oldIndex, int newIndex) {
+    final movedField = measurementFields[oldIndex];
+    final movedLabel = measurementLabels[movedField];
+    
+    DetailedLogger.businessLogic('Reordering measurement field', data: {
+      'field': movedField,
+      'label': movedLabel,
+      'oldIndex': oldIndex,
+      'newIndex': newIndex,
+    });
+    
     setState(() {
       if (newIndex > oldIndex) newIndex -= 1;
       final moved = measurementFields.removeAt(oldIndex);
       measurementFields.insert(newIndex, moved);
+    });
+    
+    DetailedLogger.success('Measurement field reordered successfully', metadata: {
+      'field': movedField,
+      'label': movedLabel,
+      'finalIndex': newIndex,
     });
   }
 

@@ -13,6 +13,7 @@ import 'error_handling_service.dart';
 import 'settings_service.dart';
 import 'sync_conflict.dart';
 import '../media/image_attachment_service.dart';
+import 'performance_logger.dart';
 
 /// Orchestrates two-way synchronization between local Drift and Supabase.
 class SyncEngine {
@@ -106,11 +107,15 @@ class SyncEngine {
       return;
     }
     _globalInProgress = true;
+    
+    PerformanceLogger.startTiming('syncAll');
+    
     // Authentication guard
     final session = _sp.auth.currentSession;
     if (session == null) {
       await _log(status: 'skip', message: 'Not authenticated');
       _globalInProgress = false;
+      PerformanceLogger.endTiming('syncAll', context: 'not authenticated');
       return;
     }
 
@@ -120,13 +125,17 @@ class SyncEngine {
     // Settings syncing disabled after reducing settings scope
 
     try {
+      PerformanceLogger.startTiming('syncGarmentTypes');
       await _syncGarmentTypes();
+      PerformanceLogger.endTiming('syncGarmentTypes');
     } catch (e) {
       await _log(status: 'garment_types_error', message: e.toString());
     }
 
     try {
+      PerformanceLogger.startTiming('syncOrdersAndGarments');
       await _syncOrdersAndGarments();
+      PerformanceLogger.endTiming('syncOrdersAndGarments');
     } catch (e) {
       await _log(status: 'orders_error', message: e.toString());
     }
@@ -135,6 +144,8 @@ class SyncEngine {
     // Optionally persist a global cursor
     await _setCursor('sync_cursor_last_batch', batchStart);
     _globalInProgress = false;
+    
+    PerformanceLogger.endTiming('syncAll', context: 'full sync completed');
   }
 
   Future<void> _yield() async {

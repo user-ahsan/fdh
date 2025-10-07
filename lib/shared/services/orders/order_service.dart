@@ -6,6 +6,8 @@ import '../../../features/orders/data/db/app_database.dart';
 import '../../models/order.dart' as models;
 import '../../../features/sync/data/sync_service.dart';
 import 'order_numbering_service.dart';
+import '../core/detailed_logger.dart';
+import '../core/performance_logger.dart';
 
 class OrderService {
   final OrdersDao _ordersDao;
@@ -24,79 +26,132 @@ class OrderService {
     double paid = 0.0,
     List<models.Garment> garments = const [],
   }) async {
-    print('📦 [ORDER_SERVICE] Creating new order...');
-    print('👤 [ORDER_SERVICE] Customer: $customerName');
-    print('📞 [ORDER_SERVICE] Phone: $phone');
-    print('💰 [ORDER_SERVICE] Total: $total, Paid: $paid');
-    print('👕 [ORDER_SERVICE] Garments count: ${garments.length}');
+    DetailedLogger.methodEntry('createOrder', params: {
+      'customerName': customerName,
+      'phone': phone,
+      'address': address,
+      'deliveryDate': deliveryDate.toIso8601String(),
+      'total': total,
+      'paid': paid,
+      'garmentsCount': garments.length,
+      'notes': notes,
+    });
 
-    // Generate order number
-    final orderNumber = await _orderNumberingService.generateOrderNumber();
-    print('🔢 [ORDER_SERVICE] Generated order number: $orderNumber');
+    try {
+      DetailedLogger.businessLogic('Creating new order', data: {
+        'customer': customerName,
+        'phone': phone,
+        'total': total,
+        'paid': paid,
+        'garments': garments.length,
+      });
 
-    final now = DateTime.now().toUtc();
+      // Generate order number
+      PerformanceLogger.startTiming('generateOrderNumber');
+      final orderNumber = await _orderNumberingService.generateOrderNumber();
+      PerformanceLogger.endTiming('generateOrderNumber');
+      DetailedLogger.success('Generated order number: $orderNumber');
 
-    // Create order companion
-    final orderId = const Uuid().v4();
-    print('🆔 [ORDER_SERVICE] Generated order ID: $orderId');
+      final now = DateTime.now().toUtc();
 
-    // Ensure schema up-to-date, then save to database
-    await AppDatabase.instance.ensureSchemaUpToDate();
-    print('💾 [ORDER_SERVICE] Saving order to local database...');
-    await _ordersDao.insertOrder(
-      OrdersCompanion(
-        id: Value(orderId),
-        orderNumber: Value(orderNumber),
-        customerName: Value(customerName),
-        phone: Value(phone),
-        address: Value(address),
-        orderReceivedAt: Value(now),
-        deliveryDate: Value(deliveryDate),
-        status: const Value('active'),
-        notes: Value(notes),
-        total: Value(total),
-        paid: Value(paid),
-        remaining: Value(total - paid),
-        createdAt: Value(now),
-        updatedAt: Value(now),
-        syncStatus: const Value('pending'),
-        remoteId: const Value.absent(),
-        deleted: const Value(false),
-      ),
-      garments
-          .map(
-            (g) => GarmentsCompanion(
-              id: Value(const Uuid().v4()),
-              orderId: Value(orderId),
-              type: Value(g.type.name),
-              quantity: Value(g.quantity),
-              measurements: Value(jsonEncode(g.measurements)),
-              notes: Value(g.notes),
-              createdAt: Value(now),
-              updatedAt: Value(now),
-            ),
-          )
-          .toList(),
-    );
-    print('✅ [ORDER_SERVICE] Order saved to local database successfully');
+      // Create order companion
+      final orderId = const Uuid().v4();
+      DetailedLogger.success('Generated order ID: $orderId');
 
-    // Temporary attachments are persisted by UI right after order creation.
+      // Log garment details
+      for (int i = 0; i < garments.length; i++) {
+        final garment = garments[i];
+        DetailedLogger.businessLogic('Garment $i details', data: {
+          'type': garment.type.name,
+          'quantity': garment.quantity,
+          'measurements': garment.measurements,
+          'notes': garment.notes,
+        });
+      }
 
-    // Trigger sync (non-blocking)
-    print(
-      '🔄 [ORDER_SERVICE] Triggering background sync for pending orders...',
-    );
-    // Fire-and-forget so UI stays instant
-    Future.microtask(() => _syncService.syncPendingOrders());
-    print('✅ [ORDER_SERVICE] Background sync scheduled');
+      // Ensure schema up-to-date, then save to database
+      PerformanceLogger.startTiming('ensureSchemaUpToDate');
+      await AppDatabase.instance.ensureSchemaUpToDate();
+      PerformanceLogger.endTiming('ensureSchemaUpToDate');
+      
+      DetailedLogger.db('Saving order to local database', metadata: {
+        'orderId': orderId,
+        'orderNumber': orderNumber,
+        'garmentsCount': garments.length,
+      });
 
-    // Return the created order
-    print('🔍 [ORDER_SERVICE] Retrieving created order...');
-    final createdOrder = await _ordersDao.getOrderById(orderId);
-    print(
-      '✅ [ORDER_SERVICE] Order created successfully: ${createdOrder?.orderNumber}',
-    );
-    return createdOrder!;
+      PerformanceLogger.startTiming('insertOrder');
+      await _ordersDao.insertOrder(
+        OrdersCompanion(
+          id: Value(orderId),
+          orderNumber: Value(orderNumber),
+          customerName: Value(customerName),
+          phone: Value(phone),
+          address: Value(address),
+          orderReceivedAt: Value(now),
+          deliveryDate: Value(deliveryDate),
+          status: const Value('active'),
+          notes: Value(notes),
+          total: Value(total),
+          paid: Value(paid),
+          remaining: Value(total - paid),
+          createdAt: Value(now),
+          updatedAt: Value(now),
+          syncStatus: const Value('pending'),
+          remoteId: const Value.absent(),
+          deleted: const Value(false),
+        ),
+        garments
+            .map(
+              (g) => GarmentsCompanion(
+                id: Value(const Uuid().v4()),
+                orderId: Value(orderId),
+                type: Value(g.type.name),
+                quantity: Value(g.quantity),
+                measurements: Value(jsonEncode(g.measurements)),
+                notes: Value(g.notes),
+                createdAt: Value(now),
+                updatedAt: Value(now),
+              ),
+            )
+            .toList(),
+      );
+      PerformanceLogger.endTiming('insertOrder', context: '${garments.length} garments');
+      
+      DetailedLogger.success('Order saved to local database successfully');
+
+      // Temporary attachments are persisted by UI right after order creation.
+
+      // Trigger sync (non-blocking)
+      DetailedLogger.sync('Triggering background sync for pending orders');
+      // Fire-and-forget so UI stays instant
+      Future.microtask(() => _syncService.syncPendingOrders());
+      DetailedLogger.success('Background sync scheduled');
+
+      // Return the created order
+      DetailedLogger.db('Retrieving created order', metadata: {'orderId': orderId});
+      final createdOrder = await _ordersDao.getOrderById(orderId);
+      DetailedLogger.success('Order created successfully: ${createdOrder?.orderNumber}');
+      
+      DetailedLogger.methodExit('createOrder', result: {
+        'orderId': orderId,
+        'orderNumber': orderNumber,
+        'customerName': customerName,
+        'garmentsCount': garments.length,
+        'total': total,
+        'paid': paid,
+      });
+      
+      return createdOrder!;
+    } catch (e) {
+      DetailedLogger.error('Failed to create order: $e', exception: e, metadata: {
+        'customerName': customerName,
+        'phone': phone,
+        'garmentsCount': garments.length,
+      });
+      DetailedLogger.methodExit('createOrder', result: {'error': e.toString()});
+      rethrow;
+    }
   }
 
   Future<Order> updateOrderFromModel(Order order) async {
@@ -141,58 +196,127 @@ class OrderService {
     double paid = 0.0,
     List<models.Garment> garments = const [],
   }) async {
-    final now = DateTime.now().toUtc();
+    DetailedLogger.methodEntry('updateOrder', params: {
+      'orderId': orderId,
+      'customerName': customerName,
+      'phone': phone,
+      'address': address,
+      'deliveryDate': deliveryDate.toIso8601String(),
+      'total': total,
+      'paid': paid,
+      'garmentsCount': garments.length,
+      'notes': notes,
+    });
 
-    // Get existing order
-    final existingOrder = await _ordersDao.getOrderById(orderId);
-    if (existingOrder == null) {
-      throw Exception('Order not found');
-    }
+    try {
+      final now = DateTime.now().toUtc();
 
-    // Update order
-    await _ordersDao.updateOrder(
-      OrdersCompanion(
-        id: Value(orderId),
-        orderNumber: Value(existingOrder.orderNumber),
-        customerName: Value(customerName),
-        phone: Value(phone),
-        address: Value(address),
-        orderReceivedAt: Value(existingOrder.orderReceivedAt),
-        deliveryDate: Value(deliveryDate),
-        status: Value(existingOrder.status),
-        notes: Value(notes),
-        total: Value(total),
-        paid: Value(paid),
-        remaining: Value(total - paid),
-        createdAt: Value(existingOrder.createdAt),
-        updatedAt: Value(now),
-        syncStatus: const Value('pending'),
-        remoteId: Value(existingOrder.remoteId),
-        deleted: Value(existingOrder.deleted),
-      ),
-    );
+      // Get existing order
+      DetailedLogger.db('Retrieving existing order', metadata: {'orderId': orderId});
+      final existingOrder = await _ordersDao.getOrderById(orderId);
+      if (existingOrder == null) {
+        DetailedLogger.error('Order not found', metadata: {'orderId': orderId});
+        throw Exception('Order not found');
+      }
 
-    // Update garments
-    await _ordersDao.deleteGarmentsForOrder(orderId);
-    for (final garment in garments) {
-      await _ordersDao.insertGarment(
-        GarmentsCompanion(
-          id: Value(garment.id),
-          orderId: Value(orderId),
-          type: Value(garment.type.name),
-          quantity: Value(garment.quantity),
-          measurements: Value(jsonEncode(garment.measurements)),
-          notes: Value(garment.notes),
+      DetailedLogger.businessLogic('Updating existing order', data: {
+        'existingOrderNumber': existingOrder.orderNumber,
+        'existingCustomer': existingOrder.customerName,
+        'newCustomer': customerName,
+        'existingTotal': existingOrder.total,
+        'newTotal': total,
+        'garmentsCount': garments.length,
+      });
+
+      // Log garment changes
+      for (int i = 0; i < garments.length; i++) {
+        final garment = garments[i];
+        DetailedLogger.businessLogic('Updated garment $i', data: {
+          'type': garment.type.name,
+          'quantity': garment.quantity,
+          'measurements': garment.measurements,
+          'notes': garment.notes,
+        });
+      }
+
+      // Update order
+      PerformanceLogger.startTiming('updateOrder');
+      await _ordersDao.updateOrder(
+        OrdersCompanion(
+          id: Value(orderId),
+          orderNumber: Value(existingOrder.orderNumber),
+          customerName: Value(customerName),
+          phone: Value(phone),
+          address: Value(address),
+          orderReceivedAt: Value(existingOrder.orderReceivedAt),
+          deliveryDate: Value(deliveryDate),
+          status: Value(existingOrder.status),
+          notes: Value(notes),
+          total: Value(total),
+          paid: Value(paid),
+          remaining: Value(total - paid),
+          createdAt: Value(existingOrder.createdAt),
+          updatedAt: Value(now),
+          syncStatus: const Value('pending'),
+          remoteId: Value(existingOrder.remoteId),
+          deleted: Value(existingOrder.deleted),
         ),
       );
+      PerformanceLogger.endTiming('updateOrder', context: 'order $orderId');
+
+      // Update garments
+      DetailedLogger.db('Deleting existing garments', metadata: {'orderId': orderId});
+      PerformanceLogger.startTiming('deleteGarmentsForOrder');
+      await _ordersDao.deleteGarmentsForOrder(orderId);
+      PerformanceLogger.endTiming('deleteGarmentsForOrder');
+
+      DetailedLogger.db('Inserting updated garments', metadata: {
+        'orderId': orderId,
+        'garmentsCount': garments.length,
+      });
+      PerformanceLogger.startTiming('insertUpdatedGarments');
+      for (final garment in garments) {
+        await _ordersDao.insertGarment(
+          GarmentsCompanion(
+            id: Value(garment.id),
+            orderId: Value(orderId),
+            type: Value(garment.type.name),
+            quantity: Value(garment.quantity),
+            measurements: Value(jsonEncode(garment.measurements)),
+            notes: Value(garment.notes),
+          ),
+        );
+      }
+      PerformanceLogger.endTiming('insertUpdatedGarments', context: '${garments.length} garments');
+
+      // Trigger sync
+      DetailedLogger.sync('Triggering sync for updated order');
+      await _syncService.syncPendingOrders();
+
+      // Return updated order
+      DetailedLogger.db('Retrieving updated order', metadata: {'orderId': orderId});
+      final updatedOrder = await _ordersDao.getOrderById(orderId);
+      
+      DetailedLogger.success('Order updated successfully: ${updatedOrder?.orderNumber}');
+      DetailedLogger.methodExit('updateOrder', result: {
+        'orderId': orderId,
+        'orderNumber': updatedOrder?.orderNumber,
+        'customerName': customerName,
+        'garmentsCount': garments.length,
+        'total': total,
+        'paid': paid,
+      });
+      
+      return updatedOrder!;
+    } catch (e) {
+      DetailedLogger.error('Failed to update order: $e', exception: e, metadata: {
+        'orderId': orderId,
+        'customerName': customerName,
+        'garmentsCount': garments.length,
+      });
+      DetailedLogger.methodExit('updateOrder', result: {'error': e.toString()});
+      rethrow;
     }
-
-    // Trigger sync
-    await _syncService.syncPendingOrders();
-
-    // Return updated order
-    final updatedOrder = await _ordersDao.getOrderById(orderId);
-    return updatedOrder!;
   }
 
   Future<void> deleteOrder(String orderId) async {

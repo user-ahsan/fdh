@@ -12,6 +12,8 @@ import 'package:path/path.dart' as path;
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
 import '../core/error_handling_service.dart';
+import '../core/detailed_logger.dart';
+import '../core/performance_logger.dart';
 
 class ImageAttachmentService {
   final OrdersDao _ordersDao;

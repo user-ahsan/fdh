@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../../shared/services/validation/input_validation_service.dart';
+import '../../../../shared/services/core/performance_logger.dart';
 import 'app_database.dart';
 import 'drift_tables.dart';
 
@@ -15,18 +16,22 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     OrdersCompanion order,
     List<GarmentsCompanion> garments,
   ) async {
+    PerformanceLogger.startTiming('insertOrder');
     await transaction(() async {
       await into(orders).insert(order);
       for (final garment in garments) {
         await into(this.garments).insert(garment);
       }
     });
+    PerformanceLogger.endTiming('insertOrder', context: '${garments.length} garments');
   }
 
   Future<void> updateOrder(OrdersCompanion order) async {
+    PerformanceLogger.startTiming('updateOrder');
     await (update(
       orders,
     )..where((o) => o.id.equals(order.id.value))).write(order);
+    PerformanceLogger.endTiming('updateOrder', context: 'order ${order.id.value}');
   }
 
   Future<void> deleteOrder(String orderId) async {

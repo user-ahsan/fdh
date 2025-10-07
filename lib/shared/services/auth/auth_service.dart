@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../core/detailed_logger.dart';
 
 class AuthService {
   final SupabaseClient _supabase;
@@ -13,19 +14,30 @@ class AuthService {
     required String email,
     required String password,
   }) async {
+    DetailedLogger.methodEntry('signInWithEmail', params: {'email': email});
+    
     try {
-      print('🔐 [AUTH] Attempting to sign in with email: $email');
+      DetailedLogger.auth('Attempting to sign in with email: $email');
       final response = await _supabase.auth.signInWithPassword(
         email: email,
         password: password,
       );
-      print('✅ [AUTH] Sign in successful');
-      print('👤 [AUTH] User ID: ${response.user?.id}');
-      print('📧 [AUTH] User Email: ${response.user?.email}');
-      print('🕐 [AUTH] Session expires at: ${response.session?.expiresAt}');
+      
+      DetailedLogger.success('Sign in successful');
+      DetailedLogger.auth('User ID: ${response.user?.id}');
+      DetailedLogger.auth('User Email: ${response.user?.email}');
+      DetailedLogger.auth('Session expires at: ${response.session?.expiresAt}');
+      
+      DetailedLogger.methodExit('signInWithEmail', result: {
+        'user_id': response.user?.id,
+        'email': response.user?.email,
+        'session_expires': response.session?.expiresAt,
+      });
+      
       return response;
     } catch (e) {
-      print('❌ [AUTH] Sign in failed: $e');
+      DetailedLogger.error('Sign in failed: $e', exception: e);
+      DetailedLogger.methodExit('signInWithEmail', result: {'error': e.toString()});
       throw AuthException('Failed to sign in: ${e.toString()}');
     }
   }

@@ -9,6 +9,7 @@ import '../../../features/orders/data/db/app_database.dart';
 import 'sync_engine.dart';
 import 'error_handling_service.dart';
 import 'settings_service.dart';
+import 'performance_logger.dart';
 
 class ConnectivityService {
   static StreamSubscription<ConnectivityResult>? _connectivitySubscription;
@@ -292,6 +293,8 @@ class ConnectivityService {
 
   // Perform sync
   static Future<void> _performSync() async {
+    PerformanceLogger.startTiming('connectivitySync');
+    
     try {
       // Prevent overlapping syncs and add short cooldown
       final now = DateTime.now();
@@ -300,10 +303,12 @@ class ConnectivityService {
           'Sync skipped: already in progress',
           name: 'Connectivity',
         );
+        PerformanceLogger.endTiming('connectivitySync', context: 'already in progress');
         return;
       }
       if (_lastSyncAt != null && now.difference(_lastSyncAt!).inSeconds < 10) {
         developer.log('Sync skipped: cooldown active', name: 'Connectivity');
+        PerformanceLogger.endTiming('connectivitySync', context: 'cooldown active');
         return;
       }
       _syncInProgress = true;
@@ -316,6 +321,7 @@ class ConnectivityService {
           'User not authenticated, skipping sync',
           name: 'Connectivity',
         );
+        PerformanceLogger.endTiming('connectivitySync', context: 'not authenticated');
         return;
       }
 
@@ -329,16 +335,19 @@ class ConnectivityService {
       developer.log('Sync needed: $syncNeeded', name: 'Connectivity');
       if (!syncNeeded) {
         developer.log('No sync needed, skipping', name: 'Connectivity');
+        PerformanceLogger.endTiming('connectivitySync', context: 'not needed');
         return;
       }
 
       // Initialize database and services
+      PerformanceLogger.startTiming('databaseInit');
       developer.log(
         'Initializing database and services...',
         name: 'Connectivity',
       );
       await AppDatabase.ensureInitialized();
       final database = AppDatabase.instance;
+      PerformanceLogger.endTiming('databaseInit');
       developer.log('Database and services initialized', name: 'Connectivity');
 
       // Perform full two-way sync via SyncEngine (single-flight inside engine)
@@ -358,6 +367,8 @@ class ConnectivityService {
       // Close database
       await database.close();
       developer.log('Database closed', name: 'Connectivity');
+      
+      PerformanceLogger.endTiming('connectivitySync', context: 'completed successfully');
     } catch (e) {
       developer.log('Sync failed: $e', name: 'Connectivity', level: 1000);
       ErrorHandlingService.handleError(
@@ -366,6 +377,7 @@ class ConnectivityService {
         type: ErrorType.sync,
         context: 'ConnectivityService._performSync',
       );
+      PerformanceLogger.endTiming('connectivitySync', context: 'failed: $e');
     } finally {
       _lastSyncAt = DateTime.now();
       _syncInProgress = false;

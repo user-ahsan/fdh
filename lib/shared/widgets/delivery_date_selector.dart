@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/core/detailed_logger.dart';
 import '../services/core/settings_service.dart';
+import '../constants/ui_constants.dart';
 
 /// Production-grade delivery date selector with quick selection pills and calendar picker
 ///
@@ -9,6 +10,7 @@ import '../services/core/settings_service.dart';
 /// - Calendar picker integration
 /// - Responsive layout
 /// - Comprehensive logging
+/// - Professional card design with urgency indicator
 class DeliveryDateSelector extends StatelessWidget {
   final DateTime selectedDate;
   final ValueChanged<DateTime> onDateChanged;
@@ -26,52 +28,191 @@ class DeliveryDateSelector extends StatelessWidget {
       metadata: {'selectedDate': selectedDate.toIso8601String()},
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Date display with calendar icon
-        InkWell(
-          onTap: () => _openCalendarPicker(context),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              border: Border.all(color: Theme.of(context).colorScheme.outline),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
+    final daysUntilDelivery = selectedDate.difference(DateTime.now()).inDays;
+    final isOverdue = daysUntilDelivery < 0;
+    final isUrgent = daysUntilDelivery <= 3 && daysUntilDelivery >= 0;
+
+    return Card(
+      elevation: UIConstants.elevationSm,
+      shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
+      child: Padding(
+        padding: UIConstants.padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Icon(
-                  Icons.calendar_today,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Delivery Date: ${SettingsService.formatDate(selectedDate)}',
-                    style: Theme.of(context).textTheme.bodyLarge,
+                Container(
+                  padding: const EdgeInsets.all(UIConstants.spacingSm),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(UIConstants.radius),
+                  ),
+                  child: Icon(
+                    Icons.event_available,
+                    size: UIConstants.iconSizeSm,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
-                Icon(
-                  Icons.calendar_month,
-                  color: Theme.of(context).colorScheme.primary,
+                const SizedBox(width: UIConstants.spacingMd),
+                Text(
+                  'Delivery Date',
+                  style: UITextStyles.sectionHeader(context),
                 ),
+                const Spacer(),
+                if (isOverdue || isUrgent)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: UIConstants.spacingMd,
+                      vertical: UIConstants.spacingXs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isOverdue
+                          ? UIConstants.statusOverdue.withOpacity(0.1)
+                          : UIConstants.warningOrange.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(
+                        UIConstants.radiusFull,
+                      ),
+                      border: Border.all(
+                        color: isOverdue
+                            ? UIConstants.statusOverdue
+                            : UIConstants.warningOrange,
+                        width: UIConstants.borderWidthThin,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isOverdue ? Icons.error : Icons.warning,
+                          size: UIConstants.iconSizeXs,
+                          color: isOverdue
+                              ? UIConstants.statusOverdue
+                              : UIConstants.warningOrange,
+                        ),
+                        const SizedBox(width: UIConstants.spacingXs),
+                        Text(
+                          isOverdue ? 'Overdue' : 'Urgent',
+                          style: UITextStyles.bodySmall(context).copyWith(
+                            color: isOverdue
+                                ? UIConstants.statusOverdue
+                                : UIConstants.warningOrange,
+                            fontWeight: UIConstants.fontWeightSemiBold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
-          ),
-        ),
-        const SizedBox(height: 12),
+            const SizedBox(height: UIConstants.spacing),
 
-        // Quick selection pills
-        Text(
-          'Quick Select:',
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+            // Date display with calendar icon
+            InkWell(
+              onTap: () => _openCalendarPicker(context),
+              borderRadius: BorderRadius.circular(UIConstants.radius),
+              child: Container(
+                padding: UIConstants.padding,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer.withOpacity(0.3),
+                      Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer.withOpacity(0.1),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  border: Border.all(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withOpacity(0.3),
+                    width: UIConstants.borderWidth,
+                  ),
+                  borderRadius: BorderRadius.circular(UIConstants.radius),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.calendar_today,
+                      color: Theme.of(context).colorScheme.primary,
+                      size: UIConstants.iconSize,
+                    ),
+                    const SizedBox(width: UIConstants.spacingMd),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            SettingsService.formatDate(selectedDate),
+                            style: UITextStyles.body(context).copyWith(
+                              fontWeight: UIConstants.fontWeightBold,
+                              fontSize: UIConstants.fontSizeLg,
+                            ),
+                          ),
+                          const SizedBox(height: UIConstants.spacingXs),
+                          Text(
+                            _getDeliveryDateLabel(daysUntilDelivery),
+                            style: UITextStyles.bodySmall(context).copyWith(
+                              color: _getDeliveryDateColor(
+                                daysUntilDelivery,
+                                context,
+                              ),
+                              fontWeight: UIConstants.fontWeightMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.edit_calendar,
+                      color: Theme.of(context).colorScheme.primary,
+                      size: UIConstants.iconSizeSm,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: UIConstants.spacing),
+
+            // Quick selection pills
+            Text(
+              'Quick Select',
+              style: UITextStyles.bodyMedium(
+                context,
+              ).copyWith(fontWeight: UIConstants.fontWeightSemiBold),
+            ),
+            const SizedBox(height: UIConstants.spacingSm),
+            _buildQuickSelectPills(context),
+          ],
         ),
-        const SizedBox(height: 8),
-        _buildQuickSelectPills(context),
-      ],
+      ),
     );
+  }
+
+  String _getDeliveryDateLabel(int daysUntilDelivery) {
+    if (daysUntilDelivery < 0) {
+      return '${daysUntilDelivery.abs()} day${daysUntilDelivery.abs() != 1 ? 's' : ''} overdue';
+    } else if (daysUntilDelivery == 0) {
+      return 'Due today';
+    } else if (daysUntilDelivery == 1) {
+      return 'Due tomorrow';
+    } else {
+      return 'In $daysUntilDelivery days';
+    }
+  }
+
+  Color _getDeliveryDateColor(int daysUntilDelivery, BuildContext context) {
+    if (daysUntilDelivery < 0) {
+      return UIConstants.statusOverdue;
+    } else if (daysUntilDelivery <= 3) {
+      return UIConstants.warningOrange;
+    } else {
+      return Theme.of(context).colorScheme.onSurfaceVariant;
+    }
   }
 
   Widget _buildQuickSelectPills(BuildContext context) {
@@ -86,30 +227,39 @@ class DeliveryDateSelector extends StatelessWidget {
     ];
 
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: UIConstants.spacingSm,
+      runSpacing: UIConstants.spacingSm,
       children: pills.map((pill) => _buildPill(context, pill)).toList(),
     );
   }
 
   Widget _buildPill(BuildContext context, _PillOption pill) {
-    return InkWell(
-      onTap: () => _selectPill(pill),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _selectPill(pill),
+        borderRadius: BorderRadius.circular(UIConstants.radiusFull),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: UIConstants.spacing,
+            vertical: UIConstants.spacingSm,
           ),
-        ),
-        child: Text(
-          pill.label,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onPrimaryContainer,
-            fontWeight: FontWeight.w500,
+          decoration: BoxDecoration(
+            color: Theme.of(
+              context,
+            ).colorScheme.primaryContainer.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(UIConstants.radiusFull),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+              width: UIConstants.borderWidthThin,
+            ),
+          ),
+          child: Text(
+            pill.label,
+            style: UITextStyles.bodyMedium(context).copyWith(
+              color: Theme.of(context).colorScheme.onPrimaryContainer,
+              fontWeight: UIConstants.fontWeightMedium,
+            ),
           ),
         ),
       ),

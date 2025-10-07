@@ -9,7 +9,7 @@ import '../services/core/detailed_logger.dart';
 /// - Two-column responsive layout (Shirt | Pant/Trouser)
 /// - Sequential focus management
 /// - Rebuild prevention using useRef
-/// - Alphanumeric text input (accepts "36", "M", "Large", "36 points")
+/// - Numeric input for all fields except Shoulder and Turban (alphanumeric)
 /// - Comprehensive logging
 class OrderMeasurementsEditor extends HookWidget {
   final Map<String, String> initialMeasurements;
@@ -219,12 +219,18 @@ class OrderMeasurementsEditor extends HookWidget {
     final focusNode = focusNodes.value[field]!;
     final label = measurementLabels[field] ?? field;
 
+    // Only Shoulder and Turban allow alphanumeric input
+    final isAlphanumeric = field == 'Shoulder' || field == 'Turban';
+    final keyboardType = isAlphanumeric
+        ? TextInputType.text
+        : const TextInputType.numberWithOptions(decimal: true);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
         controller: controller,
         focusNode: focusNode,
-        keyboardType: TextInputType.text,
+        keyboardType: keyboardType,
         textInputAction: _getTextInputAction(field),
         decoration: InputDecoration(
           labelText: label,
@@ -233,7 +239,6 @@ class OrderMeasurementsEditor extends HookWidget {
             horizontal: 12,
             vertical: 12,
           ),
-          helperText: 'Enter measurement (e.g., "36", "M", "Large")',
         ),
         onChanged: (value) => _onFieldChanged(field, value),
         onFieldSubmitted: (value) => _onFieldSubmitted(field, focusNodes),

@@ -126,122 +126,140 @@ class CreateOrderScreen extends HookConsumerWidget {
             ),
         ],
       ),
-      body: Form(
-        key: formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Custom Order Number Field (Optional)
-              CustomOrderNumberField(
-                controller: customOrderNumberController,
-                focusNode: customOrderNumberFocusNode,
-                onFieldSubmitted: moveToCustomerName,
-              ),
-              const SizedBox(height: 24),
-
-              // Customer Information Section
-              CustomerInfoSection(
-                nameController: customerNameController,
-                phoneController: phoneController,
-                nameFocusNode: customerNameFocusNode,
-                phoneFocusNode: phoneFocusNode,
-                onNameSubmitted: moveToPhone,
-                onPhoneSubmitted: dismissKeyboardAndShowDeliveryDate,
-              ),
-              const SizedBox(height: 24),
-
-              // Delivery Date Section
-              DeliveryDateSelector(
-                selectedDate: deliveryDate.value,
-                onDateChanged: (date) {
-                  DetailedLogger.ui(
-                    'Delivery date changed',
-                    metadata: {'newDate': date.toIso8601String()},
-                  );
-                  deliveryDate.value = date;
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Garment Selection Section
-              GarmentSelectionSection(
-                selectedGarmentIds: selectedGarmentIds.value,
-                onChanged: (ids) {
-                  DetailedLogger.ui(
-                    'Garment selection changed',
-                    metadata: {'selectedIds': ids.toList()},
-                  );
-                  selectedGarmentIds.value = ids;
-                },
-                quantities: garmentQuantities.value,
-                onQuantitiesChanged: (quantities) {
-                  DetailedLogger.ui(
-                    'Garment quantities changed',
-                    metadata: {'quantities': quantities},
-                  );
-                  garmentQuantities.value = quantities;
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Order Measurements Editor
-              OrderMeasurementsEditor(
-                initialMeasurements: measurements.value,
-                onChanged: (newMeasurements) {
-                  DetailedLogger.ui(
-                    'Measurements changed',
-                    metadata: {
-                      'measurementsCount': newMeasurements.length,
-                      'fields': newMeasurements.keys.toList(),
-                    },
-                  );
-                  measurements.value = newMeasurements;
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Order Notes Field
-              OrderNotesField(
-                controller: notesController,
-                focusNode: notesFocusNode,
-              ),
-              const SizedBox(height: 24),
-
-              // Attachments Section
-              _buildAttachmentsSection(context, ref, tempOrderId, attachments),
-              const SizedBox(height: 24),
-
-              // Payment Information Section
-              PaymentInfoSection(
-                totalController: totalController,
-                paidController: paidController,
-                remainingAmount: remainingAmount.value,
-                onChanged: (_) => updateRemainingAmount(),
-              ),
-              const SizedBox(height: 32),
-
-              // Action Buttons
-              _buildActionButtons(
-                context,
-                ref,
-                formKey,
-                orderId,
-                customOrderNumberController,
-                customerNameController,
-                phoneController,
-                notesController,
-                totalController,
-                paidController,
-                deliveryDate.value,
-                selectedGarmentIds.value,
-                garmentQuantities.value,
-                measurements.value,
-                isLoading,
-                tempOrderId,
-              ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Theme.of(context).colorScheme.surface,
+              Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
             ],
+          ),
+        ),
+        child: Form(
+          key: formKey,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Custom Order Number Field (Optional)
+                CustomOrderNumberField(
+                  controller: customOrderNumberController,
+                  focusNode: customOrderNumberFocusNode,
+                  onFieldSubmitted: moveToCustomerName,
+                ),
+                const SizedBox(height: 16),
+
+                // Customer Information Section
+                CustomerInfoSection(
+                  nameController: customerNameController,
+                  phoneController: phoneController,
+                  nameFocusNode: customerNameFocusNode,
+                  phoneFocusNode: phoneFocusNode,
+                  onNameSubmitted: moveToPhone,
+                  onPhoneSubmitted: dismissKeyboardAndShowDeliveryDate,
+                ),
+                const SizedBox(height: 16),
+
+                // Delivery Date Section
+                DeliveryDateSelector(
+                  selectedDate: deliveryDate.value,
+                  onDateChanged: (date) {
+                    DetailedLogger.ui(
+                      'Delivery date changed',
+                      metadata: {'newDate': date.toIso8601String()},
+                    );
+                    deliveryDate.value = date;
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Garment Selection Section
+                GarmentSelectionSection(
+                  selectedGarmentIds: selectedGarmentIds.value,
+                  onChanged: (ids) {
+                    DetailedLogger.ui(
+                      'Garment selection changed',
+                      metadata: {'selectedIds': ids.toList()},
+                    );
+                    selectedGarmentIds.value = ids;
+                  },
+                  quantities: garmentQuantities.value,
+                  onQuantitiesChanged: (quantities) {
+                    DetailedLogger.ui(
+                      'Garment quantities changed',
+                      metadata: {'quantities': quantities},
+                    );
+                    garmentQuantities.value = quantities;
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Order Measurements Editor
+                OrderMeasurementsEditor(
+                  initialMeasurements: measurements.value,
+                  onChanged: (newMeasurements) {
+                    DetailedLogger.ui(
+                      'Measurements changed',
+                      metadata: {
+                        'measurementsCount': newMeasurements.length,
+                        'fields': newMeasurements.keys.toList(),
+                      },
+                    );
+                    measurements.value = newMeasurements;
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Order Notes Field
+                OrderNotesField(
+                  controller: notesController,
+                  focusNode: notesFocusNode,
+                ),
+                const SizedBox(height: 16),
+
+                // Attachments Section
+                _buildAttachmentsSection(
+                  context,
+                  ref,
+                  tempOrderId,
+                  attachments,
+                ),
+                const SizedBox(height: 16),
+
+                // Payment Information Section
+                PaymentInfoSection(
+                  totalController: totalController,
+                  paidController: paidController,
+                  remainingAmount: remainingAmount.value,
+                  onChanged: (_) => updateRemainingAmount(),
+                ),
+                const SizedBox(height: 24),
+
+                // Action Buttons
+                _buildActionButtons(
+                  context,
+                  ref,
+                  formKey,
+                  orderId,
+                  customOrderNumberController,
+                  customerNameController,
+                  phoneController,
+                  notesController,
+                  totalController,
+                  paidController,
+                  deliveryDate.value,
+                  selectedGarmentIds.value,
+                  garmentQuantities.value,
+                  measurements.value,
+                  isLoading,
+                  tempOrderId,
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
           ),
         ),
       ),
@@ -254,58 +272,104 @@ class CreateOrderScreen extends HookConsumerWidget {
     String tempOrderId,
     ValueNotifier<List<Attachment>> attachments,
   ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Attachments',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
-        const SizedBox(height: 16),
-        ImageAttachmentWidget(
-          orderId: tempOrderId,
-          attachments: attachments.value,
-          isTemporary: orderId == null,
-          onAttachmentsChanged: () async {
-            DetailedLogger.ui('Attachments changed');
-            if (orderId != null) {
-              final orderAttachments = await ref
-                  .read(ordersDaoProvider)
-                  .getAttachmentsForOrder(orderId!);
-              attachments.value = orderAttachments;
-            } else {
-              final tempAttachments = await ref
-                  .read(imageAttachmentServiceProvider)
-                  .getTemporaryAttachments(tempOrderId);
-              attachments.value = tempAttachments;
-            }
-          },
-        ),
-        const SizedBox(height: 8),
-        // Show subtle loader text while attachments are processing/uploading
-        Builder(
-          builder: (context) {
-            final hasProcessing = attachments.value.any(
-              (a) => a.syncStatus != 'synced' && a.syncStatus != 'local',
-            );
-            if (!hasProcessing) return const SizedBox.shrink();
-            return Row(
-              children: const [
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+    return Card(
+      elevation: 2.0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8.0),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(8.0),
+                  ),
+                  child: Icon(
+                    Icons.attach_file,
+                    size: 20.0,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
-                SizedBox(width: 8),
-                Text('Processing attachments...'),
+                const SizedBox(width: 12.0),
+                Text(
+                  'Attachments',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 18.0,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                const Spacer(),
+                if (attachments.value.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12.0,
+                      vertical: 4.0,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      borderRadius: BorderRadius.circular(9999.0),
+                    ),
+                    child: Text(
+                      '${attachments.value.length}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
               ],
-            );
-          },
+            ),
+            const SizedBox(height: 16.0),
+            ImageAttachmentWidget(
+              orderId: tempOrderId,
+              attachments: attachments.value,
+              isTemporary: orderId == null,
+              onAttachmentsChanged: () async {
+                DetailedLogger.ui('Attachments changed');
+                if (orderId != null) {
+                  final orderAttachments = await ref
+                      .read(ordersDaoProvider)
+                      .getAttachmentsForOrder(orderId!);
+                  attachments.value = orderAttachments;
+                } else {
+                  final tempAttachments = await ref
+                      .read(imageAttachmentServiceProvider)
+                      .getTemporaryAttachments(tempOrderId);
+                  attachments.value = tempAttachments;
+                }
+              },
+            ),
+            // Show subtle loader text while attachments are processing/uploading
+            Builder(
+              builder: (context) {
+                final hasProcessing = attachments.value.any(
+                  (a) => a.syncStatus != 'synced' && a.syncStatus != 'local',
+                );
+                if (!hasProcessing) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8.0),
+                  child: Row(
+                    children: const [
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 8),
+                      Text('Processing attachments...'),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -334,12 +398,19 @@ class CreateOrderScreen extends HookConsumerWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              OutlinedButton(
+              OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Cancel'),
+                icon: const Icon(Icons.close, size: 20.0),
+                label: const Text('Cancel'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16.0),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.0),
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
-              ElevatedButton(
+              ElevatedButton.icon(
                 onPressed: isLoading.value
                     ? null
                     : () => _saveOrder(
@@ -360,13 +431,26 @@ class CreateOrderScreen extends HookConsumerWidget {
                         isLoading,
                         tempOrderId,
                       ),
-                child: isLoading.value
+                icon: isLoading.value
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
-                    : Text(orderId != null ? 'Update Order' : 'Create Order'),
+                    : Icon(
+                        orderId != null ? Icons.update : Icons.check_circle,
+                        size: 20.0,
+                      ),
+                label: Text(orderId != null ? 'Update Order' : 'Create Order'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16.0),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.0),
+                  ),
+                ),
               ),
             ],
           );
@@ -375,14 +459,22 @@ class CreateOrderScreen extends HookConsumerWidget {
         return Row(
           children: [
             Expanded(
-              child: OutlinedButton(
+              child: OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Cancel'),
+                icon: const Icon(Icons.close, size: 20.0),
+                label: const Text('Cancel'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16.0),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.0),
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
-              child: ElevatedButton(
+              flex: 2,
+              child: ElevatedButton.icon(
                 onPressed: isLoading.value
                     ? null
                     : () => _saveOrder(
@@ -403,13 +495,26 @@ class CreateOrderScreen extends HookConsumerWidget {
                         isLoading,
                         tempOrderId,
                       ),
-                child: isLoading.value
+                icon: isLoading.value
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
-                    : Text(orderId != null ? 'Update Order' : 'Create Order'),
+                    : Icon(
+                        orderId != null ? Icons.update : Icons.check_circle,
+                        size: 20.0,
+                      ),
+                label: Text(orderId != null ? 'Update Order' : 'Create Order'),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16.0),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.0),
+                  ),
+                ),
               ),
             ),
           ],

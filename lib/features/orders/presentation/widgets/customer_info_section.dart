@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../shared/services/core/detailed_logger.dart';
+import '../../../../shared/constants/ui_constants.dart';
 
 /// Customer information section with name and phone fields
 /// 
@@ -9,6 +10,7 @@ import '../../../../shared/services/core/detailed_logger.dart';
 /// - Focus management integration
 /// - Responsive layout
 /// - Comprehensive logging
+/// - Professional card design with icons
 class CustomerInfoSection extends StatelessWidget {
   final TextEditingController nameController;
   final TextEditingController phoneController;
@@ -34,29 +36,52 @@ class CustomerInfoSection extends StatelessWidget {
       'hasPhoneFocusNode': phoneFocusNode != null,
     });
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Customer Information',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.primary,
-          ),
+    return Card(
+      elevation: UIConstants.elevationSm,
+      shape: RoundedRectangleBorder(
+        borderRadius: UIConstants.cardBorderRadius,
+      ),
+      child: Padding(
+        padding: UIConstants.padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(UIConstants.spacingSm),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(UIConstants.radius),
+                  ),
+                  child: Icon(
+                    Icons.person_outline,
+                    size: UIConstants.iconSizeSm,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: UIConstants.spacingMd),
+                Text(
+                  'Customer Information',
+                  style: UITextStyles.sectionHeader(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: UIConstants.spacing),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isNarrow = constraints.maxWidth < 480;
+                
+                if (isNarrow) {
+                  return _buildNarrowLayout(context);
+                } else {
+                  return _buildWideLayout(context);
+                }
+              },
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isNarrow = constraints.maxWidth < 480;
-            
-            if (isNarrow) {
-              return _buildNarrowLayout(context);
-            } else {
-              return _buildWideLayout(context);
-            }
-          },
-        ),
-      ],
+      ),
     );
   }
 
@@ -72,9 +97,17 @@ class CustomerInfoSection extends StatelessWidget {
 
   Widget _buildWideLayout(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(child: _buildNameField(context)),
-        const SizedBox(width: 16),
+        const SizedBox(width: UIConstants.spacing),
+        Container(
+          width: UIConstants.borderWidthThin,
+          height: 56,
+          margin: const EdgeInsets.symmetric(vertical: UIConstants.spacingSm),
+          color: Theme.of(context).colorScheme.outlineVariant,
+        ),
+        const SizedBox(width: UIConstants.spacing),
         Expanded(child: _buildPhoneField(context)),
       ],
     );
@@ -85,10 +118,27 @@ class CustomerInfoSection extends StatelessWidget {
       controller: nameController,
       focusNode: nameFocusNode,
       textInputAction: TextInputAction.next,
-      decoration: const InputDecoration(
+      style: UITextStyles.bodyMedium(context),
+      decoration: InputDecoration(
         labelText: 'Customer Name',
         hintText: 'Enter customer name',
-        border: OutlineInputBorder(),
+        prefixIcon: Icon(
+          Icons.person,
+          size: UIConstants.iconSizeSm,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: UIConstants.fieldBorderRadius,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: UIConstants.fieldBorderRadius,
+          borderSide: BorderSide(
+            color: Theme.of(context).colorScheme.primary,
+            width: UIConstants.borderWidthThick,
+          ),
+        ),
+        filled: true,
+        fillColor: Theme.of(context).colorScheme.surface,
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
@@ -115,10 +165,27 @@ class CustomerInfoSection extends StatelessWidget {
       controller: phoneController,
       focusNode: phoneFocusNode,
       textInputAction: TextInputAction.done,
-      decoration: const InputDecoration(
+      style: UITextStyles.bodyMedium(context),
+      decoration: InputDecoration(
         labelText: 'Phone Number',
         hintText: 'Enter phone number',
-        border: OutlineInputBorder(),
+        prefixIcon: Icon(
+          Icons.phone,
+          size: UIConstants.iconSizeSm,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: UIConstants.fieldBorderRadius,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: UIConstants.fieldBorderRadius,
+          borderSide: BorderSide(
+            color: Theme.of(context).colorScheme.primary,
+            width: UIConstants.borderWidthThick,
+          ),
+        ),
+        filled: true,
+        fillColor: Theme.of(context).colorScheme.surface,
         helperText: 'Any format accepted',
       ),
       validator: (value) {

@@ -81,29 +81,54 @@ class OrderMeasurementsEditor extends HookWidget {
       };
     }, []);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Measurements',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
-        const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isNarrow = constraints.maxWidth < 700;
+    return Card(
+      elevation: 1.0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8.0),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(8.0),
+                  ),
+                  child: Icon(
+                    Icons.straighten,
+                    size: 20.0,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 12.0),
+                Text(
+                  'Measurements',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 18.0,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isNarrow = constraints.maxWidth < 700;
 
-            if (isNarrow) {
-              return _buildNarrowLayout(context, controllers, focusNodes);
-            } else {
-              return _buildWideLayout(context, controllers, focusNodes);
-            }
-          },
+                if (isNarrow) {
+                  return _buildNarrowLayout(context, controllers, focusNodes);
+                } else {
+                  return _buildWideLayout(context, controllers, focusNodes);
+                }
+              },
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -119,16 +144,20 @@ class OrderMeasurementsEditor extends HookWidget {
           context,
           'Shirt',
           shirtMeasurementFields,
-          Colors.blue,
           controllers,
           focusNodes,
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: Theme.of(context).colorScheme.outlineVariant,
+        ),
+        const SizedBox(height: 20),
         _buildMeasurementGroup(
           context,
           'Pant/Trouser',
           pantMeasurementFields,
-          Colors.green,
           controllers,
           focusNodes,
         ),
@@ -150,20 +179,22 @@ class OrderMeasurementsEditor extends HookWidget {
               context,
               'Shirt',
               shirtMeasurementFields,
-              Colors.blue,
               controllers,
               focusNodes,
             ),
           ),
-          const SizedBox(width: 24),
-          Container(width: 1, color: Theme.of(context).dividerColor),
-          const SizedBox(width: 24),
+          const SizedBox(width: 20),
+          VerticalDivider(
+            width: 1,
+            thickness: 1,
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          const SizedBox(width: 20),
           Expanded(
             child: _buildMeasurementGroup(
               context,
               'Pant/Trouser',
               pantMeasurementFields,
-              Colors.green,
               controllers,
               focusNodes,
             ),
@@ -177,27 +208,18 @@ class OrderMeasurementsEditor extends HookWidget {
     BuildContext context,
     String title,
     List<String> fields,
-    Color accentColor,
     ObjectRef<Map<String, TextEditingController>> controllers,
     ObjectRef<Map<String, FocusNode>> focusNodes,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: accentColor.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: accentColor.withOpacity(0.3)),
-          ),
-          child: Text(
-            title,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: accentColor,
-              fontSize: 16,
-            ),
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
+            color: Theme.of(context).colorScheme.primary,
           ),
         ),
         const SizedBox(height: 12),
@@ -219,7 +241,6 @@ class OrderMeasurementsEditor extends HookWidget {
     final focusNode = focusNodes.value[field]!;
     final label = measurementLabels[field] ?? field;
 
-    // Only Shoulder and Turban allow alphanumeric input
     final isAlphanumeric = field == 'Shoulder' || field == 'Turban';
     final keyboardType = isAlphanumeric
         ? TextInputType.text
@@ -227,21 +248,52 @@ class OrderMeasurementsEditor extends HookWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: TextFormField(
-        controller: controller,
-        focusNode: focusNode,
-        keyboardType: keyboardType,
-        textInputAction: _getTextInputAction(field),
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 12,
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w500,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
           ),
-        ),
-        onChanged: (value) => _onFieldChanged(field, value),
-        onFieldSubmitted: (value) => _onFieldSubmitted(field, focusNodes),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 100,
+            child: TextFormField(
+              controller: controller,
+              focusNode: focusNode,
+              keyboardType: keyboardType,
+              textInputAction: _getTextInputAction(field),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+              decoration: InputDecoration(
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8.0),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8.0),
+                  borderSide: BorderSide(
+                    color: Theme.of(context).colorScheme.primary,
+                    width: 2.0,
+                  ),
+                ),
+                filled: true,
+                fillColor: Theme.of(context).colorScheme.surface,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 12,
+                ),
+                isDense: true,
+              ),
+              onChanged: (value) => _onFieldChanged(field, value),
+              onFieldSubmitted: (value) => _onFieldSubmitted(field, focusNodes),
+            ),
+          ),
+        ],
       ),
     );
   }

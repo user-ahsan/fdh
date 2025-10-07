@@ -20,14 +20,14 @@ class UIConstants {
   static const double radiusXl = 20.0;
   static const double radiusFull = 9999.0;
 
-  // Elevation
+  // Elevation (Material 3 style - subtle)
   static const double elevationNone = 0.0;
   static const double elevationXs = 1.0;
-  static const double elevationSm = 2.0;
-  static const double elevation = 4.0;
-  static const double elevationMd = 6.0;
-  static const double elevationLg = 8.0;
-  static const double elevationXl = 12.0;
+  static const double elevationSm = 1.0;
+  static const double elevation = 2.0;
+  static const double elevationMd = 3.0;
+  static const double elevationLg = 4.0;
+  static const double elevationXl = 6.0;
 
   // Icon Sizes
   static const double iconSizeXs = 16.0;
@@ -143,36 +143,36 @@ class UIConstants {
   static BorderRadius fieldBorderRadius = BorderRadius.circular(radius);
   static BorderRadius chipBorderRadius = BorderRadius.circular(radiusFull);
 
-  // Shadows
+  // Shadows (Material 3 style - very subtle)
   static List<BoxShadow> shadowSm(BuildContext context) => [
     BoxShadow(
-      color: Theme.of(context).shadowColor.withOpacity(0.08),
-      blurRadius: 4,
-      offset: const Offset(0, 2),
+      color: Theme.of(context).shadowColor.withOpacity(0.04),
+      blurRadius: 2,
+      offset: const Offset(0, 1),
     ),
   ];
 
   static List<BoxShadow> shadow(BuildContext context) => [
     BoxShadow(
-      color: Theme.of(context).shadowColor.withOpacity(0.1),
-      blurRadius: 8,
-      offset: const Offset(0, 4),
+      color: Theme.of(context).shadowColor.withOpacity(0.05),
+      blurRadius: 4,
+      offset: const Offset(0, 2),
     ),
   ];
 
   static List<BoxShadow> shadowMd(BuildContext context) => [
     BoxShadow(
-      color: Theme.of(context).shadowColor.withOpacity(0.12),
-      blurRadius: 12,
-      offset: const Offset(0, 6),
+      color: Theme.of(context).shadowColor.withOpacity(0.06),
+      blurRadius: 6,
+      offset: const Offset(0, 3),
     ),
   ];
 
   static List<BoxShadow> shadowLg(BuildContext context) => [
     BoxShadow(
-      color: Theme.of(context).shadowColor.withOpacity(0.15),
-      blurRadius: 16,
-      offset: const Offset(0, 8),
+      color: Theme.of(context).shadowColor.withOpacity(0.08),
+      blurRadius: 8,
+      offset: const Offset(0, 4),
     ),
   ];
 }

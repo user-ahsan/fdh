@@ -48,7 +48,7 @@ class OrderCardWidget extends StatelessWidget {
             end: Alignment.bottomRight,
             colors: [
               Theme.of(context).colorScheme.surface,
-              Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
+              Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.15),
             ],
           ),
           borderRadius: UIConstants.cardBorderRadius,

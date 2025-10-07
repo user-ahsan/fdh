@@ -64,34 +64,20 @@ class CustomOrderNumberField extends StatelessWidget {
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: UIConstants.spacingMd,
-                    vertical: UIConstants.spacingXs,
+                    horizontal: UIConstants.spacingSm,
+                    vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: UIConstants.infoBlue.withOpacity(0.1),
+                    color: Theme.of(context).colorScheme.surfaceVariant,
                     borderRadius: BorderRadius.circular(UIConstants.radiusFull),
-                    border: Border.all(
-                      color: UIConstants.infoBlue.withOpacity(0.3),
-                      width: UIConstants.borderWidthThin,
-                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: UIConstants.iconSizeXs,
-                        color: UIConstants.infoBlue,
-                      ),
-                      const SizedBox(width: UIConstants.spacingXs),
-                      Text(
-                        'Optional',
-                        style: UITextStyles.bodySmall(context).copyWith(
-                          color: UIConstants.infoBlue,
-                          fontWeight: UIConstants.fontWeightSemiBold,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    'Optional',
+                    style: UITextStyles.bodySmall(context).copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: UIConstants.fontWeightMedium,
+                      fontSize: UIConstants.fontSizeXs,
+                    ),
                   ),
                 ),
               ],
@@ -123,10 +109,6 @@ class CustomOrderNumberField extends StatelessWidget {
                 ),
                 filled: true,
                 fillColor: Theme.of(context).colorScheme.surface,
-                helperText: 'Leave empty to use automatic numbering',
-                helperStyle: UITextStyles.bodySmall(context).copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
               ),
               validator: _validateOrderNumber,
               onFieldSubmitted: (value) {

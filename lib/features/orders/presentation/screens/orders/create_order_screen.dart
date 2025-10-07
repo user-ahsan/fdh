@@ -133,7 +133,7 @@ class CreateOrderScreen extends HookConsumerWidget {
             end: Alignment.bottomCenter,
             colors: [
               Theme.of(context).colorScheme.surface,
-              Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
+              Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.15),
             ],
           ),
         ),
@@ -144,15 +144,13 @@ class CreateOrderScreen extends HookConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Custom Order Number Field (Optional)
                 CustomOrderNumberField(
                   controller: customOrderNumberController,
                   focusNode: customOrderNumberFocusNode,
                   onFieldSubmitted: moveToCustomerName,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
 
-                // Customer Information Section
                 CustomerInfoSection(
                   nameController: customerNameController,
                   phoneController: phoneController,
@@ -161,9 +159,8 @@ class CreateOrderScreen extends HookConsumerWidget {
                   onNameSubmitted: moveToPhone,
                   onPhoneSubmitted: dismissKeyboardAndShowDeliveryDate,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
 
-                // Delivery Date Section
                 DeliveryDateSelector(
                   selectedDate: deliveryDate.value,
                   onDateChanged: (date) {
@@ -174,9 +171,8 @@ class CreateOrderScreen extends HookConsumerWidget {
                     deliveryDate.value = date;
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
 
-                // Garment Selection Section
                 GarmentSelectionSection(
                   selectedGarmentIds: selectedGarmentIds.value,
                   onChanged: (ids) {
@@ -195,9 +191,8 @@ class CreateOrderScreen extends HookConsumerWidget {
                     garmentQuantities.value = quantities;
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
 
-                // Order Measurements Editor
                 OrderMeasurementsEditor(
                   initialMeasurements: measurements.value,
                   onChanged: (newMeasurements) {
@@ -211,25 +206,22 @@ class CreateOrderScreen extends HookConsumerWidget {
                     measurements.value = newMeasurements;
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
 
-                // Order Notes Field
                 OrderNotesField(
                   controller: notesController,
                   focusNode: notesFocusNode,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
 
-                // Attachments Section
                 _buildAttachmentsSection(
                   context,
                   ref,
                   tempOrderId,
                   attachments,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
 
-                // Payment Information Section
                 PaymentInfoSection(
                   totalController: totalController,
                   paidController: paidController,
@@ -238,7 +230,6 @@ class CreateOrderScreen extends HookConsumerWidget {
                 ),
                 const SizedBox(height: 24),
 
-                // Action Buttons
                 _buildActionButtons(
                   context,
                   ref,
@@ -273,7 +264,7 @@ class CreateOrderScreen extends HookConsumerWidget {
     ValueNotifier<List<Attachment>> attachments,
   ) {
     return Card(
-      elevation: 2.0,
+      elevation: 1.0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
       child: Padding(
         padding: const EdgeInsets.all(16.0),

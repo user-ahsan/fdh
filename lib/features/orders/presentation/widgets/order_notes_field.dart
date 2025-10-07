@@ -46,8 +46,6 @@ class _OrderNotesFieldState extends State<OrderNotesField> {
       metadata: {'hasFocusNode': widget.focusNode != null},
     );
 
-    final charCount = widget.controller.text.length;
-
     return Card(
       elevation: UIConstants.elevationSm,
       shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
@@ -75,27 +73,6 @@ class _OrderNotesFieldState extends State<OrderNotesField> {
                   'Additional Notes',
                   style: UITextStyles.sectionHeader(context),
                 ),
-                const Spacer(),
-                if (charCount > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: UIConstants.spacingMd,
-                      vertical: UIConstants.spacingXs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceVariant,
-                      borderRadius: BorderRadius.circular(
-                        UIConstants.radiusFull,
-                      ),
-                    ),
-                    child: Text(
-                      '$charCount chars',
-                      style: UITextStyles.bodySmall(context).copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontWeight: UIConstants.fontWeightMedium,
-                      ),
-                    ),
-                  ),
               ],
             ),
             const SizedBox(height: UIConstants.spacing),

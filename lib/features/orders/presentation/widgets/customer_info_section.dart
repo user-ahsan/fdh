@@ -3,7 +3,7 @@ import '../../../../shared/services/core/detailed_logger.dart';
 import '../../../../shared/constants/ui_constants.dart';
 
 /// Customer information section with name and phone fields
-/// 
+///
 /// Features:
 /// - Two TextFormFields (name required, phone required)
 /// - No format validation on phone (accepts any text)
@@ -31,16 +31,17 @@ class CustomerInfoSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    DetailedLogger.ui('CustomerInfoSection built', metadata: {
-      'hasNameFocusNode': nameFocusNode != null,
-      'hasPhoneFocusNode': phoneFocusNode != null,
-    });
+    DetailedLogger.ui(
+      'CustomerInfoSection built',
+      metadata: {
+        'hasNameFocusNode': nameFocusNode != null,
+        'hasPhoneFocusNode': phoneFocusNode != null,
+      },
+    );
 
     return Card(
       elevation: UIConstants.elevationSm,
-      shape: RoundedRectangleBorder(
-        borderRadius: UIConstants.cardBorderRadius,
-      ),
+      shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
       child: Padding(
         padding: UIConstants.padding,
         child: Column(
@@ -71,7 +72,7 @@ class CustomerInfoSection extends StatelessWidget {
             LayoutBuilder(
               builder: (context, constraints) {
                 final isNarrow = constraints.maxWidth < 480;
-                
+
                 if (isNarrow) {
                   return _buildNarrowLayout(context);
                 } else {
@@ -127,9 +128,7 @@ class CustomerInfoSection extends StatelessWidget {
           size: UIConstants.iconSizeSm,
           color: Theme.of(context).colorScheme.primary,
         ),
-        border: OutlineInputBorder(
-          borderRadius: UIConstants.fieldBorderRadius,
-        ),
+        border: OutlineInputBorder(borderRadius: UIConstants.fieldBorderRadius),
         focusedBorder: OutlineInputBorder(
           borderRadius: UIConstants.fieldBorderRadius,
           borderSide: BorderSide(
@@ -147,15 +146,14 @@ class CustomerInfoSection extends StatelessWidget {
         return null;
       },
       onFieldSubmitted: (value) {
-        DetailedLogger.ui('Customer name field submitted', metadata: {
-          'value': value,
-        });
+        DetailedLogger.ui(
+          'Customer name field submitted',
+          metadata: {'value': value},
+        );
         onNameSubmitted?.call();
       },
       onChanged: (value) {
-        DetailedLogger.ui('Customer name changed', metadata: {
-          'value': value,
-        });
+        DetailedLogger.ui('Customer name changed', metadata: {'value': value});
       },
     );
   }
@@ -174,9 +172,7 @@ class CustomerInfoSection extends StatelessWidget {
           size: UIConstants.iconSizeSm,
           color: Theme.of(context).colorScheme.primary,
         ),
-        border: OutlineInputBorder(
-          borderRadius: UIConstants.fieldBorderRadius,
-        ),
+        border: OutlineInputBorder(borderRadius: UIConstants.fieldBorderRadius),
         focusedBorder: OutlineInputBorder(
           borderRadius: UIConstants.fieldBorderRadius,
           borderSide: BorderSide(
@@ -186,7 +182,6 @@ class CustomerInfoSection extends StatelessWidget {
         ),
         filled: true,
         fillColor: Theme.of(context).colorScheme.surface,
-        helperText: 'Any format accepted',
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
@@ -195,15 +190,11 @@ class CustomerInfoSection extends StatelessWidget {
         return null;
       },
       onFieldSubmitted: (value) {
-        DetailedLogger.ui('Phone field submitted', metadata: {
-          'value': value,
-        });
+        DetailedLogger.ui('Phone field submitted', metadata: {'value': value});
         onPhoneSubmitted?.call();
       },
       onChanged: (value) {
-        DetailedLogger.ui('Phone number changed', metadata: {
-          'value': value,
-        });
+        DetailedLogger.ui('Phone number changed', metadata: {'value': value});
       },
     );
   }

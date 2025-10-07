@@ -254,13 +254,9 @@ class PaymentInfoSection extends StatelessWidget {
     return Container(
       padding: UIConstants.padding,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [color.withOpacity(0.1), color.withOpacity(0.05)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: color.withOpacity(0.05),
         border: Border.all(
-          color: color.withOpacity(0.3),
+          color: color.withOpacity(0.2),
           width: UIConstants.borderWidth,
         ),
         borderRadius: BorderRadius.circular(UIConstants.radius),
@@ -279,7 +275,7 @@ class PaymentInfoSection extends StatelessWidget {
                   ),
                   const SizedBox(width: UIConstants.spacingSm),
                   Text(
-                    'Remaining Amount',
+                    'Remaining',
                     style: UITextStyles.bodyMedium(
                       context,
                     ).copyWith(fontWeight: UIConstants.fontWeightSemiBold),
@@ -289,7 +285,7 @@ class PaymentInfoSection extends StatelessWidget {
               Text(
                 '${SettingsService.currency} ${remainingAmount.toStringAsFixed(2)}',
                 style: UITextStyles.body(context).copyWith(
-                  fontSize: UIConstants.fontSizeXl,
+                  fontSize: UIConstants.fontSizeLg,
                   fontWeight: UIConstants.fontWeightBold,
                   color: color,
                 ),
@@ -297,12 +293,12 @@ class PaymentInfoSection extends StatelessWidget {
             ],
           ),
           if (total > 0) ...[
-            const SizedBox(height: UIConstants.spacingSm),
+            const SizedBox(height: UIConstants.spacingMd),
             ClipRRect(
-              borderRadius: BorderRadius.circular(UIConstants.radiusSm),
+              borderRadius: BorderRadius.circular(UIConstants.radiusFull),
               child: LinearProgressIndicator(
                 value: (paid / total).clamp(0.0, 1.0),
-                minHeight: 6,
+                minHeight: 4,
                 backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
                 valueColor: AlwaysStoppedAnimation<Color>(
                   paid >= total
@@ -310,24 +306,6 @@ class PaymentInfoSection extends StatelessWidget {
                       : UIConstants.paymentPartial,
                 ),
               ),
-            ),
-            const SizedBox(height: UIConstants.spacingXs),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${((paid / total) * 100).toStringAsFixed(0)}% paid',
-                  style: UITextStyles.bodySmall(context).copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  '${SettingsService.currency} ${paid.toStringAsFixed(2)} / ${total.toStringAsFixed(2)}',
-                  style: UITextStyles.bodySmall(context).copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
             ),
           ],
         ],

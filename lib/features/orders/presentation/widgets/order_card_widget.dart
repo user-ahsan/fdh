@@ -34,52 +34,191 @@ class OrderCardWidget extends ConsumerWidget {
         .difference(DateTime.now())
         .inDays;
     final isUrgent = daysUntilDelivery <= 3 && daysUntilDelivery >= 0;
+    final isCompleted = order.status == 'completed';
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      elevation: UIConstants.elevationSm,
-      shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
-      child: InkWell(
-        onTap:
-            onTap ??
-            () {
-              DetailedLogger.ui(
-                'Order card tapped',
-                metadata: {
-                  'orderId': order.id,
-                  'orderNumber': order.orderNumber,
-                },
-              );
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => OrderDetailScreen(orderId: order.id),
-                ),
-              );
-            },
-        borderRadius: UIConstants.cardBorderRadius,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(context, isOverdue, isUrgent),
-              const SizedBox(height: 16),
-              _buildOrderNumber(context),
-              const SizedBox(height: 12),
-              _buildDeliveryInfo(context, isOverdue, isUrgent),
-              const SizedBox(height: 16),
-              _buildPaymentInfo(context),
-              const SizedBox(height: 16),
-              _buildGarmentPills(context, ref),
-              const SizedBox(height: 16),
-              _buildContactActions(context),
-              const SizedBox(height: 12),
-              _buildPrintActions(context, ref),
-            ],
+    return Dismissible(
+      key: Key(order.id),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          // Swipe right - Mark as complete
+          if (isCompleted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Order is already completed'),
+                duration: Duration(seconds: 2),
+              ),
+            );
+            return false;
+          }
+          return await _showCompleteConfirmation(context, ref);
+        } else if (direction == DismissDirection.endToStart) {
+          // Swipe left - View order
+          _navigateToOrderDetail(context);
+          return false;
+        }
+        return false;
+      },
+      background: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.green,
+          borderRadius: UIConstants.cardBorderRadius,
+        ),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: 20),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.check_circle, color: Colors.white, size: 32),
+            SizedBox(height: 4),
+            Text(
+              'Complete',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      ),
+      secondaryBackground: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.blue,
+          borderRadius: UIConstants.cardBorderRadius,
+        ),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.arrow_forward, color: Colors.white, size: 32),
+            SizedBox(height: 4),
+            Text(
+              'View',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      ),
+      child: Card(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        elevation: UIConstants.elevationSm,
+        shape: RoundedRectangleBorder(
+          borderRadius: UIConstants.cardBorderRadius,
+        ),
+        child: InkWell(
+          onTap:
+              onTap ??
+              () {
+                DetailedLogger.ui(
+                  'Order card tapped',
+                  metadata: {
+                    'orderId': order.id,
+                    'orderNumber': order.orderNumber,
+                  },
+                );
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => OrderDetailScreen(orderId: order.id),
+                  ),
+                );
+              },
+          borderRadius: UIConstants.cardBorderRadius,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(context, isOverdue, isUrgent),
+                const SizedBox(height: 16),
+                _buildOrderNumber(context),
+                const SizedBox(height: 12),
+                _buildDeliveryInfo(context, isOverdue, isUrgent),
+                const SizedBox(height: 16),
+                _buildPaymentInfo(context),
+                const SizedBox(height: 16),
+                _buildGarmentPills(context, ref),
+                const SizedBox(height: 16),
+                _buildContactActions(context),
+                const SizedBox(height: 12),
+                _buildPrintActions(context, ref),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  void _navigateToOrderDetail(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => OrderDetailScreen(orderId: order.id),
+      ),
+    );
+  }
+
+  Future<bool> _showCompleteConfirmation(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Mark Order Complete'),
+          content: Text(
+            'Mark order ${order.orderNumber} for ${order.customerName} as complete?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Complete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (result == true) {
+      try {
+        final ordersDao = ref.read(ordersDaoProvider);
+        await ordersDao.markOrderComplete(order.id);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Order ${order.orderNumber} marked as complete'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error marking order complete: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
+
+    return false;
   }
 
   Widget _buildHeader(BuildContext context, bool isOverdue, bool isUrgent) {

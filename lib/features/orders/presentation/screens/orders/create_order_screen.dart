@@ -102,7 +102,7 @@ class CreateOrderScreen extends HookConsumerWidget {
       // Focus will move to measurements when user taps them
     }
 
-    // Update remaining amount when payment fields change
+    // Update balance amount when payment fields change
     void updateRemainingAmount() {
       final total = double.tryParse(totalController.text) ?? 0.0;
       final paid = double.tryParse(paidController.text) ?? 0.0;
@@ -110,7 +110,7 @@ class CreateOrderScreen extends HookConsumerWidget {
       remainingAmount.value = remaining;
 
       DetailedLogger.businessLogic(
-        'Remaining amount updated',
+        'Balance amount updated',
         data: {'total': total, 'paid': paid, 'remaining': remaining},
       );
     }
@@ -637,23 +637,23 @@ class CreateOrderScreen extends HookConsumerWidget {
 
     if (paid == null || paid < 0) {
       DetailedLogger.ui(
-        'Invalid paid amount',
+        'Invalid advance amount',
         metadata: {'paid': paidController.text},
       );
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid paid amount')),
+        const SnackBar(content: Text('Please enter a valid advance amount')),
       );
       return;
     }
 
     if (paid > total) {
       DetailedLogger.ui(
-        'Paid amount exceeds total',
+        'Advance amount exceeds total',
         metadata: {'paid': paid, 'total': total},
       );
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Paid amount cannot be greater than total amount'),
+          content: Text('Advance amount cannot be greater than total amount'),
         ),
       );
       return;

@@ -3,11 +3,11 @@ import '../../../../shared/services/core/detailed_logger.dart';
 import '../../../../shared/services/core/settings_service.dart';
 import '../../../../shared/constants/ui_constants.dart';
 
-/// Payment information section with total, paid, and remaining amount display
+/// Payment information section with total, advance, and balance amount display
 ///
 /// Features:
 /// - Two TextFormFields (total, paid) side-by-side (responsive)
-/// - Auto-calculates remaining amount
+/// - Auto-calculates balance amount
 /// - Color-coded remaining (red if > 0)
 /// - Currency symbol from settings
 /// - Comprehensive logging
@@ -96,7 +96,7 @@ class PaymentInfoSection extends StatelessWidget {
     }
 
     if (paid >= total) {
-      statusText = 'Paid';
+      statusText = 'Fully Paid';
       statusColor = UIConstants.paymentPaid;
     } else if (paid > 0) {
       statusText = 'Partial';
@@ -208,7 +208,7 @@ class PaymentInfoSection extends StatelessWidget {
         context,
       ).copyWith(fontWeight: UIConstants.fontWeightSemiBold),
       decoration: InputDecoration(
-        labelText: 'Paid Amount',
+        labelText: 'Advance Amount',
         prefixText: '${SettingsService.currency} ',
         prefixIcon: Icon(
           Icons.payments,
@@ -228,7 +228,7 @@ class PaymentInfoSection extends StatelessWidget {
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
-          return 'Paid amount is required';
+          return 'Advance amount is required';
         }
         final amount = double.tryParse(value);
         if (amount == null || amount < 0) {
@@ -237,7 +237,7 @@ class PaymentInfoSection extends StatelessWidget {
         return null;
       },
       onChanged: (value) {
-        DetailedLogger.ui('Paid amount changed', metadata: {'value': value});
+        DetailedLogger.ui('Advance amount changed', metadata: {'value': value});
         onChanged(null);
       },
     );
@@ -275,7 +275,7 @@ class PaymentInfoSection extends StatelessWidget {
                   ),
                   const SizedBox(width: UIConstants.spacingSm),
                   Text(
-                    'Remaining',
+                    'Balance',
                     style: UITextStyles.bodyMedium(
                       context,
                     ).copyWith(fontWeight: UIConstants.fontWeightSemiBold),

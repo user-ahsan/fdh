@@ -124,9 +124,11 @@ class SettingsService {
 
   // =============== Formatting helpers ==================
   static String formatDate(DateTime date) {
-    final y = date.year.toString().padLeft(4, '0');
-    final m = date.month.toString().padLeft(2, '0');
-    final d = date.day.toString().padLeft(2, '0');
+    // Convert to local time if the date is in UTC
+    final localDate = date.isUtc ? date.toLocal() : date;
+    final y = localDate.year.toString().padLeft(4, '0');
+    final m = localDate.month.toString().padLeft(2, '0');
+    final d = localDate.day.toString().padLeft(2, '0');
     switch (dateFormat) {
       case 'MM/dd/yyyy':
         return '$m/$d/$y';
@@ -141,8 +143,10 @@ class SettingsService {
   }
 
   static String formatTime(DateTime dateTime) {
-    int hour = dateTime.hour;
-    final minute = dateTime.minute.toString().padLeft(2, '0');
+    // Convert to local time if the datetime is in UTC
+    final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
+    int hour = localTime.hour;
+    final minute = localTime.minute.toString().padLeft(2, '0');
     if (timeFormat == '12') {
       final suffix = hour >= 12 ? 'PM' : 'AM';
       hour = hour % 12;
@@ -153,7 +157,9 @@ class SettingsService {
   }
 
   static String formatDateTime(DateTime dateTime) {
-    return '${formatDate(dateTime)} ${formatTime(dateTime)}';
+    // Convert to local time if the datetime is in UTC
+    final localDateTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
+    return '${formatDate(localDateTime)} ${formatTime(localDateTime)}';
   }
 
   static String formatCurrency(num amount) {

@@ -522,6 +522,10 @@ class PdfPrinter implements PrinterInterface {
             pw.SizedBox(height: 2),
             pw.Wrap(
               children: garment.measurements.entries.map((entry) {
+                final value = entry.value;
+                final isNumeric = double.tryParse(value) != null;
+                final displayValue = isNumeric ? '$value"' : value;
+
                 return pw.Container(
                   margin: const pw.EdgeInsets.only(right: 8, bottom: 2),
                   padding: const pw.EdgeInsets.symmetric(
@@ -533,7 +537,7 @@ class PdfPrinter implements PrinterInterface {
                     borderRadius: pw.BorderRadius.circular(2),
                   ),
                   child: pw.Text(
-                    '${entry.key}: ${entry.value}"',
+                    '${entry.key}: $displayValue',
                     style: pw.TextStyle(fontSize: 9),
                   ),
                 );
@@ -581,11 +585,13 @@ class PdfPrinter implements PrinterInterface {
 
   /// Format date for display
   String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
+    final localDate = date.isUtc ? date.toLocal() : date;
+    return '${localDate.day}/${localDate.month}/${localDate.year}';
   }
 
   /// Format date and time for display
   String _formatDateTime(DateTime dateTime) {
-    return '${dateTime.day}/${dateTime.month}/${dateTime.year} ${dateTime.hour}:${dateTime.minute.toString().padLeft(2, '0')}';
+    final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
+    return '${localTime.day}/${localTime.month}/${localTime.year} ${localTime.hour}:${localTime.minute.toString().padLeft(2, '0')}';
   }
 }

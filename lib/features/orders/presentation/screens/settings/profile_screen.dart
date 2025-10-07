@@ -163,7 +163,8 @@ class ProfileScreen extends HookConsumerWidget {
       return 'Not available';
     }
 
-    return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
+    final localDate = dateTime.isUtc ? dateTime.toLocal() : dateTime;
+    return '${localDate.day}/${localDate.month}/${localDate.year}';
   }
 
   // Removed unused _showEditProfileDialog

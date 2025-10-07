@@ -69,7 +69,7 @@ class GarmentDetail {
   final String displayName;
   final int quantity;
   final String? notes;
-  final Map<String, double> measurements;
+  final Map<String, String> measurements;
   final List<Uint8List>? attachments;
   // Composite fields removed
 
@@ -87,32 +87,28 @@ class GarmentDetail {
   factory GarmentDetail.fromDatabaseGarment(dynamic garment) {
     final dynamic rawMeasurements = garment.measurements;
 
-    Map<String, double> parsedMeasurements = <String, double>{};
+    Map<String, String> parsedMeasurements = <String, String>{};
 
     if (rawMeasurements == null) {
-      parsedMeasurements = <String, double>{};
+      parsedMeasurements = <String, String>{};
     } else if (rawMeasurements is String) {
       try {
         final dynamic decoded = jsonDecode(rawMeasurements);
         if (decoded is Map) {
           parsedMeasurements = decoded.map((key, value) {
             final String k = key.toString();
-            final double v = value is num
-                ? value.toDouble()
-                : double.tryParse(value.toString()) ?? 0.0;
-            return MapEntry<String, double>(k, v);
+            final String v = value.toString();
+            return MapEntry<String, String>(k, v);
           });
         }
       } catch (_) {
-        parsedMeasurements = <String, double>{};
+        parsedMeasurements = <String, String>{};
       }
     } else if (rawMeasurements is Map) {
       parsedMeasurements = rawMeasurements.map((key, value) {
         final String k = key.toString();
-        final double v = value is num
-            ? value.toDouble()
-            : double.tryParse(value.toString()) ?? 0.0;
-        return MapEntry<String, double>(k, v);
+        final String v = value.toString();
+        return MapEntry<String, String>(k, v);
       });
     }
 
@@ -131,7 +127,7 @@ class GarmentDetail {
 /// Measurement information
 class Measurement {
   final String name;
-  final double value;
+  final String value;
   final String unit;
 
   const Measurement({

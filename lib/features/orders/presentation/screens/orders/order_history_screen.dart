@@ -447,7 +447,8 @@ class OrderHistoryCard extends StatelessWidget {
   }
 
   String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
+    final localDate = date.isUtc ? date.toLocal() : date;
+    return '${localDate.day}/${localDate.month}/${localDate.year}';
   }
 
   bool _isOverdue(DateTime deliveryDate) {

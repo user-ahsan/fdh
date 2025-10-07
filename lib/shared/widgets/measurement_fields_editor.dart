@@ -92,6 +92,9 @@ class MeasurementFieldsEditor extends HookWidget {
     String label,
     TextEditingController controller,
   ) {
+    final alphanumericFields = {'shoulder', 'turban'};
+    final isAlphanumeric = alphanumericFields.contains(field);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextField(
@@ -102,35 +105,46 @@ class MeasurementFieldsEditor extends HookWidget {
           suffixText: measurementUnits,
           helperText: 'Enter measurement in $measurementUnits',
         ),
-        keyboardType: TextInputType.number,
+        keyboardType: isAlphanumeric
+            ? TextInputType.text
+            : const TextInputType.numberWithOptions(decimal: true),
         onChanged: (value) {
           final updatedMeasurements = Map<String, String>.from(measurements);
           final oldValue = measurements[field];
-          
+
           if (value.trim().isEmpty) {
             updatedMeasurements.remove(field);
-            DetailedLogger.ui('Measurement field cleared', metadata: {
-              'field': field,
-              'garmentType': garmentType.name,
-              'oldValue': oldValue,
-            });
+            DetailedLogger.ui(
+              'Measurement field cleared',
+              metadata: {
+                'field': field,
+                'garmentType': garmentType.name,
+                'oldValue': oldValue,
+              },
+            );
           } else {
             updatedMeasurements[field] = value.trim();
-            DetailedLogger.ui('Measurement field updated', metadata: {
-              'field': field,
-              'garmentType': garmentType.name,
-              'oldValue': oldValue,
-              'newValue': value.trim(),
-            });
+            DetailedLogger.ui(
+              'Measurement field updated',
+              metadata: {
+                'field': field,
+                'garmentType': garmentType.name,
+                'oldValue': oldValue,
+                'newValue': value.trim(),
+              },
+            );
           }
-          
-          DetailedLogger.businessLogic('Measurements changed for ${garmentType.displayName}', data: {
-            'field': field,
-            'value': value.trim(),
-            'totalFields': updatedMeasurements.length,
-            'garmentType': garmentType.name,
-          });
-          
+
+          DetailedLogger.businessLogic(
+            'Measurements changed for ${garmentType.displayName}',
+            data: {
+              'field': field,
+              'value': value.trim(),
+              'totalFields': updatedMeasurements.length,
+              'garmentType': garmentType.name,
+            },
+          );
+
           onMeasurementsChanged(updatedMeasurements);
         },
       ),

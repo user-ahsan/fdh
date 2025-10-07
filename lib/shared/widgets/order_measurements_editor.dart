@@ -241,7 +241,8 @@ class OrderMeasurementsEditor extends HookWidget {
     final focusNode = focusNodes.value[field]!;
     final label = measurementLabels[field] ?? field;
 
-    final isAlphanumeric = field == 'Shoulder' || field == 'Turban';
+    final alphanumericFields = {'Shoulder', 'shoulder', 'Turban', 'turban'};
+    final isAlphanumeric = alphanumericFields.contains(field);
     final keyboardType = isAlphanumeric
         ? TextInputType.text
         : const TextInputType.numberWithOptions(decimal: true);

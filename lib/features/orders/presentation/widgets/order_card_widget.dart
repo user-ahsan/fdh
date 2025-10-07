@@ -384,7 +384,7 @@ class OrderCardWidget extends ConsumerWidget {
           const Divider(height: 16),
           _buildPaymentRow(
             context,
-            'Paid',
+            'Advance',
             order.paid,
             UIConstants.paymentPaid,
             Icons.check_circle,
@@ -392,7 +392,7 @@ class OrderCardWidget extends ConsumerWidget {
           const Divider(height: 16),
           _buildPaymentRow(
             context,
-            'Remaining',
+            'Balance',
             order.remaining,
             order.remaining > 0
                 ? UIConstants.paymentPending

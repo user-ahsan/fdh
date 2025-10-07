@@ -472,7 +472,8 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
   }
 
   String _formatDateTime(DateTime dateTime) {
-    return '${dateTime.day}/${dateTime.month}/${dateTime.year} ${dateTime.hour}:${dateTime.minute.toString().padLeft(2, '0')}';
+    final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
+    return '${localTime.day}/${localTime.month}/${localTime.year} ${localTime.hour}:${localTime.minute.toString().padLeft(2, '0')}';
   }
 
   String _getLogMessage(String status, String message) {

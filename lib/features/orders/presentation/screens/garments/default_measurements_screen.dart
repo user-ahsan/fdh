@@ -114,6 +114,7 @@ class DefaultMeasurementsScreen extends HookConsumerWidget {
       'bottom_round',
       'knee_width',
       'inseam',
+      'turban',
     ];
 
     final fieldLabels = {
@@ -128,12 +129,18 @@ class DefaultMeasurementsScreen extends HookConsumerWidget {
       'bottom_round': 'Bottom Round',
       'knee_width': 'Knee Width',
       'inseam': 'Inseam',
+      'turban': 'Turban',
     };
+
+    // Fields that accept alphanumeric input
+    final alphanumericFields = {'shoulder', 'turban'};
 
     return commonFields.map((field) {
       final controller = TextEditingController(
         text: defaultMeasurements.value[field] ?? '',
       );
+
+      final isAlphanumeric = alphanumericFields.contains(field);
 
       return Padding(
         padding: const EdgeInsets.only(bottom: 16),
@@ -146,7 +153,9 @@ class DefaultMeasurementsScreen extends HookConsumerWidget {
             helperText:
                 'Default value for ${fieldLabels[field]?.toLowerCase() ?? field}',
           ),
-          keyboardType: TextInputType.number,
+          keyboardType: isAlphanumeric
+              ? TextInputType.text
+              : const TextInputType.numberWithOptions(decimal: true),
           onChanged: (value) {
             final updated = Map<String, String>.from(defaultMeasurements.value);
             if (value.trim().isEmpty) {

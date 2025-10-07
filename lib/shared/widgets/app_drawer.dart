@@ -298,8 +298,10 @@ class AppDrawer extends ConsumerWidget {
     }
   }
 
-  String _formatDateTime(DateTime dateTime) =>
-      '${dateTime.day}/${dateTime.month}/${dateTime.year} ${dateTime.hour}:${dateTime.minute.toString().padLeft(2, '0')}';
+  String _formatDateTime(DateTime dateTime) {
+    final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
+    return '${localTime.day}/${localTime.month}/${localTime.year} ${localTime.hour}:${localTime.minute.toString().padLeft(2, '0')}';
+  }
 
   Future<bool> _defaultSyncFlow(BuildContext context, WidgetRef ref) async {
     try {

@@ -20,6 +20,12 @@ class Orders extends Table {
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+  BoolColumn get reminderEnabled =>
+      boolean().withDefault(const Constant(false))();
+  IntColumn get reminderDaysBeforeDelivery =>
+      integer().withDefault(const Constant(1))();
+  TextColumn get reminderTime => text().withDefault(const Constant('12:00'))();
+  IntColumn get notificationId => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

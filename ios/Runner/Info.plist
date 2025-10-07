@@ -51,5 +51,10 @@
 	<string>This app needs Bluetooth to connect to thermal printers</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>This app needs location access to discover nearby Bluetooth printers</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>

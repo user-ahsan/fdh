@@ -204,6 +204,56 @@ class $OrdersTable extends Orders with TableInfo<$OrdersTable, Order> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _reminderEnabledMeta = const VerificationMeta(
+    'reminderEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> reminderEnabled = GeneratedColumn<bool>(
+    'reminder_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("reminder_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _reminderDaysBeforeDeliveryMeta =
+      const VerificationMeta('reminderDaysBeforeDelivery');
+  @override
+  late final GeneratedColumn<int> reminderDaysBeforeDelivery =
+      GeneratedColumn<int>(
+        'reminder_days_before_delivery',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(1),
+      );
+  static const VerificationMeta _reminderTimeMeta = const VerificationMeta(
+    'reminderTime',
+  );
+  @override
+  late final GeneratedColumn<String> reminderTime = GeneratedColumn<String>(
+    'reminder_time',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('12:00'),
+  );
+  static const VerificationMeta _notificationIdMeta = const VerificationMeta(
+    'notificationId',
+  );
+  @override
+  late final GeneratedColumn<int> notificationId = GeneratedColumn<int>(
+    'notification_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -224,6 +274,10 @@ class $OrdersTable extends Orders with TableInfo<$OrdersTable, Order> {
     deleted,
     createdAt,
     updatedAt,
+    reminderEnabled,
+    reminderDaysBeforeDelivery,
+    reminderTime,
+    notificationId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -373,6 +427,42 @@ class $OrdersTable extends Orders with TableInfo<$OrdersTable, Order> {
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('reminder_enabled')) {
+      context.handle(
+        _reminderEnabledMeta,
+        reminderEnabled.isAcceptableOrUnknown(
+          data['reminder_enabled']!,
+          _reminderEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_days_before_delivery')) {
+      context.handle(
+        _reminderDaysBeforeDeliveryMeta,
+        reminderDaysBeforeDelivery.isAcceptableOrUnknown(
+          data['reminder_days_before_delivery']!,
+          _reminderDaysBeforeDeliveryMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_time')) {
+      context.handle(
+        _reminderTimeMeta,
+        reminderTime.isAcceptableOrUnknown(
+          data['reminder_time']!,
+          _reminderTimeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('notification_id')) {
+      context.handle(
+        _notificationIdMeta,
+        notificationId.isAcceptableOrUnknown(
+          data['notification_id']!,
+          _notificationIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -454,6 +544,22 @@ class $OrdersTable extends Orders with TableInfo<$OrdersTable, Order> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      reminderEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}reminder_enabled'],
+      )!,
+      reminderDaysBeforeDelivery: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_days_before_delivery'],
+      )!,
+      reminderTime: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reminder_time'],
+      )!,
+      notificationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}notification_id'],
+      ),
     );
   }
 
@@ -482,6 +588,10 @@ class Order extends DataClass implements Insertable<Order> {
   final bool deleted;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final bool reminderEnabled;
+  final int reminderDaysBeforeDelivery;
+  final String reminderTime;
+  final int? notificationId;
   const Order({
     required this.id,
     required this.orderNumber,
@@ -501,6 +611,10 @@ class Order extends DataClass implements Insertable<Order> {
     required this.deleted,
     required this.createdAt,
     required this.updatedAt,
+    required this.reminderEnabled,
+    required this.reminderDaysBeforeDelivery,
+    required this.reminderTime,
+    this.notificationId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -531,6 +645,14 @@ class Order extends DataClass implements Insertable<Order> {
     map['deleted'] = Variable<bool>(deleted);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['reminder_enabled'] = Variable<bool>(reminderEnabled);
+    map['reminder_days_before_delivery'] = Variable<int>(
+      reminderDaysBeforeDelivery,
+    );
+    map['reminder_time'] = Variable<String>(reminderTime);
+    if (!nullToAbsent || notificationId != null) {
+      map['notification_id'] = Variable<int>(notificationId);
+    }
     return map;
   }
 
@@ -562,6 +684,12 @@ class Order extends DataClass implements Insertable<Order> {
       deleted: Value(deleted),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      reminderEnabled: Value(reminderEnabled),
+      reminderDaysBeforeDelivery: Value(reminderDaysBeforeDelivery),
+      reminderTime: Value(reminderTime),
+      notificationId: notificationId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notificationId),
     );
   }
 
@@ -589,6 +717,12 @@ class Order extends DataClass implements Insertable<Order> {
       deleted: serializer.fromJson<bool>(json['deleted']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      reminderEnabled: serializer.fromJson<bool>(json['reminderEnabled']),
+      reminderDaysBeforeDelivery: serializer.fromJson<int>(
+        json['reminderDaysBeforeDelivery'],
+      ),
+      reminderTime: serializer.fromJson<String>(json['reminderTime']),
+      notificationId: serializer.fromJson<int?>(json['notificationId']),
     );
   }
   @override
@@ -613,6 +747,12 @@ class Order extends DataClass implements Insertable<Order> {
       'deleted': serializer.toJson<bool>(deleted),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'reminderEnabled': serializer.toJson<bool>(reminderEnabled),
+      'reminderDaysBeforeDelivery': serializer.toJson<int>(
+        reminderDaysBeforeDelivery,
+      ),
+      'reminderTime': serializer.toJson<String>(reminderTime),
+      'notificationId': serializer.toJson<int?>(notificationId),
     };
   }
 
@@ -635,6 +775,10 @@ class Order extends DataClass implements Insertable<Order> {
     bool? deleted,
     DateTime? createdAt,
     DateTime? updatedAt,
+    bool? reminderEnabled,
+    int? reminderDaysBeforeDelivery,
+    String? reminderTime,
+    Value<int?> notificationId = const Value.absent(),
   }) => Order(
     id: id ?? this.id,
     orderNumber: orderNumber ?? this.orderNumber,
@@ -654,6 +798,13 @@ class Order extends DataClass implements Insertable<Order> {
     deleted: deleted ?? this.deleted,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+    reminderDaysBeforeDelivery:
+        reminderDaysBeforeDelivery ?? this.reminderDaysBeforeDelivery,
+    reminderTime: reminderTime ?? this.reminderTime,
+    notificationId: notificationId.present
+        ? notificationId.value
+        : this.notificationId,
   );
   Order copyWithCompanion(OrdersCompanion data) {
     return Order(
@@ -687,6 +838,18 @@ class Order extends DataClass implements Insertable<Order> {
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      reminderEnabled: data.reminderEnabled.present
+          ? data.reminderEnabled.value
+          : this.reminderEnabled,
+      reminderDaysBeforeDelivery: data.reminderDaysBeforeDelivery.present
+          ? data.reminderDaysBeforeDelivery.value
+          : this.reminderDaysBeforeDelivery,
+      reminderTime: data.reminderTime.present
+          ? data.reminderTime.value
+          : this.reminderTime,
+      notificationId: data.notificationId.present
+          ? data.notificationId.value
+          : this.notificationId,
     );
   }
 
@@ -710,13 +873,17 @@ class Order extends DataClass implements Insertable<Order> {
           ..write('remoteId: $remoteId, ')
           ..write('deleted: $deleted, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('reminderEnabled: $reminderEnabled, ')
+          ..write('reminderDaysBeforeDelivery: $reminderDaysBeforeDelivery, ')
+          ..write('reminderTime: $reminderTime, ')
+          ..write('notificationId: $notificationId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     orderNumber,
     customerName,
@@ -735,7 +902,11 @@ class Order extends DataClass implements Insertable<Order> {
     deleted,
     createdAt,
     updatedAt,
-  );
+    reminderEnabled,
+    reminderDaysBeforeDelivery,
+    reminderTime,
+    notificationId,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -757,7 +928,11 @@ class Order extends DataClass implements Insertable<Order> {
           other.remoteId == this.remoteId &&
           other.deleted == this.deleted &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.reminderEnabled == this.reminderEnabled &&
+          other.reminderDaysBeforeDelivery == this.reminderDaysBeforeDelivery &&
+          other.reminderTime == this.reminderTime &&
+          other.notificationId == this.notificationId);
 }
 
 class OrdersCompanion extends UpdateCompanion<Order> {
@@ -779,6 +954,10 @@ class OrdersCompanion extends UpdateCompanion<Order> {
   final Value<bool> deleted;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<bool> reminderEnabled;
+  final Value<int> reminderDaysBeforeDelivery;
+  final Value<String> reminderTime;
+  final Value<int?> notificationId;
   final Value<int> rowid;
   const OrdersCompanion({
     this.id = const Value.absent(),
@@ -799,6 +978,10 @@ class OrdersCompanion extends UpdateCompanion<Order> {
     this.deleted = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.reminderEnabled = const Value.absent(),
+    this.reminderDaysBeforeDelivery = const Value.absent(),
+    this.reminderTime = const Value.absent(),
+    this.notificationId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   OrdersCompanion.insert({
@@ -820,6 +1003,10 @@ class OrdersCompanion extends UpdateCompanion<Order> {
     this.deleted = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
+    this.reminderEnabled = const Value.absent(),
+    this.reminderDaysBeforeDelivery = const Value.absent(),
+    this.reminderTime = const Value.absent(),
+    this.notificationId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        orderNumber = Value(orderNumber),
@@ -848,6 +1035,10 @@ class OrdersCompanion extends UpdateCompanion<Order> {
     Expression<bool>? deleted,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<bool>? reminderEnabled,
+    Expression<int>? reminderDaysBeforeDelivery,
+    Expression<String>? reminderTime,
+    Expression<int>? notificationId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -869,6 +1060,11 @@ class OrdersCompanion extends UpdateCompanion<Order> {
       if (deleted != null) 'deleted': deleted,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (reminderEnabled != null) 'reminder_enabled': reminderEnabled,
+      if (reminderDaysBeforeDelivery != null)
+        'reminder_days_before_delivery': reminderDaysBeforeDelivery,
+      if (reminderTime != null) 'reminder_time': reminderTime,
+      if (notificationId != null) 'notification_id': notificationId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -892,6 +1088,10 @@ class OrdersCompanion extends UpdateCompanion<Order> {
     Value<bool>? deleted,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
+    Value<bool>? reminderEnabled,
+    Value<int>? reminderDaysBeforeDelivery,
+    Value<String>? reminderTime,
+    Value<int?>? notificationId,
     Value<int>? rowid,
   }) {
     return OrdersCompanion(
@@ -913,6 +1113,11 @@ class OrdersCompanion extends UpdateCompanion<Order> {
       deleted: deleted ?? this.deleted,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+      reminderDaysBeforeDelivery:
+          reminderDaysBeforeDelivery ?? this.reminderDaysBeforeDelivery,
+      reminderTime: reminderTime ?? this.reminderTime,
+      notificationId: notificationId ?? this.notificationId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -974,6 +1179,20 @@ class OrdersCompanion extends UpdateCompanion<Order> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (reminderEnabled.present) {
+      map['reminder_enabled'] = Variable<bool>(reminderEnabled.value);
+    }
+    if (reminderDaysBeforeDelivery.present) {
+      map['reminder_days_before_delivery'] = Variable<int>(
+        reminderDaysBeforeDelivery.value,
+      );
+    }
+    if (reminderTime.present) {
+      map['reminder_time'] = Variable<String>(reminderTime.value);
+    }
+    if (notificationId.present) {
+      map['notification_id'] = Variable<int>(notificationId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1001,6 +1220,10 @@ class OrdersCompanion extends UpdateCompanion<Order> {
           ..write('deleted: $deleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('reminderEnabled: $reminderEnabled, ')
+          ..write('reminderDaysBeforeDelivery: $reminderDaysBeforeDelivery, ')
+          ..write('reminderTime: $reminderTime, ')
+          ..write('notificationId: $notificationId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2971,6 +3194,10 @@ typedef $$OrdersTableCreateCompanionBuilder =
       Value<bool> deleted,
       required DateTime createdAt,
       required DateTime updatedAt,
+      Value<bool> reminderEnabled,
+      Value<int> reminderDaysBeforeDelivery,
+      Value<String> reminderTime,
+      Value<int?> notificationId,
       Value<int> rowid,
     });
 typedef $$OrdersTableUpdateCompanionBuilder =
@@ -2993,6 +3220,10 @@ typedef $$OrdersTableUpdateCompanionBuilder =
       Value<bool> deleted,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
+      Value<bool> reminderEnabled,
+      Value<int> reminderDaysBeforeDelivery,
+      Value<String> reminderTime,
+      Value<int?> notificationId,
       Value<int> rowid,
     });
 
@@ -3153,6 +3384,26 @@ class $$OrdersTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderDaysBeforeDelivery => $composableBuilder(
+    column: $table.reminderDaysBeforeDelivery,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reminderTime => $composableBuilder(
+    column: $table.reminderTime,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get notificationId => $composableBuilder(
+    column: $table.notificationId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3330,6 +3581,26 @@ class $$OrdersTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderDaysBeforeDelivery => $composableBuilder(
+    column: $table.reminderDaysBeforeDelivery,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reminderTime => $composableBuilder(
+    column: $table.reminderTime,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get notificationId => $composableBuilder(
+    column: $table.notificationId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OrdersTableAnnotationComposer
@@ -3406,6 +3677,26 @@ class $$OrdersTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reminderDaysBeforeDelivery => $composableBuilder(
+    column: $table.reminderDaysBeforeDelivery,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reminderTime => $composableBuilder(
+    column: $table.reminderTime,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get notificationId => $composableBuilder(
+    column: $table.notificationId,
+    builder: (column) => column,
+  );
 
   Expression<T> garmentsRefs<T extends Object>(
     Expression<T> Function($$GarmentsTableAnnotationComposer a) f,
@@ -3533,6 +3824,10 @@ class $$OrdersTableTableManager
                 Value<bool> deleted = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> reminderEnabled = const Value.absent(),
+                Value<int> reminderDaysBeforeDelivery = const Value.absent(),
+                Value<String> reminderTime = const Value.absent(),
+                Value<int?> notificationId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OrdersCompanion(
                 id: id,
@@ -3553,6 +3848,10 @@ class $$OrdersTableTableManager
                 deleted: deleted,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                reminderEnabled: reminderEnabled,
+                reminderDaysBeforeDelivery: reminderDaysBeforeDelivery,
+                reminderTime: reminderTime,
+                notificationId: notificationId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3575,6 +3874,10 @@ class $$OrdersTableTableManager
                 Value<bool> deleted = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
+                Value<bool> reminderEnabled = const Value.absent(),
+                Value<int> reminderDaysBeforeDelivery = const Value.absent(),
+                Value<String> reminderTime = const Value.absent(),
+                Value<int?> notificationId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OrdersCompanion.insert(
                 id: id,
@@ -3595,6 +3898,10 @@ class $$OrdersTableTableManager
                 deleted: deleted,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                reminderEnabled: reminderEnabled,
+                reminderDaysBeforeDelivery: reminderDaysBeforeDelivery,
+                reminderTime: reminderTime,
+                notificationId: notificationId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

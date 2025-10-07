@@ -17,7 +17,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase._internal() : super(openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -72,6 +72,21 @@ class AppDatabase extends _$AppDatabase {
         );
         // Note: Existing orders will have null measurements, which is fine
         // Existing garment measurements are not migrated as they're now order-level
+      }
+      if (from < 5) {
+        // Add reminder columns to orders table
+        await m.issueCustomQuery(
+          "ALTER TABLE orders ADD COLUMN reminder_enabled INTEGER DEFAULT 0",
+        );
+        await m.issueCustomQuery(
+          "ALTER TABLE orders ADD COLUMN reminder_days_before_delivery INTEGER DEFAULT 1",
+        );
+        await m.issueCustomQuery(
+          "ALTER TABLE orders ADD COLUMN reminder_time TEXT DEFAULT '12:00'",
+        );
+        await m.issueCustomQuery(
+          "ALTER TABLE orders ADD COLUMN notification_id INTEGER",
+        );
       }
     },
     beforeOpen: (details) async {
@@ -190,6 +205,33 @@ class AppDatabase extends _$AppDatabase {
       if (!attachmentColumns.contains('retry_count')) {
         await customStatement(
           "ALTER TABLE attachments ADD COLUMN retry_count INTEGER DEFAULT 0",
+        );
+      }
+
+      // Check orders table for reminder columns, add if missing
+      final ordersInfo = await customSelect('PRAGMA table_info(orders)').get();
+      final ordersColumns = ordersInfo
+          .map((r) => (r.data['name'] as String).toLowerCase())
+          .toSet();
+
+      if (!ordersColumns.contains('reminder_enabled')) {
+        await customStatement(
+          "ALTER TABLE orders ADD COLUMN reminder_enabled INTEGER DEFAULT 0",
+        );
+      }
+      if (!ordersColumns.contains('reminder_days_before_delivery')) {
+        await customStatement(
+          "ALTER TABLE orders ADD COLUMN reminder_days_before_delivery INTEGER DEFAULT 1",
+        );
+      }
+      if (!ordersColumns.contains('reminder_time')) {
+        await customStatement(
+          "ALTER TABLE orders ADD COLUMN reminder_time TEXT DEFAULT '12:00'",
+        );
+      }
+      if (!ordersColumns.contains('notification_id')) {
+        await customStatement(
+          "ALTER TABLE orders ADD COLUMN notification_id INTEGER",
         );
       }
     } catch (_) {

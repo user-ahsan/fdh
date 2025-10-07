@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:drift/drift.dart' as drift;
 import '../../../../../shared/providers/providers.dart';
 import '../../../data/db/app_database.dart' as app_db;
 import '../../../../../shared/models/garment_type.dart';
@@ -10,7 +11,10 @@ import 'create_order_screen.dart';
 import '../../../../printing/presentation/print_preview_screen.dart';
 import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/services/core/detailed_logger.dart';
+import '../../../../../shared/services/notifications/timezone_helper.dart';
 import '../../../../../shared/widgets/measurement_display.dart';
+import '../../../../../shared/widgets/order_reminder_widget.dart';
+import '../../../../../shared/models/order.dart' as models;
 
 class OrderDetailScreen extends HookConsumerWidget {
   final String orderId;
@@ -165,6 +169,10 @@ class OrderDetailScreen extends HookConsumerWidget {
               _formatDateTime(order.orderReceivedAt),
             ),
           ]),
+          const SizedBox(height: 16),
+
+          // Reminder
+          _buildReminderSection(ref, order),
           const SizedBox(height: 16),
 
           // Garments
@@ -738,6 +746,93 @@ class OrderDetailScreen extends HookConsumerWidget {
           SnackBar(content: Text('Error opening print preview: $e')),
         );
       }
+    }
+  }
+
+  Widget _buildReminderSection(WidgetRef ref, app_db.Order order) {
+    return OrderReminderWidget(
+      reminderEnabled: order.reminderEnabled,
+      onReminderEnabledChanged: (enabled) {
+        _updateOrderReminder(ref, order, enabled);
+      },
+    );
+  }
+
+  Future<void> _updateOrderReminder(
+    WidgetRef ref,
+    app_db.Order order,
+    bool reminderEnabled,
+  ) async {
+    try {
+      final notificationService = ref.read(reminderNotificationServiceProvider);
+
+      int? notificationId = order.notificationId;
+
+      if (reminderEnabled) {
+        notificationId = await notificationService.scheduleOrderReminder(
+          models.Order(
+            id: order.id,
+            orderNumber: order.orderNumber,
+            customerName: order.customerName,
+            phone: order.phone,
+            address: order.address,
+            orderReceivedAt: order.orderReceivedAt,
+            deliveryDate: order.deliveryDate,
+            status: order.status,
+            notes: order.notes,
+            measurements: order.measurements,
+            total: order.total,
+            paid: order.paid,
+            remaining: order.remaining,
+            garments: const [],
+            attachments: const [],
+            createdAt: order.createdAt,
+            updatedAt: order.updatedAt,
+            syncStatus: order.syncStatus,
+            remoteId: order.remoteId,
+            deleted: order.deleted,
+            reminderEnabled: reminderEnabled,
+            reminderDaysBeforeDelivery: TimezoneHelper.getDaysBeforeDelivery(),
+            reminderTime: TimezoneHelper.getTimeString(),
+            notificationId: notificationId,
+          ),
+        );
+
+        DetailedLogger.success(
+          'Reminder scheduled',
+          metadata: {'orderId': order.id, 'notificationId': notificationId},
+        );
+      } else {
+        await notificationService.cancelOrderReminder(order.id, notificationId);
+        notificationId = null;
+        DetailedLogger.info(
+          'Reminder cancelled',
+          metadata: {'orderId': order.id},
+        );
+      }
+
+      await ref
+          .read(ordersDaoProvider)
+          .updateOrder(
+            app_db.OrdersCompanion(
+              id: drift.Value(order.id),
+              reminderEnabled: drift.Value(reminderEnabled),
+              reminderDaysBeforeDelivery: drift.Value(
+                TimezoneHelper.getDaysBeforeDelivery(),
+              ),
+              reminderTime: drift.Value(TimezoneHelper.getTimeString()),
+              notificationId: drift.Value(notificationId),
+              updatedAt: drift.Value(DateTime.now()),
+            ),
+          );
+
+      ref.invalidate(orderByIdProvider(order.id));
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to update reminder',
+        exception: e,
+        metadata: {'orderId': order.id},
+      );
     }
   }
 }

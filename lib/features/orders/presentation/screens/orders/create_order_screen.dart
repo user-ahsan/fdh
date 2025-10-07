@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:drift/drift.dart' as drift;
 import '../../../../../shared/providers/providers.dart';
 import '../../../../../shared/models/order.dart' as models;
 import '../../../../../shared/models/garment_type.dart';
@@ -8,10 +9,12 @@ import '../../../data/db/app_database.dart';
 import '../../../../../shared/widgets/image_attachment_widget.dart';
 import '../../../../../shared/services/core/detailed_logger.dart';
 import '../../../../../shared/services/core/performance_logger.dart';
+import '../../../../../shared/services/notifications/timezone_helper.dart';
 
 // Import all the new widgets
 import '../../../../../shared/widgets/delivery_date_selector.dart';
 import '../../../../../shared/widgets/order_measurements_editor.dart';
+import '../../../../../shared/widgets/order_reminder_widget.dart';
 import '../../widgets/custom_order_number_field.dart';
 import '../../widgets/customer_info_section.dart';
 import '../../widgets/payment_info_section.dart';
@@ -56,6 +59,7 @@ class CreateOrderScreen extends HookConsumerWidget {
     final remainingAmount = useState<double>(0.0);
     final attachments = useState<List<Attachment>>([]);
     final isLoading = useState(false);
+    final reminderEnabled = useState(false);
 
     // Load existing order data if editing
     useEffect(() {
@@ -74,6 +78,7 @@ class CreateOrderScreen extends HookConsumerWidget {
           garmentQuantities,
           measurements,
           attachments,
+          reminderEnabled,
         );
       }
       return null;
@@ -173,6 +178,18 @@ class CreateOrderScreen extends HookConsumerWidget {
                 ),
                 const SizedBox(height: 20),
 
+                OrderReminderWidget(
+                  reminderEnabled: reminderEnabled.value,
+                  onReminderEnabledChanged: (enabled) {
+                    DetailedLogger.ui(
+                      'Reminder enabled changed',
+                      metadata: {'enabled': enabled},
+                    );
+                    reminderEnabled.value = enabled;
+                  },
+                ),
+                const SizedBox(height: 20),
+
                 GarmentSelectionSection(
                   selectedGarmentIds: selectedGarmentIds.value,
                   onChanged: (ids) {
@@ -247,6 +264,7 @@ class CreateOrderScreen extends HookConsumerWidget {
                   measurements.value,
                   isLoading,
                   tempOrderId,
+                  reminderEnabled.value,
                 ),
                 const SizedBox(height: 16),
               ],
@@ -381,6 +399,7 @@ class CreateOrderScreen extends HookConsumerWidget {
     Map<String, String> measurements,
     ValueNotifier<bool> isLoading,
     String tempOrderId,
+    bool reminderEnabled,
   ) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -421,6 +440,7 @@ class CreateOrderScreen extends HookConsumerWidget {
                         measurements,
                         isLoading,
                         tempOrderId,
+                        reminderEnabled,
                       ),
                 icon: isLoading.value
                     ? const SizedBox(
@@ -485,6 +505,7 @@ class CreateOrderScreen extends HookConsumerWidget {
                         measurements,
                         isLoading,
                         tempOrderId,
+                        reminderEnabled,
                       ),
                 icon: isLoading.value
                     ? const SizedBox(
@@ -528,6 +549,7 @@ class CreateOrderScreen extends HookConsumerWidget {
     ValueNotifier<Map<String, int>> garmentQuantities,
     ValueNotifier<Map<String, String>> measurements,
     ValueNotifier<List<Attachment>> attachments,
+    ValueNotifier<bool> reminderEnabled,
   ) async {
     try {
       DetailedLogger.db(
@@ -572,12 +594,16 @@ class CreateOrderScreen extends HookConsumerWidget {
             .getAttachmentsForOrder(orderId);
         attachments.value = orderAttachments;
 
+        // Load reminder settings
+        reminderEnabled.value = order.reminderEnabled;
+
         DetailedLogger.success(
           'Order data loaded successfully',
           metadata: {
             'garmentsCount': orderGarments.length,
             'measurementsCount': orderMeasurements.length,
             'attachmentsCount': orderAttachments.length,
+            'reminderEnabled': order.reminderEnabled,
           },
         );
       }
@@ -606,6 +632,7 @@ class CreateOrderScreen extends HookConsumerWidget {
     Map<String, String> measurements,
     ValueNotifier<bool> isLoading,
     String tempOrderId,
+    bool reminderEnabled,
   ) async {
     if (!formKey.currentState!.validate()) {
       DetailedLogger.ui('Form validation failed');
@@ -729,6 +756,14 @@ class CreateOrderScreen extends HookConsumerWidget {
               measurements: measurements,
             );
 
+        // Update reminder settings
+        final updatedOrder = await ref
+            .read(ordersDaoProvider)
+            .getOrderById(orderId);
+        if (updatedOrder != null) {
+          await _updateOrderReminder(ref, updatedOrder, reminderEnabled);
+        }
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Order updated successfully')),
         );
@@ -764,6 +799,14 @@ class CreateOrderScreen extends HookConsumerWidget {
             'Failed to save temporary attachments',
             exception: e,
           );
+        }
+
+        // Set reminder settings for new order
+        final createdOrder = await ref
+            .read(ordersDaoProvider)
+            .getOrderById(created.id);
+        if (createdOrder != null) {
+          await _updateOrderReminder(ref, createdOrder, reminderEnabled);
         }
 
         ScaffoldMessenger.of(context).showSnackBar(
@@ -822,6 +865,88 @@ class CreateOrderScreen extends HookConsumerWidget {
           context,
         ).showSnackBar(SnackBar(content: Text('Error deleting order: $e')));
       }
+    }
+  }
+
+  Future<void> _updateOrderReminder(
+    WidgetRef ref,
+    Order order,
+    bool reminderEnabled,
+  ) async {
+    try {
+      final notificationService = ref.read(reminderNotificationServiceProvider);
+
+      int? notificationId = order.notificationId;
+
+      if (reminderEnabled) {
+        final updatedOrder = order.copyWith(
+          reminderEnabled: reminderEnabled,
+          reminderDaysBeforeDelivery: TimezoneHelper.getDaysBeforeDelivery(),
+          reminderTime: TimezoneHelper.getTimeString(),
+        );
+
+        notificationId = await notificationService.scheduleOrderReminder(
+          models.Order(
+            id: updatedOrder.id,
+            orderNumber: updatedOrder.orderNumber,
+            customerName: updatedOrder.customerName,
+            phone: updatedOrder.phone,
+            address: updatedOrder.address,
+            orderReceivedAt: updatedOrder.orderReceivedAt,
+            deliveryDate: updatedOrder.deliveryDate,
+            status: updatedOrder.status,
+            notes: updatedOrder.notes,
+            measurements: updatedOrder.measurements,
+            total: updatedOrder.total,
+            paid: updatedOrder.paid,
+            remaining: updatedOrder.remaining,
+            garments: const [],
+            attachments: const [],
+            createdAt: updatedOrder.createdAt,
+            updatedAt: updatedOrder.updatedAt,
+            syncStatus: updatedOrder.syncStatus,
+            remoteId: updatedOrder.remoteId,
+            deleted: updatedOrder.deleted,
+            reminderEnabled: reminderEnabled,
+            reminderDaysBeforeDelivery: TimezoneHelper.getDaysBeforeDelivery(),
+            reminderTime: TimezoneHelper.getTimeString(),
+            notificationId: notificationId,
+          ),
+        );
+
+        DetailedLogger.success(
+          'Reminder scheduled',
+          metadata: {'orderId': order.id, 'notificationId': notificationId},
+        );
+      } else {
+        await notificationService.cancelOrderReminder(order.id, notificationId);
+        notificationId = null;
+        DetailedLogger.info(
+          'Reminder cancelled',
+          metadata: {'orderId': order.id},
+        );
+      }
+
+      await ref
+          .read(ordersDaoProvider)
+          .updateOrder(
+            OrdersCompanion(
+              id: drift.Value(order.id),
+              reminderEnabled: drift.Value(reminderEnabled),
+              reminderDaysBeforeDelivery: drift.Value(
+                TimezoneHelper.getDaysBeforeDelivery(),
+              ),
+              reminderTime: drift.Value(TimezoneHelper.getTimeString()),
+              notificationId: drift.Value(notificationId),
+              updatedAt: drift.Value(DateTime.now()),
+            ),
+          );
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to update reminder',
+        exception: e,
+        metadata: {'orderId': order.id},
+      );
     }
   }
 }

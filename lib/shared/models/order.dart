@@ -22,6 +22,10 @@ class Order {
   final String syncStatus;
   final String? remoteId;
   final bool deleted;
+  final bool reminderEnabled;
+  final int reminderDaysBeforeDelivery;
+  final String reminderTime;
+  final int? notificationId;
 
   const Order({
     required this.id,
@@ -44,6 +48,10 @@ class Order {
     this.syncStatus = 'pending',
     this.remoteId,
     this.deleted = false,
+    this.reminderEnabled = false,
+    this.reminderDaysBeforeDelivery = 1,
+    this.reminderTime = '12:00',
+    this.notificationId,
   });
 
   factory Order.create({
@@ -96,6 +104,10 @@ class Order {
     String? syncStatus,
     String? remoteId,
     bool? deleted,
+    bool? reminderEnabled,
+    int? reminderDaysBeforeDelivery,
+    String? reminderTime,
+    int? notificationId,
   }) {
     return Order(
       id: id ?? this.id,
@@ -118,6 +130,11 @@ class Order {
       syncStatus: syncStatus ?? this.syncStatus,
       remoteId: remoteId ?? this.remoteId,
       deleted: deleted ?? this.deleted,
+      reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+      reminderDaysBeforeDelivery:
+          reminderDaysBeforeDelivery ?? this.reminderDaysBeforeDelivery,
+      reminderTime: reminderTime ?? this.reminderTime,
+      notificationId: notificationId ?? this.notificationId,
     );
   }
 
@@ -143,6 +160,10 @@ class Order {
       'sync_status': syncStatus,
       'remote_id': remoteId,
       'deleted': deleted,
+      'reminder_enabled': reminderEnabled,
+      'reminder_days_before_delivery': reminderDaysBeforeDelivery,
+      'reminder_time': reminderTime,
+      'notification_id': notificationId,
     };
   }
 
@@ -176,6 +197,11 @@ class Order {
       syncStatus: json['sync_status'] as String? ?? 'pending',
       remoteId: json['remote_id'] as String?,
       deleted: json['deleted'] as bool? ?? false,
+      reminderEnabled: json['reminder_enabled'] as bool? ?? false,
+      reminderDaysBeforeDelivery:
+          json['reminder_days_before_delivery'] as int? ?? 1,
+      reminderTime: json['reminder_time'] as String? ?? '12:00',
+      notificationId: json['notification_id'] as int?,
     );
   }
 

@@ -16,6 +16,7 @@ import 'shared/services/core/settings_service.dart';
 import 'features/orders/data/db/app_database.dart';
 import 'shared/services/core/user_action_logger.dart';
 import 'shared/widgets/splash_screen.dart';
+import 'shared/services/notifications/reminder_notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,6 +47,15 @@ void main() async {
 
   // Initialize settings service
   await SettingsService.initialize();
+
+  // Initialize notification service
+  print('🔔 [MAIN] Initializing notification service...');
+  try {
+    await ReminderNotificationService().initialize();
+    print('✅ [MAIN] Notification service initialized');
+  } catch (e) {
+    print('⚠️ [MAIN] Notification service initialization failed: $e');
+  }
 
   // Avoid heavy work before first frame; AuthWrapper will initialize app data
   print(

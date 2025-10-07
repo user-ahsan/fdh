@@ -336,6 +336,8 @@ class OrderService {
             type: Value(garment.type.name),
             quantity: Value(garment.quantity),
             notes: Value(garment.notes),
+            createdAt: Value(now),
+            updatedAt: Value(now),
           ),
         );
       }

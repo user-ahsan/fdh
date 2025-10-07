@@ -21,6 +21,7 @@ import '../../features/sync/data/garment_type_sync_service.dart';
 import '../../features/sync/data/sync_status_service.dart';
 import '../../features/printing/domain/printers/pdf_printer.dart';
 import '../../features/printing/domain/printers/printer_interface.dart';
+import '../services/notifications/reminder_notification_service.dart';
 
 // Filter class for order history
 class OrderHistoryFilters {
@@ -578,3 +579,9 @@ final _darkTheme = ThemeData(
 final pdfPrinterProvider = Provider<PrinterInterface>((ref) {
   return PdfPrinter();
 });
+
+// Notification service provider
+final reminderNotificationServiceProvider =
+    Provider<ReminderNotificationService>((ref) {
+      return ReminderNotificationService();
+    });

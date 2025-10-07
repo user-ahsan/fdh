@@ -112,14 +112,12 @@ class _DulhaHouseAppState extends ConsumerState<DulhaHouseApp>
 
     // Initialize app lifecycle management
     AppLifecycleManager.initialize();
-    ConnectivityManager.initialize();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     AppLifecycleManager.dispose();
-    ConnectivityManager.dispose();
     ConnectivityService.dispose();
     ErrorHandlingService.dispose();
     // Close database connection

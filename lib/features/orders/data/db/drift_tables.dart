@@ -83,3 +83,59 @@ class SyncLogs extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+// Header templates table
+@DataClassName('HeaderTemplateEntity')
+class HeaderTemplates extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
+  RealColumn get heightMm => real()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  TextColumn get syncStatus => text().withDefault(const Constant('pending'))();
+  TextColumn get remoteId => text().nullable()();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+// Header cells table
+@DataClassName('HeaderCellEntity')
+class HeaderCells extends Table {
+  TextColumn get id => text()();
+  TextColumn get templateId =>
+      text().references(HeaderTemplates, #id, onDelete: KeyAction.cascade)();
+  TextColumn get type => text()();
+  RealColumn get x => real()();
+  RealColumn get y => real()();
+  RealColumn get width => real()();
+  RealColumn get height => real()();
+  TextColumn get content => text().nullable()();
+  TextColumn get businessFieldKey => text().nullable()();
+  TextColumn get textAlign => text().withDefault(const Constant('left'))();
+  RealColumn get fontSize => real().withDefault(const Constant(14.0))();
+  BoolColumn get bold => boolean().withDefault(const Constant(false))();
+  BoolColumn get italic => boolean().withDefault(const Constant(false))();
+  TextColumn get backgroundColor => text().nullable()();
+  TextColumn get textColor => text().nullable()();
+  TextColumn get borderColor => text().nullable()();
+  RealColumn get borderWidth => real().withDefault(const Constant(0.0))();
+  BoolColumn get borderTop => boolean().withDefault(const Constant(false))();
+  BoolColumn get borderRight => boolean().withDefault(const Constant(false))();
+  BoolColumn get borderBottom => boolean().withDefault(const Constant(false))();
+  BoolColumn get borderLeft => boolean().withDefault(const Constant(false))();
+  RealColumn get paddingTop => real().withDefault(const Constant(2.0))();
+  RealColumn get paddingRight => real().withDefault(const Constant(4.0))();
+  RealColumn get paddingBottom => real().withDefault(const Constant(2.0))();
+  RealColumn get paddingLeft => real().withDefault(const Constant(4.0))();
+  RealColumn get opacity => real().withDefault(const Constant(1.0))();
+  IntColumn get zIndex => integer().withDefault(const Constant(0))();
+  TextColumn get visibilityCondition => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

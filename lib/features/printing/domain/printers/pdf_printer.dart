@@ -7,7 +7,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import '../../../../shared/models/order_detail.dart';
 import '../../../../shared/models/garment_type.dart';
+import '../../../../shared/models/header_template.dart';
 import '../../../../shared/services/core/settings_service.dart';
+import '../../../../shared/services/header/header_service.dart';
 import 'printer_interface.dart';
 import '../../../../shared/assets/fdh_svg.dart' as assets;
 
@@ -92,6 +94,12 @@ class PdfPrinter implements PrinterInterface {
     PdfPageFormat pageFormat,
   ) async {
     final doc = pw.Document();
+    final headerService = HeaderService();
+    final customTemplate = await headerService.getDefaultTemplate();
+
+    final headerWidget = customTemplate != null
+        ? await _buildCustomHeader(pageFormat, order, customTemplate)
+        : _buildShopHeader(pageFormat, order);
 
     doc.addPage(
       pw.Page(
@@ -100,8 +108,8 @@ class PdfPrinter implements PrinterInterface {
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              // Shop header
-              _buildShopHeader(pageFormat, order),
+              // Shop header (custom or default)
+              headerWidget,
               _buildWatermark(order),
               pw.SizedBox(height: 16),
 
@@ -142,14 +150,20 @@ class PdfPrinter implements PrinterInterface {
     PdfPageFormat pageFormat,
   ) async {
     final doc = pw.Document();
+    final headerService = HeaderService();
+    final customTemplate = await headerService.getDefaultTemplate();
+
+    final headerWidget = customTemplate != null
+        ? await _buildCustomHeader(pageFormat, order, customTemplate)
+        : _buildShopHeader(pageFormat, order);
 
     doc.addPage(
       pw.MultiPage(
         pageFormat: pageFormat,
         build: (pw.Context context) {
           return [
-            // Shop header
-            _buildShopHeader(pageFormat, order),
+            // Shop header (custom or default)
+            headerWidget,
             _buildWatermark(order),
             pw.SizedBox(height: 16),
 
@@ -593,5 +607,237 @@ class PdfPrinter implements PrinterInterface {
   String _formatDateTime(DateTime dateTime) {
     final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
     return '${localTime.day}/${localTime.month}/${localTime.year} ${localTime.hour}:${localTime.minute.toString().padLeft(2, '0')}';
+  }
+
+  /// Build custom header from template
+  Future<pw.Widget> _buildCustomHeader(
+    PdfPageFormat pageFormat,
+    OrderDetail order,
+    HeaderTemplate template,
+  ) async {
+    final headerHeightPt = mmToPdfPoints(template.heightMm);
+    final pageWidthMm = pageFormat.width / 2.8346456693;
+
+    return pw.Container(
+      width: double.infinity,
+      height: headerHeightPt,
+      child: pw.Stack(
+        children: await Future.wait(
+          template.cells.map(
+            (cell) => _buildHeaderCell(cell, order, pageWidthMm),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Build individual header cell
+  Future<pw.Widget> _buildHeaderCell(
+    HeaderCell cell,
+    OrderDetail order,
+    double pageWidthMm,
+  ) async {
+    final xPt = mmToPdfPoints(cell.x);
+    final yPt = mmToPdfPoints(cell.y);
+    final widthPt = mmToPdfPoints(cell.width);
+    final heightPt = mmToPdfPoints(cell.height);
+
+    final textColor = cell.textColor != null
+        ? _colorFromHex(cell.textColor!)
+        : PdfColors.black;
+    final backgroundColor = cell.backgroundColor != null
+        ? _colorFromHex(cell.backgroundColor!)
+        : null;
+    final borderColor = cell.borderColor != null
+        ? _colorFromHex(cell.borderColor!)
+        : PdfColors.black;
+
+    pw.Widget content;
+
+    switch (cell.type) {
+      case HeaderCellType.logo:
+        content = await _buildLogoCellContent(cell);
+        break;
+      case HeaderCellType.businessField:
+        content = _buildBusinessFieldCellContent(cell, order, textColor);
+        break;
+      case HeaderCellType.text:
+        content = _buildTextCellContent(cell, textColor);
+        break;
+    }
+
+    return pw.Positioned(
+      left: xPt,
+      top: yPt,
+      child: pw.SizedBox(
+        width: widthPt,
+        height: heightPt,
+        child: pw.Opacity(
+          opacity: cell.opacity,
+          child: pw.Container(
+            padding: pw.EdgeInsets.fromLTRB(
+              mmToPdfPoints(cell.paddingLeft),
+              mmToPdfPoints(cell.paddingTop),
+              mmToPdfPoints(cell.paddingRight),
+              mmToPdfPoints(cell.paddingBottom),
+            ),
+            decoration: pw.BoxDecoration(
+              color: backgroundColor,
+              border: pw.Border(
+                top: cell.borderTop
+                    ? pw.BorderSide(color: borderColor, width: cell.borderWidth)
+                    : pw.BorderSide.none,
+                right: cell.borderRight
+                    ? pw.BorderSide(color: borderColor, width: cell.borderWidth)
+                    : pw.BorderSide.none,
+                bottom: cell.borderBottom
+                    ? pw.BorderSide(color: borderColor, width: cell.borderWidth)
+                    : pw.BorderSide.none,
+                left: cell.borderLeft
+                    ? pw.BorderSide(color: borderColor, width: cell.borderWidth)
+                    : pw.BorderSide.none,
+              ),
+            ),
+            child: content,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Build logo cell content
+  Future<pw.Widget> _buildLogoCellContent(HeaderCell cell) async {
+    final logoPath = SettingsService.businessLogo;
+    if (logoPath.isEmpty || !File(logoPath).existsSync()) {
+      if (assets.kDefaultAppLogoSvg.isNotEmpty) {
+        return pw.SvgImage(
+          svg: assets.kDefaultAppLogoSvg,
+          fit: pw.BoxFit.contain,
+        );
+      }
+      return pw.SizedBox();
+    }
+
+    try {
+      final ext = path.extension(logoPath).toLowerCase();
+      if (ext == '.svg') {
+        final svgString = File(logoPath).readAsStringSync();
+        return pw.SvgImage(svg: svgString, fit: pw.BoxFit.contain);
+      } else {
+        final bytes = File(logoPath).readAsBytesSync();
+        return pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.contain);
+      }
+    } catch (e) {
+      return pw.SizedBox();
+    }
+  }
+
+  /// Build business field cell content
+  pw.Widget _buildBusinessFieldCellContent(
+    HeaderCell cell,
+    OrderDetail order,
+    PdfColor textColor,
+  ) {
+    final fieldValue = _getBusinessFieldValue(cell.businessFieldKey, order);
+
+    return pw.Align(
+      alignment: _getPdfAlignment(cell.textAlign),
+      child: pw.Text(
+        fieldValue,
+        style: pw.TextStyle(
+          fontSize: cell.fontSize,
+          fontWeight: cell.bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          fontStyle: cell.italic ? pw.FontStyle.italic : pw.FontStyle.normal,
+          color: textColor,
+        ),
+        textAlign: _getPdfTextAlign(cell.textAlign),
+      ),
+    );
+  }
+
+  /// Build text cell content
+  pw.Widget _buildTextCellContent(HeaderCell cell, PdfColor textColor) {
+    return pw.Align(
+      alignment: _getPdfAlignment(cell.textAlign),
+      child: pw.Text(
+        cell.content ?? '',
+        style: pw.TextStyle(
+          fontSize: cell.fontSize,
+          fontWeight: cell.bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+          fontStyle: cell.italic ? pw.FontStyle.italic : pw.FontStyle.normal,
+          color: textColor,
+        ),
+        textAlign: _getPdfTextAlign(cell.textAlign),
+      ),
+    );
+  }
+
+  /// Get business field value
+  String _getBusinessFieldValue(String? fieldKey, OrderDetail order) {
+    if (fieldKey == null) return '';
+
+    switch (fieldKey) {
+      case 'businessName':
+        return order.shopName ??
+            (SettingsService.businessName.isNotEmpty
+                ? SettingsService.businessName
+                : _shopName);
+      case 'businessAddress':
+        return order.shopAddress ??
+            (SettingsService.businessAddress.isNotEmpty
+                ? SettingsService.businessAddress
+                : _shopAddress);
+      case 'businessPhone':
+        return order.shopPhone ??
+            (SettingsService.businessPhone.isNotEmpty
+                ? SettingsService.businessPhone
+                : _shopPhone);
+      case 'businessNtn':
+        return SettingsService.businessNtn.isNotEmpty
+            ? 'NTN: ${SettingsService.businessNtn}'
+            : '';
+      default:
+        return '';
+    }
+  }
+
+  /// Convert hex color to PdfColor
+  PdfColor _colorFromHex(String hexString) {
+    final hex = hexString.replaceAll('#', '');
+    if (hex.length == 6) {
+      final r = int.parse(hex.substring(0, 2), radix: 16);
+      final g = int.parse(hex.substring(2, 4), radix: 16);
+      final b = int.parse(hex.substring(4, 6), radix: 16);
+      return PdfColor(r / 255, g / 255, b / 255);
+    }
+    return PdfColors.black;
+  }
+
+  /// Get PDF alignment from string
+  pw.Alignment _getPdfAlignment(String align) {
+    switch (align) {
+      case 'center':
+        return pw.Alignment.center;
+      case 'right':
+        return pw.Alignment.centerRight;
+      case 'left':
+      default:
+        return pw.Alignment.centerLeft;
+    }
+  }
+
+  /// Get PDF text align from string
+  pw.TextAlign _getPdfTextAlign(String align) {
+    switch (align) {
+      case 'center':
+        return pw.TextAlign.center;
+      case 'right':
+        return pw.TextAlign.right;
+      case 'justify':
+        return pw.TextAlign.justify;
+      case 'left':
+      default:
+        return pw.TextAlign.left;
+    }
   }
 }

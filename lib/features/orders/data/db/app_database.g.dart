@@ -3154,6 +3154,2177 @@ class SyncLogsCompanion extends UpdateCompanion<SyncLog> {
   }
 }
 
+class $HeaderTemplatesTable extends HeaderTemplates
+    with TableInfo<$HeaderTemplatesTable, HeaderTemplateEntity> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeaderTemplatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isDefaultMeta = const VerificationMeta(
+    'isDefault',
+  );
+  @override
+  late final GeneratedColumn<bool> isDefault = GeneratedColumn<bool>(
+    'is_default',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_default" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _heightMmMeta = const VerificationMeta(
+    'heightMm',
+  );
+  @override
+  late final GeneratedColumn<double> heightMm = GeneratedColumn<double>(
+    'height_mm',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    isDefault,
+    heightMm,
+    createdAt,
+    updatedAt,
+    syncStatus,
+    remoteId,
+    deleted,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'header_templates';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeaderTemplateEntity> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('is_default')) {
+      context.handle(
+        _isDefaultMeta,
+        isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
+      );
+    }
+    if (data.containsKey('height_mm')) {
+      context.handle(
+        _heightMmMeta,
+        heightMm.isAcceptableOrUnknown(data['height_mm']!, _heightMmMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_heightMmMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HeaderTemplateEntity map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeaderTemplateEntity(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      isDefault: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_default'],
+      )!,
+      heightMm: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}height_mm'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_status'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
+    );
+  }
+
+  @override
+  $HeaderTemplatesTable createAlias(String alias) {
+    return $HeaderTemplatesTable(attachedDatabase, alias);
+  }
+}
+
+class HeaderTemplateEntity extends DataClass
+    implements Insertable<HeaderTemplateEntity> {
+  final String id;
+  final String name;
+  final bool isDefault;
+  final double heightMm;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final String syncStatus;
+  final String? remoteId;
+  final bool deleted;
+  const HeaderTemplateEntity({
+    required this.id,
+    required this.name,
+    required this.isDefault,
+    required this.heightMm,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.syncStatus,
+    this.remoteId,
+    required this.deleted,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['is_default'] = Variable<bool>(isDefault);
+    map['height_mm'] = Variable<double>(heightMm);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['sync_status'] = Variable<String>(syncStatus);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
+    map['deleted'] = Variable<bool>(deleted);
+    return map;
+  }
+
+  HeaderTemplatesCompanion toCompanion(bool nullToAbsent) {
+    return HeaderTemplatesCompanion(
+      id: Value(id),
+      name: Value(name),
+      isDefault: Value(isDefault),
+      heightMm: Value(heightMm),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      syncStatus: Value(syncStatus),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
+      deleted: Value(deleted),
+    );
+  }
+
+  factory HeaderTemplateEntity.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeaderTemplateEntity(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      isDefault: serializer.fromJson<bool>(json['isDefault']),
+      heightMm: serializer.fromJson<double>(json['heightMm']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'isDefault': serializer.toJson<bool>(isDefault),
+      'heightMm': serializer.toJson<double>(heightMm),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+      'remoteId': serializer.toJson<String?>(remoteId),
+      'deleted': serializer.toJson<bool>(deleted),
+    };
+  }
+
+  HeaderTemplateEntity copyWith({
+    String? id,
+    String? name,
+    bool? isDefault,
+    double? heightMm,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? syncStatus,
+    Value<String?> remoteId = const Value.absent(),
+    bool? deleted,
+  }) => HeaderTemplateEntity(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    isDefault: isDefault ?? this.isDefault,
+    heightMm: heightMm ?? this.heightMm,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    deleted: deleted ?? this.deleted,
+  );
+  HeaderTemplateEntity copyWithCompanion(HeaderTemplatesCompanion data) {
+    return HeaderTemplateEntity(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
+      heightMm: data.heightMm.present ? data.heightMm.value : this.heightMm,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeaderTemplateEntity(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('heightMm: $heightMm, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('deleted: $deleted')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    isDefault,
+    heightMm,
+    createdAt,
+    updatedAt,
+    syncStatus,
+    remoteId,
+    deleted,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeaderTemplateEntity &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.isDefault == this.isDefault &&
+          other.heightMm == this.heightMm &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.syncStatus == this.syncStatus &&
+          other.remoteId == this.remoteId &&
+          other.deleted == this.deleted);
+}
+
+class HeaderTemplatesCompanion extends UpdateCompanion<HeaderTemplateEntity> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<bool> isDefault;
+  final Value<double> heightMm;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<String> syncStatus;
+  final Value<String?> remoteId;
+  final Value<bool> deleted;
+  final Value<int> rowid;
+  const HeaderTemplatesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.heightMm = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HeaderTemplatesCompanion.insert({
+    required String id,
+    required String name,
+    this.isDefault = const Value.absent(),
+    required double heightMm,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.syncStatus = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       heightMm = Value(heightMm),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<HeaderTemplateEntity> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<bool>? isDefault,
+    Expression<double>? heightMm,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? syncStatus,
+    Expression<String>? remoteId,
+    Expression<bool>? deleted,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (isDefault != null) 'is_default': isDefault,
+      if (heightMm != null) 'height_mm': heightMm,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (deleted != null) 'deleted': deleted,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HeaderTemplatesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<bool>? isDefault,
+    Value<double>? heightMm,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<String>? syncStatus,
+    Value<String?>? remoteId,
+    Value<bool>? deleted,
+    Value<int>? rowid,
+  }) {
+    return HeaderTemplatesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      isDefault: isDefault ?? this.isDefault,
+      heightMm: heightMm ?? this.heightMm,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      remoteId: remoteId ?? this.remoteId,
+      deleted: deleted ?? this.deleted,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (isDefault.present) {
+      map['is_default'] = Variable<bool>(isDefault.value);
+    }
+    if (heightMm.present) {
+      map['height_mm'] = Variable<double>(heightMm.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeaderTemplatesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('heightMm: $heightMm, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('deleted: $deleted, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HeaderCellsTable extends HeaderCells
+    with TableInfo<$HeaderCellsTable, HeaderCellEntity> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeaderCellsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _templateIdMeta = const VerificationMeta(
+    'templateId',
+  );
+  @override
+  late final GeneratedColumn<String> templateId = GeneratedColumn<String>(
+    'template_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES header_templates (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _xMeta = const VerificationMeta('x');
+  @override
+  late final GeneratedColumn<double> x = GeneratedColumn<double>(
+    'x',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _yMeta = const VerificationMeta('y');
+  @override
+  late final GeneratedColumn<double> y = GeneratedColumn<double>(
+    'y',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _widthMeta = const VerificationMeta('width');
+  @override
+  late final GeneratedColumn<double> width = GeneratedColumn<double>(
+    'width',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _heightMeta = const VerificationMeta('height');
+  @override
+  late final GeneratedColumn<double> height = GeneratedColumn<double>(
+    'height',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _businessFieldKeyMeta = const VerificationMeta(
+    'businessFieldKey',
+  );
+  @override
+  late final GeneratedColumn<String> businessFieldKey = GeneratedColumn<String>(
+    'business_field_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _textAlignMeta = const VerificationMeta(
+    'textAlign',
+  );
+  @override
+  late final GeneratedColumn<String> textAlign = GeneratedColumn<String>(
+    'text_align',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('left'),
+  );
+  static const VerificationMeta _fontSizeMeta = const VerificationMeta(
+    'fontSize',
+  );
+  @override
+  late final GeneratedColumn<double> fontSize = GeneratedColumn<double>(
+    'font_size',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(14.0),
+  );
+  static const VerificationMeta _boldMeta = const VerificationMeta('bold');
+  @override
+  late final GeneratedColumn<bool> bold = GeneratedColumn<bool>(
+    'bold',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("bold" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _italicMeta = const VerificationMeta('italic');
+  @override
+  late final GeneratedColumn<bool> italic = GeneratedColumn<bool>(
+    'italic',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("italic" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _backgroundColorMeta = const VerificationMeta(
+    'backgroundColor',
+  );
+  @override
+  late final GeneratedColumn<String> backgroundColor = GeneratedColumn<String>(
+    'background_color',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _textColorMeta = const VerificationMeta(
+    'textColor',
+  );
+  @override
+  late final GeneratedColumn<String> textColor = GeneratedColumn<String>(
+    'text_color',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _borderColorMeta = const VerificationMeta(
+    'borderColor',
+  );
+  @override
+  late final GeneratedColumn<String> borderColor = GeneratedColumn<String>(
+    'border_color',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _borderWidthMeta = const VerificationMeta(
+    'borderWidth',
+  );
+  @override
+  late final GeneratedColumn<double> borderWidth = GeneratedColumn<double>(
+    'border_width',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0.0),
+  );
+  static const VerificationMeta _borderTopMeta = const VerificationMeta(
+    'borderTop',
+  );
+  @override
+  late final GeneratedColumn<bool> borderTop = GeneratedColumn<bool>(
+    'border_top',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("border_top" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _borderRightMeta = const VerificationMeta(
+    'borderRight',
+  );
+  @override
+  late final GeneratedColumn<bool> borderRight = GeneratedColumn<bool>(
+    'border_right',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("border_right" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _borderBottomMeta = const VerificationMeta(
+    'borderBottom',
+  );
+  @override
+  late final GeneratedColumn<bool> borderBottom = GeneratedColumn<bool>(
+    'border_bottom',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("border_bottom" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _borderLeftMeta = const VerificationMeta(
+    'borderLeft',
+  );
+  @override
+  late final GeneratedColumn<bool> borderLeft = GeneratedColumn<bool>(
+    'border_left',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("border_left" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _paddingTopMeta = const VerificationMeta(
+    'paddingTop',
+  );
+  @override
+  late final GeneratedColumn<double> paddingTop = GeneratedColumn<double>(
+    'padding_top',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(2.0),
+  );
+  static const VerificationMeta _paddingRightMeta = const VerificationMeta(
+    'paddingRight',
+  );
+  @override
+  late final GeneratedColumn<double> paddingRight = GeneratedColumn<double>(
+    'padding_right',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(4.0),
+  );
+  static const VerificationMeta _paddingBottomMeta = const VerificationMeta(
+    'paddingBottom',
+  );
+  @override
+  late final GeneratedColumn<double> paddingBottom = GeneratedColumn<double>(
+    'padding_bottom',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(2.0),
+  );
+  static const VerificationMeta _paddingLeftMeta = const VerificationMeta(
+    'paddingLeft',
+  );
+  @override
+  late final GeneratedColumn<double> paddingLeft = GeneratedColumn<double>(
+    'padding_left',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(4.0),
+  );
+  static const VerificationMeta _opacityMeta = const VerificationMeta(
+    'opacity',
+  );
+  @override
+  late final GeneratedColumn<double> opacity = GeneratedColumn<double>(
+    'opacity',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1.0),
+  );
+  static const VerificationMeta _zIndexMeta = const VerificationMeta('zIndex');
+  @override
+  late final GeneratedColumn<int> zIndex = GeneratedColumn<int>(
+    'z_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _visibilityConditionMeta =
+      const VerificationMeta('visibilityCondition');
+  @override
+  late final GeneratedColumn<String> visibilityCondition =
+      GeneratedColumn<String>(
+        'visibility_condition',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    templateId,
+    type,
+    x,
+    y,
+    width,
+    height,
+    content,
+    businessFieldKey,
+    textAlign,
+    fontSize,
+    bold,
+    italic,
+    backgroundColor,
+    textColor,
+    borderColor,
+    borderWidth,
+    borderTop,
+    borderRight,
+    borderBottom,
+    borderLeft,
+    paddingTop,
+    paddingRight,
+    paddingBottom,
+    paddingLeft,
+    opacity,
+    zIndex,
+    visibilityCondition,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'header_cells';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeaderCellEntity> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('template_id')) {
+      context.handle(
+        _templateIdMeta,
+        templateId.isAcceptableOrUnknown(data['template_id']!, _templateIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_templateIdMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('x')) {
+      context.handle(_xMeta, x.isAcceptableOrUnknown(data['x']!, _xMeta));
+    } else if (isInserting) {
+      context.missing(_xMeta);
+    }
+    if (data.containsKey('y')) {
+      context.handle(_yMeta, y.isAcceptableOrUnknown(data['y']!, _yMeta));
+    } else if (isInserting) {
+      context.missing(_yMeta);
+    }
+    if (data.containsKey('width')) {
+      context.handle(
+        _widthMeta,
+        width.isAcceptableOrUnknown(data['width']!, _widthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_widthMeta);
+    }
+    if (data.containsKey('height')) {
+      context.handle(
+        _heightMeta,
+        height.isAcceptableOrUnknown(data['height']!, _heightMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_heightMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    }
+    if (data.containsKey('business_field_key')) {
+      context.handle(
+        _businessFieldKeyMeta,
+        businessFieldKey.isAcceptableOrUnknown(
+          data['business_field_key']!,
+          _businessFieldKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('text_align')) {
+      context.handle(
+        _textAlignMeta,
+        textAlign.isAcceptableOrUnknown(data['text_align']!, _textAlignMeta),
+      );
+    }
+    if (data.containsKey('font_size')) {
+      context.handle(
+        _fontSizeMeta,
+        fontSize.isAcceptableOrUnknown(data['font_size']!, _fontSizeMeta),
+      );
+    }
+    if (data.containsKey('bold')) {
+      context.handle(
+        _boldMeta,
+        bold.isAcceptableOrUnknown(data['bold']!, _boldMeta),
+      );
+    }
+    if (data.containsKey('italic')) {
+      context.handle(
+        _italicMeta,
+        italic.isAcceptableOrUnknown(data['italic']!, _italicMeta),
+      );
+    }
+    if (data.containsKey('background_color')) {
+      context.handle(
+        _backgroundColorMeta,
+        backgroundColor.isAcceptableOrUnknown(
+          data['background_color']!,
+          _backgroundColorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('text_color')) {
+      context.handle(
+        _textColorMeta,
+        textColor.isAcceptableOrUnknown(data['text_color']!, _textColorMeta),
+      );
+    }
+    if (data.containsKey('border_color')) {
+      context.handle(
+        _borderColorMeta,
+        borderColor.isAcceptableOrUnknown(
+          data['border_color']!,
+          _borderColorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('border_width')) {
+      context.handle(
+        _borderWidthMeta,
+        borderWidth.isAcceptableOrUnknown(
+          data['border_width']!,
+          _borderWidthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('border_top')) {
+      context.handle(
+        _borderTopMeta,
+        borderTop.isAcceptableOrUnknown(data['border_top']!, _borderTopMeta),
+      );
+    }
+    if (data.containsKey('border_right')) {
+      context.handle(
+        _borderRightMeta,
+        borderRight.isAcceptableOrUnknown(
+          data['border_right']!,
+          _borderRightMeta,
+        ),
+      );
+    }
+    if (data.containsKey('border_bottom')) {
+      context.handle(
+        _borderBottomMeta,
+        borderBottom.isAcceptableOrUnknown(
+          data['border_bottom']!,
+          _borderBottomMeta,
+        ),
+      );
+    }
+    if (data.containsKey('border_left')) {
+      context.handle(
+        _borderLeftMeta,
+        borderLeft.isAcceptableOrUnknown(data['border_left']!, _borderLeftMeta),
+      );
+    }
+    if (data.containsKey('padding_top')) {
+      context.handle(
+        _paddingTopMeta,
+        paddingTop.isAcceptableOrUnknown(data['padding_top']!, _paddingTopMeta),
+      );
+    }
+    if (data.containsKey('padding_right')) {
+      context.handle(
+        _paddingRightMeta,
+        paddingRight.isAcceptableOrUnknown(
+          data['padding_right']!,
+          _paddingRightMeta,
+        ),
+      );
+    }
+    if (data.containsKey('padding_bottom')) {
+      context.handle(
+        _paddingBottomMeta,
+        paddingBottom.isAcceptableOrUnknown(
+          data['padding_bottom']!,
+          _paddingBottomMeta,
+        ),
+      );
+    }
+    if (data.containsKey('padding_left')) {
+      context.handle(
+        _paddingLeftMeta,
+        paddingLeft.isAcceptableOrUnknown(
+          data['padding_left']!,
+          _paddingLeftMeta,
+        ),
+      );
+    }
+    if (data.containsKey('opacity')) {
+      context.handle(
+        _opacityMeta,
+        opacity.isAcceptableOrUnknown(data['opacity']!, _opacityMeta),
+      );
+    }
+    if (data.containsKey('z_index')) {
+      context.handle(
+        _zIndexMeta,
+        zIndex.isAcceptableOrUnknown(data['z_index']!, _zIndexMeta),
+      );
+    }
+    if (data.containsKey('visibility_condition')) {
+      context.handle(
+        _visibilityConditionMeta,
+        visibilityCondition.isAcceptableOrUnknown(
+          data['visibility_condition']!,
+          _visibilityConditionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HeaderCellEntity map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeaderCellEntity(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      templateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}template_id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      x: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}x'],
+      )!,
+      y: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}y'],
+      )!,
+      width: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}width'],
+      )!,
+      height: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}height'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      ),
+      businessFieldKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}business_field_key'],
+      ),
+      textAlign: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}text_align'],
+      )!,
+      fontSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}font_size'],
+      )!,
+      bold: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}bold'],
+      )!,
+      italic: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}italic'],
+      )!,
+      backgroundColor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}background_color'],
+      ),
+      textColor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}text_color'],
+      ),
+      borderColor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}border_color'],
+      ),
+      borderWidth: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}border_width'],
+      )!,
+      borderTop: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}border_top'],
+      )!,
+      borderRight: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}border_right'],
+      )!,
+      borderBottom: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}border_bottom'],
+      )!,
+      borderLeft: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}border_left'],
+      )!,
+      paddingTop: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}padding_top'],
+      )!,
+      paddingRight: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}padding_right'],
+      )!,
+      paddingBottom: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}padding_bottom'],
+      )!,
+      paddingLeft: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}padding_left'],
+      )!,
+      opacity: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}opacity'],
+      )!,
+      zIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}z_index'],
+      )!,
+      visibilityCondition: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visibility_condition'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $HeaderCellsTable createAlias(String alias) {
+    return $HeaderCellsTable(attachedDatabase, alias);
+  }
+}
+
+class HeaderCellEntity extends DataClass
+    implements Insertable<HeaderCellEntity> {
+  final String id;
+  final String templateId;
+  final String type;
+  final double x;
+  final double y;
+  final double width;
+  final double height;
+  final String? content;
+  final String? businessFieldKey;
+  final String textAlign;
+  final double fontSize;
+  final bool bold;
+  final bool italic;
+  final String? backgroundColor;
+  final String? textColor;
+  final String? borderColor;
+  final double borderWidth;
+  final bool borderTop;
+  final bool borderRight;
+  final bool borderBottom;
+  final bool borderLeft;
+  final double paddingTop;
+  final double paddingRight;
+  final double paddingBottom;
+  final double paddingLeft;
+  final double opacity;
+  final int zIndex;
+  final String? visibilityCondition;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const HeaderCellEntity({
+    required this.id,
+    required this.templateId,
+    required this.type,
+    required this.x,
+    required this.y,
+    required this.width,
+    required this.height,
+    this.content,
+    this.businessFieldKey,
+    required this.textAlign,
+    required this.fontSize,
+    required this.bold,
+    required this.italic,
+    this.backgroundColor,
+    this.textColor,
+    this.borderColor,
+    required this.borderWidth,
+    required this.borderTop,
+    required this.borderRight,
+    required this.borderBottom,
+    required this.borderLeft,
+    required this.paddingTop,
+    required this.paddingRight,
+    required this.paddingBottom,
+    required this.paddingLeft,
+    required this.opacity,
+    required this.zIndex,
+    this.visibilityCondition,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['template_id'] = Variable<String>(templateId);
+    map['type'] = Variable<String>(type);
+    map['x'] = Variable<double>(x);
+    map['y'] = Variable<double>(y);
+    map['width'] = Variable<double>(width);
+    map['height'] = Variable<double>(height);
+    if (!nullToAbsent || content != null) {
+      map['content'] = Variable<String>(content);
+    }
+    if (!nullToAbsent || businessFieldKey != null) {
+      map['business_field_key'] = Variable<String>(businessFieldKey);
+    }
+    map['text_align'] = Variable<String>(textAlign);
+    map['font_size'] = Variable<double>(fontSize);
+    map['bold'] = Variable<bool>(bold);
+    map['italic'] = Variable<bool>(italic);
+    if (!nullToAbsent || backgroundColor != null) {
+      map['background_color'] = Variable<String>(backgroundColor);
+    }
+    if (!nullToAbsent || textColor != null) {
+      map['text_color'] = Variable<String>(textColor);
+    }
+    if (!nullToAbsent || borderColor != null) {
+      map['border_color'] = Variable<String>(borderColor);
+    }
+    map['border_width'] = Variable<double>(borderWidth);
+    map['border_top'] = Variable<bool>(borderTop);
+    map['border_right'] = Variable<bool>(borderRight);
+    map['border_bottom'] = Variable<bool>(borderBottom);
+    map['border_left'] = Variable<bool>(borderLeft);
+    map['padding_top'] = Variable<double>(paddingTop);
+    map['padding_right'] = Variable<double>(paddingRight);
+    map['padding_bottom'] = Variable<double>(paddingBottom);
+    map['padding_left'] = Variable<double>(paddingLeft);
+    map['opacity'] = Variable<double>(opacity);
+    map['z_index'] = Variable<int>(zIndex);
+    if (!nullToAbsent || visibilityCondition != null) {
+      map['visibility_condition'] = Variable<String>(visibilityCondition);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  HeaderCellsCompanion toCompanion(bool nullToAbsent) {
+    return HeaderCellsCompanion(
+      id: Value(id),
+      templateId: Value(templateId),
+      type: Value(type),
+      x: Value(x),
+      y: Value(y),
+      width: Value(width),
+      height: Value(height),
+      content: content == null && nullToAbsent
+          ? const Value.absent()
+          : Value(content),
+      businessFieldKey: businessFieldKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(businessFieldKey),
+      textAlign: Value(textAlign),
+      fontSize: Value(fontSize),
+      bold: Value(bold),
+      italic: Value(italic),
+      backgroundColor: backgroundColor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(backgroundColor),
+      textColor: textColor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(textColor),
+      borderColor: borderColor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(borderColor),
+      borderWidth: Value(borderWidth),
+      borderTop: Value(borderTop),
+      borderRight: Value(borderRight),
+      borderBottom: Value(borderBottom),
+      borderLeft: Value(borderLeft),
+      paddingTop: Value(paddingTop),
+      paddingRight: Value(paddingRight),
+      paddingBottom: Value(paddingBottom),
+      paddingLeft: Value(paddingLeft),
+      opacity: Value(opacity),
+      zIndex: Value(zIndex),
+      visibilityCondition: visibilityCondition == null && nullToAbsent
+          ? const Value.absent()
+          : Value(visibilityCondition),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory HeaderCellEntity.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeaderCellEntity(
+      id: serializer.fromJson<String>(json['id']),
+      templateId: serializer.fromJson<String>(json['templateId']),
+      type: serializer.fromJson<String>(json['type']),
+      x: serializer.fromJson<double>(json['x']),
+      y: serializer.fromJson<double>(json['y']),
+      width: serializer.fromJson<double>(json['width']),
+      height: serializer.fromJson<double>(json['height']),
+      content: serializer.fromJson<String?>(json['content']),
+      businessFieldKey: serializer.fromJson<String?>(json['businessFieldKey']),
+      textAlign: serializer.fromJson<String>(json['textAlign']),
+      fontSize: serializer.fromJson<double>(json['fontSize']),
+      bold: serializer.fromJson<bool>(json['bold']),
+      italic: serializer.fromJson<bool>(json['italic']),
+      backgroundColor: serializer.fromJson<String?>(json['backgroundColor']),
+      textColor: serializer.fromJson<String?>(json['textColor']),
+      borderColor: serializer.fromJson<String?>(json['borderColor']),
+      borderWidth: serializer.fromJson<double>(json['borderWidth']),
+      borderTop: serializer.fromJson<bool>(json['borderTop']),
+      borderRight: serializer.fromJson<bool>(json['borderRight']),
+      borderBottom: serializer.fromJson<bool>(json['borderBottom']),
+      borderLeft: serializer.fromJson<bool>(json['borderLeft']),
+      paddingTop: serializer.fromJson<double>(json['paddingTop']),
+      paddingRight: serializer.fromJson<double>(json['paddingRight']),
+      paddingBottom: serializer.fromJson<double>(json['paddingBottom']),
+      paddingLeft: serializer.fromJson<double>(json['paddingLeft']),
+      opacity: serializer.fromJson<double>(json['opacity']),
+      zIndex: serializer.fromJson<int>(json['zIndex']),
+      visibilityCondition: serializer.fromJson<String?>(
+        json['visibilityCondition'],
+      ),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'templateId': serializer.toJson<String>(templateId),
+      'type': serializer.toJson<String>(type),
+      'x': serializer.toJson<double>(x),
+      'y': serializer.toJson<double>(y),
+      'width': serializer.toJson<double>(width),
+      'height': serializer.toJson<double>(height),
+      'content': serializer.toJson<String?>(content),
+      'businessFieldKey': serializer.toJson<String?>(businessFieldKey),
+      'textAlign': serializer.toJson<String>(textAlign),
+      'fontSize': serializer.toJson<double>(fontSize),
+      'bold': serializer.toJson<bool>(bold),
+      'italic': serializer.toJson<bool>(italic),
+      'backgroundColor': serializer.toJson<String?>(backgroundColor),
+      'textColor': serializer.toJson<String?>(textColor),
+      'borderColor': serializer.toJson<String?>(borderColor),
+      'borderWidth': serializer.toJson<double>(borderWidth),
+      'borderTop': serializer.toJson<bool>(borderTop),
+      'borderRight': serializer.toJson<bool>(borderRight),
+      'borderBottom': serializer.toJson<bool>(borderBottom),
+      'borderLeft': serializer.toJson<bool>(borderLeft),
+      'paddingTop': serializer.toJson<double>(paddingTop),
+      'paddingRight': serializer.toJson<double>(paddingRight),
+      'paddingBottom': serializer.toJson<double>(paddingBottom),
+      'paddingLeft': serializer.toJson<double>(paddingLeft),
+      'opacity': serializer.toJson<double>(opacity),
+      'zIndex': serializer.toJson<int>(zIndex),
+      'visibilityCondition': serializer.toJson<String?>(visibilityCondition),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  HeaderCellEntity copyWith({
+    String? id,
+    String? templateId,
+    String? type,
+    double? x,
+    double? y,
+    double? width,
+    double? height,
+    Value<String?> content = const Value.absent(),
+    Value<String?> businessFieldKey = const Value.absent(),
+    String? textAlign,
+    double? fontSize,
+    bool? bold,
+    bool? italic,
+    Value<String?> backgroundColor = const Value.absent(),
+    Value<String?> textColor = const Value.absent(),
+    Value<String?> borderColor = const Value.absent(),
+    double? borderWidth,
+    bool? borderTop,
+    bool? borderRight,
+    bool? borderBottom,
+    bool? borderLeft,
+    double? paddingTop,
+    double? paddingRight,
+    double? paddingBottom,
+    double? paddingLeft,
+    double? opacity,
+    int? zIndex,
+    Value<String?> visibilityCondition = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => HeaderCellEntity(
+    id: id ?? this.id,
+    templateId: templateId ?? this.templateId,
+    type: type ?? this.type,
+    x: x ?? this.x,
+    y: y ?? this.y,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    content: content.present ? content.value : this.content,
+    businessFieldKey: businessFieldKey.present
+        ? businessFieldKey.value
+        : this.businessFieldKey,
+    textAlign: textAlign ?? this.textAlign,
+    fontSize: fontSize ?? this.fontSize,
+    bold: bold ?? this.bold,
+    italic: italic ?? this.italic,
+    backgroundColor: backgroundColor.present
+        ? backgroundColor.value
+        : this.backgroundColor,
+    textColor: textColor.present ? textColor.value : this.textColor,
+    borderColor: borderColor.present ? borderColor.value : this.borderColor,
+    borderWidth: borderWidth ?? this.borderWidth,
+    borderTop: borderTop ?? this.borderTop,
+    borderRight: borderRight ?? this.borderRight,
+    borderBottom: borderBottom ?? this.borderBottom,
+    borderLeft: borderLeft ?? this.borderLeft,
+    paddingTop: paddingTop ?? this.paddingTop,
+    paddingRight: paddingRight ?? this.paddingRight,
+    paddingBottom: paddingBottom ?? this.paddingBottom,
+    paddingLeft: paddingLeft ?? this.paddingLeft,
+    opacity: opacity ?? this.opacity,
+    zIndex: zIndex ?? this.zIndex,
+    visibilityCondition: visibilityCondition.present
+        ? visibilityCondition.value
+        : this.visibilityCondition,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  HeaderCellEntity copyWithCompanion(HeaderCellsCompanion data) {
+    return HeaderCellEntity(
+      id: data.id.present ? data.id.value : this.id,
+      templateId: data.templateId.present
+          ? data.templateId.value
+          : this.templateId,
+      type: data.type.present ? data.type.value : this.type,
+      x: data.x.present ? data.x.value : this.x,
+      y: data.y.present ? data.y.value : this.y,
+      width: data.width.present ? data.width.value : this.width,
+      height: data.height.present ? data.height.value : this.height,
+      content: data.content.present ? data.content.value : this.content,
+      businessFieldKey: data.businessFieldKey.present
+          ? data.businessFieldKey.value
+          : this.businessFieldKey,
+      textAlign: data.textAlign.present ? data.textAlign.value : this.textAlign,
+      fontSize: data.fontSize.present ? data.fontSize.value : this.fontSize,
+      bold: data.bold.present ? data.bold.value : this.bold,
+      italic: data.italic.present ? data.italic.value : this.italic,
+      backgroundColor: data.backgroundColor.present
+          ? data.backgroundColor.value
+          : this.backgroundColor,
+      textColor: data.textColor.present ? data.textColor.value : this.textColor,
+      borderColor: data.borderColor.present
+          ? data.borderColor.value
+          : this.borderColor,
+      borderWidth: data.borderWidth.present
+          ? data.borderWidth.value
+          : this.borderWidth,
+      borderTop: data.borderTop.present ? data.borderTop.value : this.borderTop,
+      borderRight: data.borderRight.present
+          ? data.borderRight.value
+          : this.borderRight,
+      borderBottom: data.borderBottom.present
+          ? data.borderBottom.value
+          : this.borderBottom,
+      borderLeft: data.borderLeft.present
+          ? data.borderLeft.value
+          : this.borderLeft,
+      paddingTop: data.paddingTop.present
+          ? data.paddingTop.value
+          : this.paddingTop,
+      paddingRight: data.paddingRight.present
+          ? data.paddingRight.value
+          : this.paddingRight,
+      paddingBottom: data.paddingBottom.present
+          ? data.paddingBottom.value
+          : this.paddingBottom,
+      paddingLeft: data.paddingLeft.present
+          ? data.paddingLeft.value
+          : this.paddingLeft,
+      opacity: data.opacity.present ? data.opacity.value : this.opacity,
+      zIndex: data.zIndex.present ? data.zIndex.value : this.zIndex,
+      visibilityCondition: data.visibilityCondition.present
+          ? data.visibilityCondition.value
+          : this.visibilityCondition,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeaderCellEntity(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('type: $type, ')
+          ..write('x: $x, ')
+          ..write('y: $y, ')
+          ..write('width: $width, ')
+          ..write('height: $height, ')
+          ..write('content: $content, ')
+          ..write('businessFieldKey: $businessFieldKey, ')
+          ..write('textAlign: $textAlign, ')
+          ..write('fontSize: $fontSize, ')
+          ..write('bold: $bold, ')
+          ..write('italic: $italic, ')
+          ..write('backgroundColor: $backgroundColor, ')
+          ..write('textColor: $textColor, ')
+          ..write('borderColor: $borderColor, ')
+          ..write('borderWidth: $borderWidth, ')
+          ..write('borderTop: $borderTop, ')
+          ..write('borderRight: $borderRight, ')
+          ..write('borderBottom: $borderBottom, ')
+          ..write('borderLeft: $borderLeft, ')
+          ..write('paddingTop: $paddingTop, ')
+          ..write('paddingRight: $paddingRight, ')
+          ..write('paddingBottom: $paddingBottom, ')
+          ..write('paddingLeft: $paddingLeft, ')
+          ..write('opacity: $opacity, ')
+          ..write('zIndex: $zIndex, ')
+          ..write('visibilityCondition: $visibilityCondition, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    templateId,
+    type,
+    x,
+    y,
+    width,
+    height,
+    content,
+    businessFieldKey,
+    textAlign,
+    fontSize,
+    bold,
+    italic,
+    backgroundColor,
+    textColor,
+    borderColor,
+    borderWidth,
+    borderTop,
+    borderRight,
+    borderBottom,
+    borderLeft,
+    paddingTop,
+    paddingRight,
+    paddingBottom,
+    paddingLeft,
+    opacity,
+    zIndex,
+    visibilityCondition,
+    createdAt,
+    updatedAt,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeaderCellEntity &&
+          other.id == this.id &&
+          other.templateId == this.templateId &&
+          other.type == this.type &&
+          other.x == this.x &&
+          other.y == this.y &&
+          other.width == this.width &&
+          other.height == this.height &&
+          other.content == this.content &&
+          other.businessFieldKey == this.businessFieldKey &&
+          other.textAlign == this.textAlign &&
+          other.fontSize == this.fontSize &&
+          other.bold == this.bold &&
+          other.italic == this.italic &&
+          other.backgroundColor == this.backgroundColor &&
+          other.textColor == this.textColor &&
+          other.borderColor == this.borderColor &&
+          other.borderWidth == this.borderWidth &&
+          other.borderTop == this.borderTop &&
+          other.borderRight == this.borderRight &&
+          other.borderBottom == this.borderBottom &&
+          other.borderLeft == this.borderLeft &&
+          other.paddingTop == this.paddingTop &&
+          other.paddingRight == this.paddingRight &&
+          other.paddingBottom == this.paddingBottom &&
+          other.paddingLeft == this.paddingLeft &&
+          other.opacity == this.opacity &&
+          other.zIndex == this.zIndex &&
+          other.visibilityCondition == this.visibilityCondition &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class HeaderCellsCompanion extends UpdateCompanion<HeaderCellEntity> {
+  final Value<String> id;
+  final Value<String> templateId;
+  final Value<String> type;
+  final Value<double> x;
+  final Value<double> y;
+  final Value<double> width;
+  final Value<double> height;
+  final Value<String?> content;
+  final Value<String?> businessFieldKey;
+  final Value<String> textAlign;
+  final Value<double> fontSize;
+  final Value<bool> bold;
+  final Value<bool> italic;
+  final Value<String?> backgroundColor;
+  final Value<String?> textColor;
+  final Value<String?> borderColor;
+  final Value<double> borderWidth;
+  final Value<bool> borderTop;
+  final Value<bool> borderRight;
+  final Value<bool> borderBottom;
+  final Value<bool> borderLeft;
+  final Value<double> paddingTop;
+  final Value<double> paddingRight;
+  final Value<double> paddingBottom;
+  final Value<double> paddingLeft;
+  final Value<double> opacity;
+  final Value<int> zIndex;
+  final Value<String?> visibilityCondition;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const HeaderCellsCompanion({
+    this.id = const Value.absent(),
+    this.templateId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.x = const Value.absent(),
+    this.y = const Value.absent(),
+    this.width = const Value.absent(),
+    this.height = const Value.absent(),
+    this.content = const Value.absent(),
+    this.businessFieldKey = const Value.absent(),
+    this.textAlign = const Value.absent(),
+    this.fontSize = const Value.absent(),
+    this.bold = const Value.absent(),
+    this.italic = const Value.absent(),
+    this.backgroundColor = const Value.absent(),
+    this.textColor = const Value.absent(),
+    this.borderColor = const Value.absent(),
+    this.borderWidth = const Value.absent(),
+    this.borderTop = const Value.absent(),
+    this.borderRight = const Value.absent(),
+    this.borderBottom = const Value.absent(),
+    this.borderLeft = const Value.absent(),
+    this.paddingTop = const Value.absent(),
+    this.paddingRight = const Value.absent(),
+    this.paddingBottom = const Value.absent(),
+    this.paddingLeft = const Value.absent(),
+    this.opacity = const Value.absent(),
+    this.zIndex = const Value.absent(),
+    this.visibilityCondition = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HeaderCellsCompanion.insert({
+    required String id,
+    required String templateId,
+    required String type,
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+    this.content = const Value.absent(),
+    this.businessFieldKey = const Value.absent(),
+    this.textAlign = const Value.absent(),
+    this.fontSize = const Value.absent(),
+    this.bold = const Value.absent(),
+    this.italic = const Value.absent(),
+    this.backgroundColor = const Value.absent(),
+    this.textColor = const Value.absent(),
+    this.borderColor = const Value.absent(),
+    this.borderWidth = const Value.absent(),
+    this.borderTop = const Value.absent(),
+    this.borderRight = const Value.absent(),
+    this.borderBottom = const Value.absent(),
+    this.borderLeft = const Value.absent(),
+    this.paddingTop = const Value.absent(),
+    this.paddingRight = const Value.absent(),
+    this.paddingBottom = const Value.absent(),
+    this.paddingLeft = const Value.absent(),
+    this.opacity = const Value.absent(),
+    this.zIndex = const Value.absent(),
+    this.visibilityCondition = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       templateId = Value(templateId),
+       type = Value(type),
+       x = Value(x),
+       y = Value(y),
+       width = Value(width),
+       height = Value(height),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<HeaderCellEntity> custom({
+    Expression<String>? id,
+    Expression<String>? templateId,
+    Expression<String>? type,
+    Expression<double>? x,
+    Expression<double>? y,
+    Expression<double>? width,
+    Expression<double>? height,
+    Expression<String>? content,
+    Expression<String>? businessFieldKey,
+    Expression<String>? textAlign,
+    Expression<double>? fontSize,
+    Expression<bool>? bold,
+    Expression<bool>? italic,
+    Expression<String>? backgroundColor,
+    Expression<String>? textColor,
+    Expression<String>? borderColor,
+    Expression<double>? borderWidth,
+    Expression<bool>? borderTop,
+    Expression<bool>? borderRight,
+    Expression<bool>? borderBottom,
+    Expression<bool>? borderLeft,
+    Expression<double>? paddingTop,
+    Expression<double>? paddingRight,
+    Expression<double>? paddingBottom,
+    Expression<double>? paddingLeft,
+    Expression<double>? opacity,
+    Expression<int>? zIndex,
+    Expression<String>? visibilityCondition,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (templateId != null) 'template_id': templateId,
+      if (type != null) 'type': type,
+      if (x != null) 'x': x,
+      if (y != null) 'y': y,
+      if (width != null) 'width': width,
+      if (height != null) 'height': height,
+      if (content != null) 'content': content,
+      if (businessFieldKey != null) 'business_field_key': businessFieldKey,
+      if (textAlign != null) 'text_align': textAlign,
+      if (fontSize != null) 'font_size': fontSize,
+      if (bold != null) 'bold': bold,
+      if (italic != null) 'italic': italic,
+      if (backgroundColor != null) 'background_color': backgroundColor,
+      if (textColor != null) 'text_color': textColor,
+      if (borderColor != null) 'border_color': borderColor,
+      if (borderWidth != null) 'border_width': borderWidth,
+      if (borderTop != null) 'border_top': borderTop,
+      if (borderRight != null) 'border_right': borderRight,
+      if (borderBottom != null) 'border_bottom': borderBottom,
+      if (borderLeft != null) 'border_left': borderLeft,
+      if (paddingTop != null) 'padding_top': paddingTop,
+      if (paddingRight != null) 'padding_right': paddingRight,
+      if (paddingBottom != null) 'padding_bottom': paddingBottom,
+      if (paddingLeft != null) 'padding_left': paddingLeft,
+      if (opacity != null) 'opacity': opacity,
+      if (zIndex != null) 'z_index': zIndex,
+      if (visibilityCondition != null)
+        'visibility_condition': visibilityCondition,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HeaderCellsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? templateId,
+    Value<String>? type,
+    Value<double>? x,
+    Value<double>? y,
+    Value<double>? width,
+    Value<double>? height,
+    Value<String?>? content,
+    Value<String?>? businessFieldKey,
+    Value<String>? textAlign,
+    Value<double>? fontSize,
+    Value<bool>? bold,
+    Value<bool>? italic,
+    Value<String?>? backgroundColor,
+    Value<String?>? textColor,
+    Value<String?>? borderColor,
+    Value<double>? borderWidth,
+    Value<bool>? borderTop,
+    Value<bool>? borderRight,
+    Value<bool>? borderBottom,
+    Value<bool>? borderLeft,
+    Value<double>? paddingTop,
+    Value<double>? paddingRight,
+    Value<double>? paddingBottom,
+    Value<double>? paddingLeft,
+    Value<double>? opacity,
+    Value<int>? zIndex,
+    Value<String?>? visibilityCondition,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return HeaderCellsCompanion(
+      id: id ?? this.id,
+      templateId: templateId ?? this.templateId,
+      type: type ?? this.type,
+      x: x ?? this.x,
+      y: y ?? this.y,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      content: content ?? this.content,
+      businessFieldKey: businessFieldKey ?? this.businessFieldKey,
+      textAlign: textAlign ?? this.textAlign,
+      fontSize: fontSize ?? this.fontSize,
+      bold: bold ?? this.bold,
+      italic: italic ?? this.italic,
+      backgroundColor: backgroundColor ?? this.backgroundColor,
+      textColor: textColor ?? this.textColor,
+      borderColor: borderColor ?? this.borderColor,
+      borderWidth: borderWidth ?? this.borderWidth,
+      borderTop: borderTop ?? this.borderTop,
+      borderRight: borderRight ?? this.borderRight,
+      borderBottom: borderBottom ?? this.borderBottom,
+      borderLeft: borderLeft ?? this.borderLeft,
+      paddingTop: paddingTop ?? this.paddingTop,
+      paddingRight: paddingRight ?? this.paddingRight,
+      paddingBottom: paddingBottom ?? this.paddingBottom,
+      paddingLeft: paddingLeft ?? this.paddingLeft,
+      opacity: opacity ?? this.opacity,
+      zIndex: zIndex ?? this.zIndex,
+      visibilityCondition: visibilityCondition ?? this.visibilityCondition,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (templateId.present) {
+      map['template_id'] = Variable<String>(templateId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (x.present) {
+      map['x'] = Variable<double>(x.value);
+    }
+    if (y.present) {
+      map['y'] = Variable<double>(y.value);
+    }
+    if (width.present) {
+      map['width'] = Variable<double>(width.value);
+    }
+    if (height.present) {
+      map['height'] = Variable<double>(height.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (businessFieldKey.present) {
+      map['business_field_key'] = Variable<String>(businessFieldKey.value);
+    }
+    if (textAlign.present) {
+      map['text_align'] = Variable<String>(textAlign.value);
+    }
+    if (fontSize.present) {
+      map['font_size'] = Variable<double>(fontSize.value);
+    }
+    if (bold.present) {
+      map['bold'] = Variable<bool>(bold.value);
+    }
+    if (italic.present) {
+      map['italic'] = Variable<bool>(italic.value);
+    }
+    if (backgroundColor.present) {
+      map['background_color'] = Variable<String>(backgroundColor.value);
+    }
+    if (textColor.present) {
+      map['text_color'] = Variable<String>(textColor.value);
+    }
+    if (borderColor.present) {
+      map['border_color'] = Variable<String>(borderColor.value);
+    }
+    if (borderWidth.present) {
+      map['border_width'] = Variable<double>(borderWidth.value);
+    }
+    if (borderTop.present) {
+      map['border_top'] = Variable<bool>(borderTop.value);
+    }
+    if (borderRight.present) {
+      map['border_right'] = Variable<bool>(borderRight.value);
+    }
+    if (borderBottom.present) {
+      map['border_bottom'] = Variable<bool>(borderBottom.value);
+    }
+    if (borderLeft.present) {
+      map['border_left'] = Variable<bool>(borderLeft.value);
+    }
+    if (paddingTop.present) {
+      map['padding_top'] = Variable<double>(paddingTop.value);
+    }
+    if (paddingRight.present) {
+      map['padding_right'] = Variable<double>(paddingRight.value);
+    }
+    if (paddingBottom.present) {
+      map['padding_bottom'] = Variable<double>(paddingBottom.value);
+    }
+    if (paddingLeft.present) {
+      map['padding_left'] = Variable<double>(paddingLeft.value);
+    }
+    if (opacity.present) {
+      map['opacity'] = Variable<double>(opacity.value);
+    }
+    if (zIndex.present) {
+      map['z_index'] = Variable<int>(zIndex.value);
+    }
+    if (visibilityCondition.present) {
+      map['visibility_condition'] = Variable<String>(visibilityCondition.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeaderCellsCompanion(')
+          ..write('id: $id, ')
+          ..write('templateId: $templateId, ')
+          ..write('type: $type, ')
+          ..write('x: $x, ')
+          ..write('y: $y, ')
+          ..write('width: $width, ')
+          ..write('height: $height, ')
+          ..write('content: $content, ')
+          ..write('businessFieldKey: $businessFieldKey, ')
+          ..write('textAlign: $textAlign, ')
+          ..write('fontSize: $fontSize, ')
+          ..write('bold: $bold, ')
+          ..write('italic: $italic, ')
+          ..write('backgroundColor: $backgroundColor, ')
+          ..write('textColor: $textColor, ')
+          ..write('borderColor: $borderColor, ')
+          ..write('borderWidth: $borderWidth, ')
+          ..write('borderTop: $borderTop, ')
+          ..write('borderRight: $borderRight, ')
+          ..write('borderBottom: $borderBottom, ')
+          ..write('borderLeft: $borderLeft, ')
+          ..write('paddingTop: $paddingTop, ')
+          ..write('paddingRight: $paddingRight, ')
+          ..write('paddingBottom: $paddingBottom, ')
+          ..write('paddingLeft: $paddingLeft, ')
+          ..write('opacity: $opacity, ')
+          ..write('zIndex: $zIndex, ')
+          ..write('visibilityCondition: $visibilityCondition, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3161,7 +5332,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $GarmentsTable garments = $GarmentsTable(this);
   late final $AttachmentsTable attachments = $AttachmentsTable(this);
   late final $SyncLogsTable syncLogs = $SyncLogsTable(this);
+  late final $HeaderTemplatesTable headerTemplates = $HeaderTemplatesTable(
+    this,
+  );
+  late final $HeaderCellsTable headerCells = $HeaderCellsTable(this);
   late final OrdersDao ordersDao = OrdersDao(this as AppDatabase);
+  late final HeaderDao headerDao = HeaderDao(this as AppDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3171,7 +5347,19 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     garments,
     attachments,
     syncLogs,
+    headerTemplates,
+    headerCells,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'header_templates',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('header_cells', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $$OrdersTableCreateCompanionBuilder =
@@ -5285,6 +7473,1217 @@ typedef $$SyncLogsTableProcessedTableManager =
       SyncLog,
       PrefetchHooks Function({bool orderId})
     >;
+typedef $$HeaderTemplatesTableCreateCompanionBuilder =
+    HeaderTemplatesCompanion Function({
+      required String id,
+      required String name,
+      Value<bool> isDefault,
+      required double heightMm,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<String> syncStatus,
+      Value<String?> remoteId,
+      Value<bool> deleted,
+      Value<int> rowid,
+    });
+typedef $$HeaderTemplatesTableUpdateCompanionBuilder =
+    HeaderTemplatesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<bool> isDefault,
+      Value<double> heightMm,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<String> syncStatus,
+      Value<String?> remoteId,
+      Value<bool> deleted,
+      Value<int> rowid,
+    });
+
+final class $$HeaderTemplatesTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $HeaderTemplatesTable,
+          HeaderTemplateEntity
+        > {
+  $$HeaderTemplatesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$HeaderCellsTable, List<HeaderCellEntity>>
+  _headerCellsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.headerCells,
+    aliasName: $_aliasNameGenerator(
+      db.headerTemplates.id,
+      db.headerCells.templateId,
+    ),
+  );
+
+  $$HeaderCellsTableProcessedTableManager get headerCellsRefs {
+    final manager = $$HeaderCellsTableTableManager(
+      $_db,
+      $_db.headerCells,
+    ).filter((f) => f.templateId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_headerCellsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$HeaderTemplatesTableFilterComposer
+    extends Composer<_$AppDatabase, $HeaderTemplatesTable> {
+  $$HeaderTemplatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get heightMm => $composableBuilder(
+    column: $table.heightMm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> headerCellsRefs(
+    Expression<bool> Function($$HeaderCellsTableFilterComposer f) f,
+  ) {
+    final $$HeaderCellsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.headerCells,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HeaderCellsTableFilterComposer(
+            $db: $db,
+            $table: $db.headerCells,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$HeaderTemplatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeaderTemplatesTable> {
+  $$HeaderTemplatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get heightMm => $composableBuilder(
+    column: $table.heightMm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HeaderTemplatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeaderTemplatesTable> {
+  $$HeaderTemplatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDefault =>
+      $composableBuilder(column: $table.isDefault, builder: (column) => column);
+
+  GeneratedColumn<double> get heightMm =>
+      $composableBuilder(column: $table.heightMm, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  Expression<T> headerCellsRefs<T extends Object>(
+    Expression<T> Function($$HeaderCellsTableAnnotationComposer a) f,
+  ) {
+    final $$HeaderCellsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.headerCells,
+      getReferencedColumn: (t) => t.templateId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HeaderCellsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.headerCells,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$HeaderTemplatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeaderTemplatesTable,
+          HeaderTemplateEntity,
+          $$HeaderTemplatesTableFilterComposer,
+          $$HeaderTemplatesTableOrderingComposer,
+          $$HeaderTemplatesTableAnnotationComposer,
+          $$HeaderTemplatesTableCreateCompanionBuilder,
+          $$HeaderTemplatesTableUpdateCompanionBuilder,
+          (HeaderTemplateEntity, $$HeaderTemplatesTableReferences),
+          HeaderTemplateEntity,
+          PrefetchHooks Function({bool headerCellsRefs})
+        > {
+  $$HeaderTemplatesTableTableManager(
+    _$AppDatabase db,
+    $HeaderTemplatesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeaderTemplatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeaderTemplatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeaderTemplatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<double> heightMm = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeaderTemplatesCompanion(
+                id: id,
+                name: name,
+                isDefault: isDefault,
+                heightMm: heightMm,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                syncStatus: syncStatus,
+                remoteId: remoteId,
+                deleted: deleted,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<bool> isDefault = const Value.absent(),
+                required double heightMm,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<String> syncStatus = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeaderTemplatesCompanion.insert(
+                id: id,
+                name: name,
+                isDefault: isDefault,
+                heightMm: heightMm,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                syncStatus: syncStatus,
+                remoteId: remoteId,
+                deleted: deleted,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$HeaderTemplatesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({headerCellsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (headerCellsRefs) db.headerCells],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (headerCellsRefs)
+                    await $_getPrefetchedData<
+                      HeaderTemplateEntity,
+                      $HeaderTemplatesTable,
+                      HeaderCellEntity
+                    >(
+                      currentTable: table,
+                      referencedTable: $$HeaderTemplatesTableReferences
+                          ._headerCellsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$HeaderTemplatesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).headerCellsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.templateId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$HeaderTemplatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeaderTemplatesTable,
+      HeaderTemplateEntity,
+      $$HeaderTemplatesTableFilterComposer,
+      $$HeaderTemplatesTableOrderingComposer,
+      $$HeaderTemplatesTableAnnotationComposer,
+      $$HeaderTemplatesTableCreateCompanionBuilder,
+      $$HeaderTemplatesTableUpdateCompanionBuilder,
+      (HeaderTemplateEntity, $$HeaderTemplatesTableReferences),
+      HeaderTemplateEntity,
+      PrefetchHooks Function({bool headerCellsRefs})
+    >;
+typedef $$HeaderCellsTableCreateCompanionBuilder =
+    HeaderCellsCompanion Function({
+      required String id,
+      required String templateId,
+      required String type,
+      required double x,
+      required double y,
+      required double width,
+      required double height,
+      Value<String?> content,
+      Value<String?> businessFieldKey,
+      Value<String> textAlign,
+      Value<double> fontSize,
+      Value<bool> bold,
+      Value<bool> italic,
+      Value<String?> backgroundColor,
+      Value<String?> textColor,
+      Value<String?> borderColor,
+      Value<double> borderWidth,
+      Value<bool> borderTop,
+      Value<bool> borderRight,
+      Value<bool> borderBottom,
+      Value<bool> borderLeft,
+      Value<double> paddingTop,
+      Value<double> paddingRight,
+      Value<double> paddingBottom,
+      Value<double> paddingLeft,
+      Value<double> opacity,
+      Value<int> zIndex,
+      Value<String?> visibilityCondition,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$HeaderCellsTableUpdateCompanionBuilder =
+    HeaderCellsCompanion Function({
+      Value<String> id,
+      Value<String> templateId,
+      Value<String> type,
+      Value<double> x,
+      Value<double> y,
+      Value<double> width,
+      Value<double> height,
+      Value<String?> content,
+      Value<String?> businessFieldKey,
+      Value<String> textAlign,
+      Value<double> fontSize,
+      Value<bool> bold,
+      Value<bool> italic,
+      Value<String?> backgroundColor,
+      Value<String?> textColor,
+      Value<String?> borderColor,
+      Value<double> borderWidth,
+      Value<bool> borderTop,
+      Value<bool> borderRight,
+      Value<bool> borderBottom,
+      Value<bool> borderLeft,
+      Value<double> paddingTop,
+      Value<double> paddingRight,
+      Value<double> paddingBottom,
+      Value<double> paddingLeft,
+      Value<double> opacity,
+      Value<int> zIndex,
+      Value<String?> visibilityCondition,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$HeaderCellsTableReferences
+    extends BaseReferences<_$AppDatabase, $HeaderCellsTable, HeaderCellEntity> {
+  $$HeaderCellsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $HeaderTemplatesTable _templateIdTable(_$AppDatabase db) =>
+      db.headerTemplates.createAlias(
+        $_aliasNameGenerator(db.headerCells.templateId, db.headerTemplates.id),
+      );
+
+  $$HeaderTemplatesTableProcessedTableManager get templateId {
+    final $_column = $_itemColumn<String>('template_id')!;
+
+    final manager = $$HeaderTemplatesTableTableManager(
+      $_db,
+      $_db.headerTemplates,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_templateIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$HeaderCellsTableFilterComposer
+    extends Composer<_$AppDatabase, $HeaderCellsTable> {
+  $$HeaderCellsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get x => $composableBuilder(
+    column: $table.x,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get y => $composableBuilder(
+    column: $table.y,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get width => $composableBuilder(
+    column: $table.width,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get height => $composableBuilder(
+    column: $table.height,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get businessFieldKey => $composableBuilder(
+    column: $table.businessFieldKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get textAlign => $composableBuilder(
+    column: $table.textAlign,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get fontSize => $composableBuilder(
+    column: $table.fontSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get bold => $composableBuilder(
+    column: $table.bold,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get italic => $composableBuilder(
+    column: $table.italic,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get backgroundColor => $composableBuilder(
+    column: $table.backgroundColor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get textColor => $composableBuilder(
+    column: $table.textColor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get borderColor => $composableBuilder(
+    column: $table.borderColor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get borderWidth => $composableBuilder(
+    column: $table.borderWidth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get borderTop => $composableBuilder(
+    column: $table.borderTop,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get borderRight => $composableBuilder(
+    column: $table.borderRight,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get borderBottom => $composableBuilder(
+    column: $table.borderBottom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get borderLeft => $composableBuilder(
+    column: $table.borderLeft,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get paddingTop => $composableBuilder(
+    column: $table.paddingTop,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get paddingRight => $composableBuilder(
+    column: $table.paddingRight,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get paddingBottom => $composableBuilder(
+    column: $table.paddingBottom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get paddingLeft => $composableBuilder(
+    column: $table.paddingLeft,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get opacity => $composableBuilder(
+    column: $table.opacity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get zIndex => $composableBuilder(
+    column: $table.zIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visibilityCondition => $composableBuilder(
+    column: $table.visibilityCondition,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$HeaderTemplatesTableFilterComposer get templateId {
+    final $$HeaderTemplatesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.headerTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HeaderTemplatesTableFilterComposer(
+            $db: $db,
+            $table: $db.headerTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HeaderCellsTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeaderCellsTable> {
+  $$HeaderCellsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get x => $composableBuilder(
+    column: $table.x,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get y => $composableBuilder(
+    column: $table.y,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get width => $composableBuilder(
+    column: $table.width,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get height => $composableBuilder(
+    column: $table.height,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get businessFieldKey => $composableBuilder(
+    column: $table.businessFieldKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get textAlign => $composableBuilder(
+    column: $table.textAlign,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get fontSize => $composableBuilder(
+    column: $table.fontSize,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get bold => $composableBuilder(
+    column: $table.bold,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get italic => $composableBuilder(
+    column: $table.italic,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get backgroundColor => $composableBuilder(
+    column: $table.backgroundColor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get textColor => $composableBuilder(
+    column: $table.textColor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get borderColor => $composableBuilder(
+    column: $table.borderColor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get borderWidth => $composableBuilder(
+    column: $table.borderWidth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get borderTop => $composableBuilder(
+    column: $table.borderTop,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get borderRight => $composableBuilder(
+    column: $table.borderRight,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get borderBottom => $composableBuilder(
+    column: $table.borderBottom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get borderLeft => $composableBuilder(
+    column: $table.borderLeft,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get paddingTop => $composableBuilder(
+    column: $table.paddingTop,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get paddingRight => $composableBuilder(
+    column: $table.paddingRight,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get paddingBottom => $composableBuilder(
+    column: $table.paddingBottom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get paddingLeft => $composableBuilder(
+    column: $table.paddingLeft,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get opacity => $composableBuilder(
+    column: $table.opacity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get zIndex => $composableBuilder(
+    column: $table.zIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visibilityCondition => $composableBuilder(
+    column: $table.visibilityCondition,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$HeaderTemplatesTableOrderingComposer get templateId {
+    final $$HeaderTemplatesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.headerTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HeaderTemplatesTableOrderingComposer(
+            $db: $db,
+            $table: $db.headerTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HeaderCellsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeaderCellsTable> {
+  $$HeaderCellsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<double> get x =>
+      $composableBuilder(column: $table.x, builder: (column) => column);
+
+  GeneratedColumn<double> get y =>
+      $composableBuilder(column: $table.y, builder: (column) => column);
+
+  GeneratedColumn<double> get width =>
+      $composableBuilder(column: $table.width, builder: (column) => column);
+
+  GeneratedColumn<double> get height =>
+      $composableBuilder(column: $table.height, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get businessFieldKey => $composableBuilder(
+    column: $table.businessFieldKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get textAlign =>
+      $composableBuilder(column: $table.textAlign, builder: (column) => column);
+
+  GeneratedColumn<double> get fontSize =>
+      $composableBuilder(column: $table.fontSize, builder: (column) => column);
+
+  GeneratedColumn<bool> get bold =>
+      $composableBuilder(column: $table.bold, builder: (column) => column);
+
+  GeneratedColumn<bool> get italic =>
+      $composableBuilder(column: $table.italic, builder: (column) => column);
+
+  GeneratedColumn<String> get backgroundColor => $composableBuilder(
+    column: $table.backgroundColor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get textColor =>
+      $composableBuilder(column: $table.textColor, builder: (column) => column);
+
+  GeneratedColumn<String> get borderColor => $composableBuilder(
+    column: $table.borderColor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get borderWidth => $composableBuilder(
+    column: $table.borderWidth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get borderTop =>
+      $composableBuilder(column: $table.borderTop, builder: (column) => column);
+
+  GeneratedColumn<bool> get borderRight => $composableBuilder(
+    column: $table.borderRight,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get borderBottom => $composableBuilder(
+    column: $table.borderBottom,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get borderLeft => $composableBuilder(
+    column: $table.borderLeft,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get paddingTop => $composableBuilder(
+    column: $table.paddingTop,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get paddingRight => $composableBuilder(
+    column: $table.paddingRight,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get paddingBottom => $composableBuilder(
+    column: $table.paddingBottom,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get paddingLeft => $composableBuilder(
+    column: $table.paddingLeft,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get opacity =>
+      $composableBuilder(column: $table.opacity, builder: (column) => column);
+
+  GeneratedColumn<int> get zIndex =>
+      $composableBuilder(column: $table.zIndex, builder: (column) => column);
+
+  GeneratedColumn<String> get visibilityCondition => $composableBuilder(
+    column: $table.visibilityCondition,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$HeaderTemplatesTableAnnotationComposer get templateId {
+    final $$HeaderTemplatesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.templateId,
+      referencedTable: $db.headerTemplates,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HeaderTemplatesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.headerTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HeaderCellsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeaderCellsTable,
+          HeaderCellEntity,
+          $$HeaderCellsTableFilterComposer,
+          $$HeaderCellsTableOrderingComposer,
+          $$HeaderCellsTableAnnotationComposer,
+          $$HeaderCellsTableCreateCompanionBuilder,
+          $$HeaderCellsTableUpdateCompanionBuilder,
+          (HeaderCellEntity, $$HeaderCellsTableReferences),
+          HeaderCellEntity,
+          PrefetchHooks Function({bool templateId})
+        > {
+  $$HeaderCellsTableTableManager(_$AppDatabase db, $HeaderCellsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeaderCellsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeaderCellsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeaderCellsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> templateId = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<double> x = const Value.absent(),
+                Value<double> y = const Value.absent(),
+                Value<double> width = const Value.absent(),
+                Value<double> height = const Value.absent(),
+                Value<String?> content = const Value.absent(),
+                Value<String?> businessFieldKey = const Value.absent(),
+                Value<String> textAlign = const Value.absent(),
+                Value<double> fontSize = const Value.absent(),
+                Value<bool> bold = const Value.absent(),
+                Value<bool> italic = const Value.absent(),
+                Value<String?> backgroundColor = const Value.absent(),
+                Value<String?> textColor = const Value.absent(),
+                Value<String?> borderColor = const Value.absent(),
+                Value<double> borderWidth = const Value.absent(),
+                Value<bool> borderTop = const Value.absent(),
+                Value<bool> borderRight = const Value.absent(),
+                Value<bool> borderBottom = const Value.absent(),
+                Value<bool> borderLeft = const Value.absent(),
+                Value<double> paddingTop = const Value.absent(),
+                Value<double> paddingRight = const Value.absent(),
+                Value<double> paddingBottom = const Value.absent(),
+                Value<double> paddingLeft = const Value.absent(),
+                Value<double> opacity = const Value.absent(),
+                Value<int> zIndex = const Value.absent(),
+                Value<String?> visibilityCondition = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeaderCellsCompanion(
+                id: id,
+                templateId: templateId,
+                type: type,
+                x: x,
+                y: y,
+                width: width,
+                height: height,
+                content: content,
+                businessFieldKey: businessFieldKey,
+                textAlign: textAlign,
+                fontSize: fontSize,
+                bold: bold,
+                italic: italic,
+                backgroundColor: backgroundColor,
+                textColor: textColor,
+                borderColor: borderColor,
+                borderWidth: borderWidth,
+                borderTop: borderTop,
+                borderRight: borderRight,
+                borderBottom: borderBottom,
+                borderLeft: borderLeft,
+                paddingTop: paddingTop,
+                paddingRight: paddingRight,
+                paddingBottom: paddingBottom,
+                paddingLeft: paddingLeft,
+                opacity: opacity,
+                zIndex: zIndex,
+                visibilityCondition: visibilityCondition,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String templateId,
+                required String type,
+                required double x,
+                required double y,
+                required double width,
+                required double height,
+                Value<String?> content = const Value.absent(),
+                Value<String?> businessFieldKey = const Value.absent(),
+                Value<String> textAlign = const Value.absent(),
+                Value<double> fontSize = const Value.absent(),
+                Value<bool> bold = const Value.absent(),
+                Value<bool> italic = const Value.absent(),
+                Value<String?> backgroundColor = const Value.absent(),
+                Value<String?> textColor = const Value.absent(),
+                Value<String?> borderColor = const Value.absent(),
+                Value<double> borderWidth = const Value.absent(),
+                Value<bool> borderTop = const Value.absent(),
+                Value<bool> borderRight = const Value.absent(),
+                Value<bool> borderBottom = const Value.absent(),
+                Value<bool> borderLeft = const Value.absent(),
+                Value<double> paddingTop = const Value.absent(),
+                Value<double> paddingRight = const Value.absent(),
+                Value<double> paddingBottom = const Value.absent(),
+                Value<double> paddingLeft = const Value.absent(),
+                Value<double> opacity = const Value.absent(),
+                Value<int> zIndex = const Value.absent(),
+                Value<String?> visibilityCondition = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => HeaderCellsCompanion.insert(
+                id: id,
+                templateId: templateId,
+                type: type,
+                x: x,
+                y: y,
+                width: width,
+                height: height,
+                content: content,
+                businessFieldKey: businessFieldKey,
+                textAlign: textAlign,
+                fontSize: fontSize,
+                bold: bold,
+                italic: italic,
+                backgroundColor: backgroundColor,
+                textColor: textColor,
+                borderColor: borderColor,
+                borderWidth: borderWidth,
+                borderTop: borderTop,
+                borderRight: borderRight,
+                borderBottom: borderBottom,
+                borderLeft: borderLeft,
+                paddingTop: paddingTop,
+                paddingRight: paddingRight,
+                paddingBottom: paddingBottom,
+                paddingLeft: paddingLeft,
+                opacity: opacity,
+                zIndex: zIndex,
+                visibilityCondition: visibilityCondition,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$HeaderCellsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({templateId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (templateId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.templateId,
+                                referencedTable: $$HeaderCellsTableReferences
+                                    ._templateIdTable(db),
+                                referencedColumn: $$HeaderCellsTableReferences
+                                    ._templateIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$HeaderCellsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeaderCellsTable,
+      HeaderCellEntity,
+      $$HeaderCellsTableFilterComposer,
+      $$HeaderCellsTableOrderingComposer,
+      $$HeaderCellsTableAnnotationComposer,
+      $$HeaderCellsTableCreateCompanionBuilder,
+      $$HeaderCellsTableUpdateCompanionBuilder,
+      (HeaderCellEntity, $$HeaderCellsTableReferences),
+      HeaderCellEntity,
+      PrefetchHooks Function({bool templateId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5297,4 +8696,8 @@ class $AppDatabaseManager {
       $$AttachmentsTableTableManager(_db, _db.attachments);
   $$SyncLogsTableTableManager get syncLogs =>
       $$SyncLogsTableTableManager(_db, _db.syncLogs);
+  $$HeaderTemplatesTableTableManager get headerTemplates =>
+      $$HeaderTemplatesTableTableManager(_db, _db.headerTemplates);
+  $$HeaderCellsTableTableManager get headerCells =>
+      $$HeaderCellsTableTableManager(_db, _db.headerCells);
 }

@@ -4,12 +4,20 @@ import 'package:flutter/foundation.dart';
 
 import 'drift_tables.dart';
 import 'orders_dao.dart';
+import 'header_dao.dart';
 
 part 'app_database.g.dart';
 
 @DriftDatabase(
-  tables: [Orders, Garments, Attachments, SyncLogs],
-  daos: [OrdersDao],
+  tables: [
+    Orders,
+    Garments,
+    Attachments,
+    SyncLogs,
+    HeaderTemplates,
+    HeaderCells,
+  ],
+  daos: [OrdersDao, HeaderDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(openConnection());
@@ -17,7 +25,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase._internal() : super(openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -87,6 +95,11 @@ class AppDatabase extends _$AppDatabase {
         await m.issueCustomQuery(
           "ALTER TABLE orders ADD COLUMN notification_id INTEGER",
         );
+      }
+      if (from < 6) {
+        // Add header templates and cells tables
+        await m.createTable(headerTemplates);
+        await m.createTable(headerCells);
       }
     },
     beforeOpen: (details) async {
@@ -251,6 +264,8 @@ class AppDatabase extends _$AppDatabase {
       await delete(garments).go();
       await delete(attachments).go();
       await delete(syncLogs).go();
+      await delete(headerCells).go();
+      await delete(headerTemplates).go();
     });
   }
 }

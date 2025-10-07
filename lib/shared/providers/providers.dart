@@ -152,6 +152,13 @@ final garmentCountProvider = FutureProvider.family<int, String>((
   return garments.length;
 });
 
+// Garments for order (full details including type and quantity)
+final garmentsForOrderProvider =
+    FutureProvider.family<List<app_db.Garment>, String>((ref, orderId) async {
+      final ordersDao = ref.read(ordersDaoProvider);
+      return await ordersDao.getGarmentsForOrder(orderId);
+    });
+
 // Background sync providers
 final backgroundSyncEnabledProvider = FutureProvider<bool>((ref) async {
   return await BackgroundSyncService.isBackgroundSyncEnabled();

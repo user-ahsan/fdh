@@ -75,6 +75,9 @@ dependencies:
   share_plus: ^7.2.2
   archive: ^3.6.1
 
+  # URL launching for call/message
+  url_launcher: ^6.2.5
+
   # Date and time
   intl: ^0.19.0
 

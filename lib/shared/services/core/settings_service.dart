@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'error_handling_service.dart';
@@ -47,6 +48,7 @@ class SettingsService {
   static const String _printHeaderKey = 'print_header';
   static const String _printFooterKey = 'print_footer';
   static const String _printLogoKey = 'print_logo';
+  static const String _pdfHeaderPathKey = 'pdf_header_path';
 
   // Order numbering settings
   static const String _orderStartCountersKey = 'order_start_counters';
@@ -97,12 +99,10 @@ class SettingsService {
         'sync_on_startup': syncOnStartup,
         'notifications_enabled': notificationsEnabled,
         'business_name': businessName,
-        'business_address': businessAddress,
-        'business_phone': businessPhone,
         'business_logo': businessLogo,
-        'business_ntn': businessNtn,
         'tax_rate': taxRate,
         'currency': currency,
+        'pdf_header_path': pdfHeaderPath,
       };
       await _upsertUserSettingsRemote(payload);
     } catch (e) {
@@ -555,6 +555,80 @@ class SettingsService {
   static bool get printLogo => _prefs?.getBool(_printLogoKey) ?? false;
   static Future<void> setPrintLogo(bool enabled) async {
     await _prefs?.setBool(_printLogoKey, enabled);
+  }
+
+  static String get pdfHeaderPath => _prefs?.getString(_pdfHeaderPathKey) ?? '';
+  static Future<void> setPdfHeaderPath(String path) async {
+    await _prefs?.setString(_pdfHeaderPathKey, path);
+    await _pushAllToRemote();
+  }
+
+  /// Upload PDF header file to Supabase storage
+  static Future<String?> uploadPdfHeaderToCloud(String localPath) async {
+    try {
+      final user = _sp.auth.currentUser;
+      if (user == null) return null;
+
+      final file = File(localPath);
+      if (!await file.exists()) return null;
+
+      final fileName =
+          'pdf_header_${user.id}_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      final bytes = await file.readAsBytes();
+
+      // Upload to Supabase storage
+      final response = await _sp.storage
+          .from('user_files')
+          .uploadBinary(fileName, bytes);
+
+      if (response.isNotEmpty) {
+        // Get the public URL
+        final publicUrl = _sp.storage.from('user_files').getPublicUrl(fileName);
+
+        return publicUrl;
+      }
+      return null;
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Failed to upload PDF header: $e',
+        exception: e,
+        type: ErrorType.sync,
+        context: 'SettingsService.uploadPdfHeaderToCloud',
+      );
+      return null;
+    }
+  }
+
+  /// Download PDF header file from Supabase storage
+  static Future<String?> downloadPdfHeaderFromCloud(String cloudPath) async {
+    try {
+      final user = _sp.auth.currentUser;
+      if (user == null) return null;
+
+      // Extract filename from URL
+      final uri = Uri.parse(cloudPath);
+      final fileName = uri.pathSegments.last;
+
+      // Download from Supabase storage
+      final bytes = await _sp.storage.from('user_files').download(fileName);
+
+      // Save to local temp directory
+      final appDir = Directory.systemTemp;
+      final localFileName =
+          'header_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      final localFile = File('${appDir.path}/$localFileName');
+
+      await localFile.writeAsBytes(bytes);
+      return localFile.path;
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Failed to download PDF header: $e',
+        exception: e,
+        type: ErrorType.sync,
+        context: 'SettingsService.downloadPdfHeaderFromCloud',
+      );
+      return null;
+    }
   }
 
   // Order numbering: per-year starting counters

@@ -154,9 +154,9 @@ class SettingsScreen extends HookConsumerWidget {
               child: Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.receipt_long),
-                    title: const Text('Header Templates'),
-                    subtitle: const Text('Customize receipt headers'),
+                    leading: const Icon(Icons.upload_file),
+                    title: const Text('PDF Header'),
+                    subtitle: const Text('Upload custom PDF header'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () {
                       Navigator.push(

@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import '../../../../../shared/providers/providers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../garments/garment_type_management_screen.dart';
+import '../settings/header_templates_screen.dart';
 // Import/Export moved to app drawer
 // Garment type management available here
 
@@ -32,6 +33,15 @@ class ToolsScreen extends HookConsumerWidget {
               MaterialPageRoute(
                 builder: (_) => const GarmentTypeManagementScreen(),
               ),
+            ),
+          ),
+          _nav(
+            context,
+            'PDF Header',
+            'Upload custom PDF header for receipts',
+            Icons.upload_file,
+            () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const HeaderTemplatesScreen()),
             ),
           ),
           _nav(
@@ -177,12 +187,6 @@ class ToolsScreen extends HookConsumerWidget {
     final nameController = TextEditingController(
       text: SettingsService.businessName,
     );
-    final addrController = TextEditingController(
-      text: SettingsService.businessAddress,
-    );
-    final phoneController = TextEditingController(
-      text: SettingsService.businessPhone,
-    );
     final logoPath = ValueNotifier<String>(SettingsService.businessLogo);
     final printLogoEnabled = ValueNotifier<bool>(SettingsService.printLogo);
     final startCounterController = TextEditingController(
@@ -202,26 +206,6 @@ class ToolsScreen extends HookConsumerWidget {
             decoration: const InputDecoration(
               labelText: 'Business Name',
               prefixIcon: Icon(Icons.store),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: addrController,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Business Address',
-              prefixIcon: Icon(Icons.location_on),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: phoneController,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-              labelText: 'Business Phone',
-              prefixIcon: Icon(Icons.phone),
               border: OutlineInputBorder(),
             ),
           ),
@@ -335,12 +319,6 @@ class ToolsScreen extends HookConsumerWidget {
                 // Save locally only; cloud sync happens when user taps Sync Now in drawer
                 await SettingsService.setBusinessName(
                   nameController.text.trim(),
-                );
-                await SettingsService.setBusinessAddress(
-                  addrController.text.trim(),
-                );
-                await SettingsService.setBusinessPhone(
-                  phoneController.text.trim(),
                 );
                 await SettingsService.setBusinessLogo(logoPath.value);
                 await SettingsService.setPrintLogo(printLogoEnabled.value);

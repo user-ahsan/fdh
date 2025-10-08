@@ -55,55 +55,73 @@ class AppDrawer extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   if (logoPath.isNotEmpty) _DrawerLogo(path: logoPath),
-                  if (logoPath.isNotEmpty) const SizedBox(height: 8),
-                  Text(
-                    (businessName.isNotEmpty
-                        ? businessName
-                        : 'Order Management'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
+                  if (logoPath.isNotEmpty) const SizedBox(height: 4),
+                  Flexible(
+                    child: Text(
+                      (businessName.isNotEmpty
+                          ? businessName
+                          : 'Order Management'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Flexible(
+                    child: Text(
+                      user?.email ?? 'Guest',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    user?.email ?? 'Guest',
-                    style: const TextStyle(color: Colors.white70),
-                  ),
-                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Icon(
                         isCloudReachable ? Icons.cloud_done : Icons.cloud_off,
-                        size: 16,
+                        size: 14,
                         color: isCloudReachable
                             ? Colors.greenAccent
                             : Colors.redAccent,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        isCloudReachable ? 'Online' : 'Offline',
-                        style: const TextStyle(color: Colors.white70),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          isCloudReachable ? 'Online' : 'Offline',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                       const Spacer(),
                       if (lastSyncTime != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white24,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            'Last sync: ${_formatDateTime(lastSyncTime)}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white24,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              'Last sync: ${_formatDateTime(lastSyncTime)}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
@@ -410,7 +428,7 @@ class _DrawerLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     final isSvg = path.toLowerCase().endsWith('.svg');
     final exists = File(path).existsSync();
-    final double size = 56;
+    final double size = 40;
 
     return Container(
       width: size,

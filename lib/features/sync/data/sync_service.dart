@@ -86,7 +86,7 @@ class SyncService {
   Future<bool> syncPendingOrdersWithResult() async {
     DetailedLogger.methodEntry('syncPendingOrdersWithResult');
     PerformanceLogger.startTiming('syncPendingOrdersWithResult');
-    
+
     try {
       if (_isSyncing) {
         DetailedLogger.sync('Sync already in progress, skipping new request');
@@ -94,7 +94,10 @@ class SyncService {
           status: 'skipped',
           message: 'Sync already in progress, skipping new request',
         );
-        PerformanceLogger.endTiming('syncPendingOrdersWithResult', context: 'already in progress');
+        PerformanceLogger.endTiming(
+          'syncPendingOrdersWithResult',
+          context: 'already in progress',
+        );
         return false;
       }
       _isSyncing = true;
@@ -107,7 +110,10 @@ class SyncService {
           status: 'skipped',
           message: 'Sync skipped: User not authenticated',
         );
-        PerformanceLogger.endTiming('syncPendingOrdersWithResult', context: 'not authenticated');
+        PerformanceLogger.endTiming(
+          'syncPendingOrdersWithResult',
+          context: 'not authenticated',
+        );
         return false;
       }
 
@@ -120,7 +126,10 @@ class SyncService {
           message: 'Sync skipped: Offline or database unreachable',
         );
         PerformanceLogger.endTiming('isOnline');
-        PerformanceLogger.endTiming('syncPendingOrdersWithResult', context: 'offline');
+        PerformanceLogger.endTiming(
+          'syncPendingOrdersWithResult',
+          context: 'offline',
+        );
         return false;
       }
       PerformanceLogger.endTiming('isOnline');
@@ -133,13 +142,19 @@ class SyncService {
 
       PerformanceLogger.startTiming('getPendingSyncOrders');
       final pendingOrders = await _ordersDao.getPendingSyncOrders();
-      PerformanceLogger.endTiming('getPendingSyncOrders', context: '${pendingOrders.length} orders');
-      
-      DetailedLogger.sync('Found ${pendingOrders.length} pending orders to sync', metadata: {
-        'count': pendingOrders.length,
-        'orderNumbers': pendingOrders.map((o) => o.orderNumber).toList(),
-      });
-      
+      PerformanceLogger.endTiming(
+        'getPendingSyncOrders',
+        context: '${pendingOrders.length} orders',
+      );
+
+      DetailedLogger.sync(
+        'Found ${pendingOrders.length} pending orders to sync',
+        metadata: {
+          'count': pendingOrders.length,
+          'orderNumbers': pendingOrders.map((o) => o.orderNumber).toList(),
+        },
+      );
+
       await _writeSyncLog(
         status: 'queue',
         message: 'Found ${pendingOrders.length} pending orders to sync',
@@ -148,61 +163,82 @@ class SyncService {
 
       int failedCount = 0;
       int successCount = 0;
-      
+
       for (int i = 0; i < pendingOrders.length; i++) {
         final order = pendingOrders[i];
-        DetailedLogger.sync('Syncing order ${i + 1}/${pendingOrders.length}: ${order.orderNumber}', metadata: {
-          'orderId': order.id,
-          'orderNumber': order.orderNumber,
-          'customerName': order.customerName,
-        });
-        
+        DetailedLogger.sync(
+          'Syncing order ${i + 1}/${pendingOrders.length}: ${order.orderNumber}',
+          metadata: {
+            'orderId': order.id,
+            'orderNumber': order.orderNumber,
+            'customerName': order.customerName,
+          },
+        );
+
         await _writeSyncLog(
           status: 'order_start',
           message: 'Syncing order ${order.orderNumber}',
           orderId: order.id,
         );
-        
+
         try {
           PerformanceLogger.startTiming('syncOrder_${order.id}');
           await _syncOrder(order);
-          PerformanceLogger.endTiming('syncOrder_${order.id}', context: 'success');
+          PerformanceLogger.endTiming(
+            'syncOrder_${order.id}',
+            context: 'success',
+          );
           successCount++;
-          
-          DetailedLogger.success('Order synced successfully: ${order.orderNumber}', metadata: {
-            'orderId': order.id,
-            'orderNumber': order.orderNumber,
-          });
+
+          DetailedLogger.success(
+            'Order synced successfully: ${order.orderNumber}',
+            metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
+          );
         } on Exception catch (e) {
-          PerformanceLogger.endTiming('syncOrder_${order.id}', context: 'failed: $e');
+          PerformanceLogger.endTiming(
+            'syncOrder_${order.id}',
+            context: 'failed: $e',
+          );
           failedCount++;
-          
-          DetailedLogger.error('Order sync failed: ${order.orderNumber}', exception: e, metadata: {
-            'orderId': order.id,
-            'orderNumber': order.orderNumber,
-          });
+
+          DetailedLogger.error(
+            'Order sync failed: ${order.orderNumber}',
+            exception: e,
+            metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
+          );
           // continue to next order; error already logged and status marked
         }
       }
 
-      DetailedLogger.sync('Sync completed', metadata: {
-        'totalOrders': pendingOrders.length,
-        'successCount': successCount,
-        'failedCount': failedCount,
-        'successRate': pendingOrders.isNotEmpty ? (successCount / pendingOrders.length * 100).toStringAsFixed(1) : '0',
-      });
-      
+      DetailedLogger.sync(
+        'Sync completed',
+        metadata: {
+          'totalOrders': pendingOrders.length,
+          'successCount': successCount,
+          'failedCount': failedCount,
+          'successRate': pendingOrders.isNotEmpty
+              ? (successCount / pendingOrders.length * 100).toStringAsFixed(1)
+              : '0',
+        },
+      );
+
       await _writeSyncLog(
         status: 'complete',
         message: 'Sync completed successfully',
       );
-      
-      PerformanceLogger.endTiming('syncPendingOrdersWithResult', context: 'completed: $successCount/$failedCount');
+
+      PerformanceLogger.endTiming(
+        'syncPendingOrdersWithResult',
+        context: 'completed: $successCount/$failedCount',
+      );
       return failedCount == 0;
     } catch (e) {
       DetailedLogger.error('Sync error: $e', exception: e);
-      PerformanceLogger.endTiming('syncPendingOrdersWithResult', context: 'error: $e');
-      
+      PerformanceLogger.endTiming(
+        'syncPendingOrdersWithResult',
+        context: 'error: $e',
+      );
+
       // Log error but don't throw to prevent breaking the app
       ErrorHandlingService.handleError(
         'Sync error: $e',
@@ -284,11 +320,7 @@ class SyncService {
         'remaining': cappedRemaining,
         'garments': garments
             .map(
-              (g) => {
-                'type': g.type,
-                'quantity': g.quantity,
-                'notes': g.notes,
-              },
+              (g) => {'type': g.type, 'quantity': g.quantity, 'notes': g.notes},
             )
             .toList(),
         'attachments': attachments
@@ -304,7 +336,6 @@ class SyncService {
             )
             .toList(),
         'sync_status': order.syncStatus,
-        'remote_id': order.remoteId,
         'deleted': order.deleted,
         'owner': userId,
         'created_at': order.createdAt.toIso8601String(),
@@ -314,6 +345,11 @@ class SyncService {
       if (!localIdIsUuid) {
         // Avoid sending non-uuid local_id to RPC/REST that expect uuid
         payload.remove('local_id');
+      }
+
+      // Only include remote_id if it's a valid UUID (Supabase expects UUID type)
+      if (order.remoteId != null && _looksLikeUuid(order.remoteId)) {
+        payload['remote_id'] = order.remoteId;
       }
 
       // Step 1: Try RPC-based upsert (server-side idempotency) only for uuid local ids

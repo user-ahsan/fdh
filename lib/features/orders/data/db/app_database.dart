@@ -25,7 +25,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase._internal() : super(openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -101,6 +101,79 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(headerTemplates);
         await m.createTable(headerCells);
       }
+      if (from < 7) {
+        // Add rate column to garments table
+        await m.issueCustomQuery(
+          "ALTER TABLE garments ADD COLUMN rate REAL DEFAULT 0",
+        );
+      }
+      if (from < 8) {
+        // Add measurements and garmentType columns to garments table
+        // Check if columns exist first to avoid duplicate column errors
+        final db = m.database;
+        final result = await db
+            .customSelect('PRAGMA table_info(garments)')
+            .get();
+        final existingColumns = result
+            .map((row) => row.data['name'] as String)
+            .toSet();
+
+        if (!existingColumns.contains('measurements')) {
+          await m.issueCustomQuery(
+            "ALTER TABLE garments ADD COLUMN measurements TEXT",
+          );
+        }
+        if (!existingColumns.contains('garment_type')) {
+          await m.issueCustomQuery(
+            "ALTER TABLE garments ADD COLUMN garment_type TEXT",
+          );
+        }
+      }
+      if (from < 9) {
+        // Migration to ensure local DB matches latest backend structure
+        // Add any missing columns that might cause sync errors
+        final db = m.database;
+
+        // Check orders table structure
+        final ordersResult = await db
+            .customSelect('PRAGMA table_info(orders)')
+            .get();
+        final ordersColumns = ordersResult
+            .map((row) => row.data['name'] as String)
+            .toSet();
+
+        // Ensure all required fields exist for sync compatibility
+        if (!ordersColumns.contains('measurements')) {
+          await m.issueCustomQuery(
+            "ALTER TABLE orders ADD COLUMN measurements TEXT",
+          );
+        }
+
+        // Check garments table structure
+        final garmentsResult = await db
+            .customSelect('PRAGMA table_info(garments)')
+            .get();
+        final garmentsColumns = garmentsResult
+            .map((row) => row.data['name'] as String)
+            .toSet();
+
+        // Ensure garments table has all required fields
+        if (!garmentsColumns.contains('measurements')) {
+          await m.issueCustomQuery(
+            "ALTER TABLE garments ADD COLUMN measurements TEXT",
+          );
+        }
+        if (!garmentsColumns.contains('garment_type')) {
+          await m.issueCustomQuery(
+            "ALTER TABLE garments ADD COLUMN garment_type TEXT",
+          );
+        }
+        if (!garmentsColumns.contains('rate')) {
+          await m.issueCustomQuery(
+            "ALTER TABLE garments ADD COLUMN rate REAL DEFAULT 0",
+          );
+        }
+      }
     },
     beforeOpen: (details) async {
       // Ensure required columns exist even on hot reload or old installs
@@ -174,6 +247,22 @@ class AppDatabase extends _$AppDatabase {
         );
         await customStatement(
           "UPDATE garments SET updated_at = (strftime('%s','now') * 1000) WHERE updated_at IS NULL",
+        );
+      }
+      // Note: rate, measurements, and garment_type columns are handled by version-based migrations
+      // Only add columns that are not handled by version migrations
+
+      // Check orders table for measurements column
+      final ordersInfoSelfHeal = await customSelect(
+        'PRAGMA table_info(orders)',
+      ).get();
+      final ordersColumnsSelfHeal = ordersInfoSelfHeal
+          .map((r) => (r.data['name'] as String).toLowerCase())
+          .toSet();
+
+      if (!ordersColumnsSelfHeal.contains('measurements')) {
+        await customStatement(
+          "ALTER TABLE orders ADD COLUMN measurements TEXT",
         );
       }
 

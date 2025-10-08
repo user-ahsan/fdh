@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,9 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
 import '../validation/input_validation_service.dart';
-import '../../models/garment_type.dart';
 import 'error_handling_service.dart';
-import 'settings_service.dart';
 import 'sync_conflict.dart';
 import '../media/image_attachment_service.dart';
 import 'performance_logger.dart';
@@ -156,227 +153,8 @@ class SyncEngine {
 
   // ====================== Garment Types =========================
   Future<void> _syncGarmentTypes() async {
-    final uid = _sp.auth.currentUser?.id;
-    List<dynamic> remote = const [];
-    try {
-      remote = await _sp
-          .from('garment_types')
-          .select(
-            'id,name,display_name,measurement_fields,measurement_labels,is_built_in,is_active,sort_order,owner,updated_at',
-          )
-          .or('is_built_in.eq.true')
-          .order('is_active', ascending: false)
-          .order('sort_order');
-    } catch (_) {
-      if (uid != null) {
-        remote = await _sp
-            .from('garment_types')
-            .select(
-              'id,name,display_name,measurement_fields,measurement_labels,is_built_in,is_active,sort_order,owner,updated_at',
-            )
-            .eq('owner', uid)
-            .order('is_active', ascending: false)
-            .order('sort_order');
-      }
-    }
-
-    final localAll = SettingsService.getAllGarmentTypes();
-    final Map<String, GarmentType> localById = {
-      for (final t in localAll) t.id: t,
-    };
-    final Map<String, GarmentType> localByName = {
-      for (final t in localAll) t.name: t,
-    };
-
-    // Apply remote → local for owner types (built-ins are already present)
-    final List<GarmentType> remoteOwnerTypes = remote
-        .map((j) => _safeType(j))
-        .whereType<GarmentType>()
-        .where((t) => !t.isBuiltIn)
-        .toList();
-
-    final List<GarmentType> merged = List<GarmentType>.from(localAll);
-    for (final r in remoteOwnerTypes) {
-      final existingById = localById[r.id];
-      if (existingById != null) {
-        final idx = merged.indexWhere((t) => t.id == r.id);
-        if (idx >= 0) merged[idx] = r;
-        continue;
-      }
-
-      // Match by name to avoid duplicates when server generated a new UUID
-      final existingByName = localByName[r.name];
-      if (existingByName != null && !existingByName.isBuiltIn) {
-        final idx = merged.indexWhere((t) => t.id == existingByName.id);
-        if (idx >= 0) merged[idx] = r; // replace local with remote version
-        // Update indexes
-        localById.remove(existingByName.id);
-        localById[r.id] = r;
-        localByName[r.name] = r;
-        await _log(
-          status: 'garment_type_pull',
-          message: 'Reconciled ${r.name} by name',
-        );
-      } else {
-        merged.add(r);
-        await _log(status: 'garment_type_pull', message: 'Added ${r.name}');
-      }
-    }
-
-    // De-duplicate customs by name; prefer entries with UUID ids
-    final Map<String, GarmentType> customByName = {};
-    for (final t in merged) {
-      if (t.isBuiltIn) continue;
-      final existing = customByName[t.name];
-      if (existing == null) {
-        customByName[t.name] = t;
-      } else {
-        final bool existingIsUuid = _looksLikeUuid(existing.id);
-        final bool currentIsUuid = _looksLikeUuid(t.id);
-        // Prefer UUID id; otherwise keep the first
-        if (!existingIsUuid && currentIsUuid) {
-          customByName[t.name] = t;
-        }
-      }
-    }
-    final List<GarmentType> custom = customByName.values.toList()
-      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-    // Cache full server-preferred list (remote built-ins + owner customs) for priority usage
-    final List<GarmentType> serverPreferred = [
-      ...remote.map((j) => _safeType(j)).whereType<GarmentType>().toList(),
-    ];
-    await SettingsService.setCachedRemoteGarmentTypes(serverPreferred);
-    // Keep minimal local customs for offline changes
-    await SettingsService.setCustomGarmentTypes(custom);
-
-    // Push local-only custom types to remote (owner)
-    if (uid != null) {
-      for (final t in custom) {
-        final foundRemote = remoteOwnerTypes.any(
-          (r) => r.id == t.id || r.name == t.name,
-        );
-        if (!foundRemote) {
-          try {
-            final String baseSlug = _slugify(
-              t.name.isNotEmpty ? t.name : t.displayName,
-            );
-            final Map<String, dynamic> payload = {
-              'name': t.name,
-              'slug': baseSlug,
-              'display_name': t.displayName,
-              'measurement_fields': t.measurementFields,
-              'measurement_labels': t.measurementLabels,
-              'is_built_in': false,
-              'is_active': t.isActive,
-              'sort_order': t.sortOrder,
-              'owner': uid,
-            };
-            // If local id is uuid, send it. Otherwise, try match existing by slug first
-            if (_looksLikeUuid(t.id)) {
-              payload['id'] = t.id;
-            } else {
-              final existing = await _findServerTypeBySlug(baseSlug, uid);
-              if (existing != null && existing['id'] is String) {
-                payload['id'] = existing['id'];
-              }
-            }
-
-            try {
-              await _sp
-                  .from('garment_types')
-                  .upsert(payload, onConflict: 'id')
-                  .select('id');
-            } on PostgrestException catch (e) {
-              if (e.code == '23505' &&
-                  (e.message.contains('slug') ||
-                      e.details?.toString().contains('slug') == true)) {
-                final uniqueSlug = await _generateAvailableSlug(baseSlug, uid);
-                payload['slug'] = uniqueSlug;
-                await _sp
-                    .from('garment_types')
-                    .upsert(payload, onConflict: 'id')
-                    .select('id');
-              } else {
-                rethrow;
-              }
-            }
-
-            await _log(
-              status: 'garment_type_push',
-              message: 'Uploaded ${t.name}',
-            );
-          } catch (e) {
-            await _log(status: 'garment_type_failed', message: e.toString());
-          }
-        }
-      }
-    }
-
+    // No-op: Using built-in garment types, no external sync needed
     await _setCursor(_cursorGarmentTypes, DateTime.now().toUtc());
-  }
-
-  GarmentType? _safeType(Map<String, dynamic> json) {
-    try {
-      return GarmentType(
-        id: json['id']?.toString() ?? '',
-        name: json['name']?.toString() ?? '',
-        displayName:
-            json['display_name']?.toString() ?? json['name']?.toString() ?? '',
-        measurementFields:
-            (json['measurement_fields'] as List<dynamic>?)
-                ?.map((e) => e.toString())
-                .toList() ??
-            [],
-        measurementLabels:
-            (json['measurement_labels'] as Map<String, dynamic>?)?.map(
-              (k, v) => MapEntry(k, v.toString()),
-            ) ??
-            {},
-        isBuiltIn: json['is_built_in'] as bool? ?? false,
-        isActive: json['is_active'] as bool? ?? true,
-        sortOrder: json['sort_order'] as int? ?? 0,
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  String _slugify(String input) {
-    final s = input
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-        .replaceAll(RegExp(r'-+'), '-')
-        .replaceAll(RegExp(r'^-|-$'), '');
-    return s.isEmpty ? 'garment-type' : s;
-  }
-
-  Future<Map<String, dynamic>?> _findServerTypeBySlug(
-    String slug,
-    String ownerId,
-  ) async {
-    try {
-      final res = await _sp
-          .from('garment_types')
-          .select('id, slug')
-          .eq('slug', slug)
-          .eq('owner', ownerId)
-          .maybeSingle();
-      return res;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<String> _generateAvailableSlug(String base, String ownerId) async {
-    String candidate = base;
-    int i = 2;
-    while (true) {
-      final exists = await _findServerTypeBySlug(candidate, ownerId);
-      if (exists == null) return candidate;
-      candidate = '${base}-$i';
-      i++;
-    }
   }
 
   // ====================== Orders & Garments =========================
@@ -490,8 +268,7 @@ class SyncEngine {
           message: 'Pulled ${r['order_number']}',
           orderId: localId,
         );
-        // Sync garments for this order
-        await _syncGarmentsForOrder(localId, remoteId);
+        // Garments are stored as JSON in orders table - no separate sync needed
         appliedCount++;
         if (appliedCount % 10 == 0) {
           await _yield();
@@ -528,7 +305,7 @@ class SyncEngine {
           message: 'Updated from server ${local.orderNumber}',
           orderId: local.id,
         );
-        await _syncGarmentsForOrder(local.id, remoteId);
+        // Garments are stored as JSON in orders table - no separate sync needed
         appliedCount++;
         if (appliedCount % 10 == 0) {
           await _yield();
@@ -646,8 +423,7 @@ class SyncEngine {
           message: 'Uploaded ${o.orderNumber}',
           orderId: o.id,
         );
-        // Sync garments for this order after order exists remotely
-        await _syncGarmentsForOrder(o.id, remoteId);
+        // Garments are stored as JSON in orders table - no separate garments table needed
         // Ensure server totals are set (in case RPC omitted them)
         try {
           await _ensureServerOrderTotals(
@@ -798,107 +574,5 @@ class SyncEngine {
         .timeout(const Duration(seconds: 5));
   }
 
-  Future<void> _syncGarmentsForOrder(
-    String localOrderId,
-    String remoteOrderId,
-  ) async {
-    final uid = _sp.auth.currentUser?.id;
-    if (uid == null) return;
-
-    // Fetch remote garments for this order
-    List<dynamic> remoteGarments = const [];
-    try {
-      remoteGarments =
-          await (_sp
-                  .from('garments')
-                  .select(
-                    'id, order_id, owner, type, quantity, measurements, notes, created_at, updated_at',
-                  )
-                  .eq('order_id', remoteOrderId)
-                  .eq('owner', uid)
-                  // Reduce sort keys to increase chance of index usage
-                  .order('local_id', ascending: true))
-              .timeout(const Duration(seconds: 8));
-    } catch (_) {}
-
-    final List<Garment> localGarments = await _ordersDao.getGarmentsForOrder(
-      localOrderId,
-    );
-    final Map<String, Garment> localById = {
-      for (final g in localGarments) g.id: g,
-    };
-    final Set<String> remoteIds = remoteGarments
-        .map((g) => g['id'].toString())
-        .toSet();
-
-    // Remote → local
-    for (final rg in remoteGarments) {
-      final String gid = rg['id'] as String;
-      if (!localById.containsKey(gid)) {
-        final dynamic remoteType = rg['type'];
-        final String storedType = remoteType is String
-            ? remoteType
-            : jsonEncode(remoteType ?? '');
-        final garment = GarmentsCompanion(
-          id: Value(gid),
-          orderId: Value(localOrderId),
-          type: Value(storedType),
-          quantity: Value((rg['quantity'] as int?) ?? 1),
-          notes: Value(rg['notes'] as String?),
-          createdAt: Value(DateTime.parse(rg['created_at'] as String)),
-          updatedAt: Value(DateTime.parse(rg['updated_at'] as String)),
-        );
-        await _ordersDao.insertGarment(garment);
-        await _log(
-          status: 'garment_pull',
-          message: 'Pulled garment $gid',
-          orderId: localOrderId,
-        );
-      }
-    }
-
-    // Local → remote
-    for (final lg in localGarments) {
-      if (!remoteIds.contains(lg.id)) {
-        try {
-          // 'type' is TEXT in Supabase → ensure a string is sent
-          String typePayload;
-          try {
-            final decoded = jsonDecode(lg.type);
-            typePayload = decoded is String ? decoded : lg.type;
-          } catch (_) {
-            typePayload = lg.type;
-          }
-
-          final payload = <String, dynamic>{
-            'order_id': remoteOrderId,
-            'owner': uid,
-            'type': typePayload,
-            'quantity': lg.quantity,
-            'notes': lg.notes,
-            'created_at': lg.createdAt.toIso8601String(),
-            'updated_at': lg.updatedAt.toIso8601String(),
-          };
-          if (_looksLikeUuid(lg.id)) {
-            payload['id'] = lg.id;
-          }
-          await _sp
-              .from('garments')
-              .upsert(payload)
-              .timeout(const Duration(seconds: 8));
-          await _log(
-            status: 'garment_push',
-            message: 'Uploaded garment ${lg.id}',
-            orderId: localOrderId,
-          );
-        } catch (e) {
-          await _log(
-            status: 'garment_push_failed',
-            message: e.toString(),
-            orderId: localOrderId,
-          );
-        }
-      }
-    }
-  }
+  // Garments sync removed - garments are stored as JSON in orders table
 }

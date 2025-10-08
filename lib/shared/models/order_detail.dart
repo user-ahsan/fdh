@@ -17,6 +17,7 @@ class OrderDetail {
   final String? shopName;
   final String? shopAddress;
   final String? shopPhone;
+  final double paid;
 
   const OrderDetail({
     required this.id,
@@ -33,6 +34,7 @@ class OrderDetail {
     this.shopName,
     this.shopAddress,
     this.shopPhone,
+    this.paid = 0.0,
   });
 
   /// Create OrderDetail from database Order
@@ -58,6 +60,7 @@ class OrderDetail {
       shopName: shopName,
       shopAddress: shopAddress,
       shopPhone: shopPhone,
+      paid: order.paid ?? 0.0,
     );
   }
 }
@@ -68,6 +71,7 @@ class GarmentDetail {
   final String type;
   final String displayName;
   final int quantity;
+  final double rate;
   final String? notes;
   final Map<String, String> measurements;
   final List<Uint8List>? attachments;
@@ -78,6 +82,7 @@ class GarmentDetail {
     required this.type,
     required this.displayName,
     required this.quantity,
+    this.rate = 0.0,
     this.notes,
     required this.measurements,
     this.attachments,
@@ -117,6 +122,7 @@ class GarmentDetail {
       type: garment.type,
       displayName: garment.type, // Will be converted to display name by printer
       quantity: garment.quantity,
+      rate: garment.rate ?? 0.0,
       notes: garment.notes,
       measurements: parsedMeasurements,
       attachments: null, // Will be populated if needed

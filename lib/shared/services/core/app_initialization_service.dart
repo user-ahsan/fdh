@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
 import '../../models/garment_type.dart';
+import '../../models/order.dart' as models;
 import 'settings_service.dart';
 import 'sync_engine.dart';
 
@@ -114,21 +115,7 @@ class AppInitializationService {
       }
     }
 
-    // Garment types — built-ins first, then owner-scoped
-    await testQuery(
-      'garment_types (built-ins)',
-      supabase
-          .from('garment_types')
-          .select('id,name')
-          .or('is_built_in.eq.true,is_builtin.eq.true'),
-    );
-    if (userId != null) {
-      await testQuery(
-        'garment_types (owner)',
-        supabase.from('garment_types').select('id,name').eq('owner', userId),
-      );
-    }
-
+    // Only test tables that exist in your 3-table structure
     // Orders — owner scoped
     if (userId != null) {
       await testQuery(
@@ -137,15 +124,11 @@ class AppInitializationService {
       );
     }
 
-    // user_settings / app_settings — owner scoped
+    // user_settings — owner scoped (if table exists)
     if (userId != null) {
       await testQuery(
         'user_settings (owner)',
         supabase.from('user_settings').select('id').eq('owner', userId),
-      );
-      await testQuery(
-        'app_settings (owner)',
-        supabase.from('app_settings').select('id').eq('owner', userId),
       );
     }
   }
@@ -157,20 +140,24 @@ class AppInitializationService {
   ) async {
     try {
       // Get all garments using this type
+      if (_ordersDao == null) return;
       final garments = await _ordersDao!.getGarmentsByType(oldType.id);
 
       for (final garment in garments) {
-        // Update the garment with new type (measurements are now at order level)
-        final updatedGarment = Garment(
+        // Convert database garment to model garment
+        final modelGarment = models.Garment(
           id: garment.id,
           orderId: garment.orderId,
-          type: newType.toJson().toString(),
+          type: GarmentType.fromString(garment.type),
           quantity: garment.quantity,
+          rate: garment.rate,
           notes: garment.notes,
-          createdAt: garment.createdAt,
-          updatedAt: garment.updatedAt,
         );
 
+        // Update the garment with new type
+        final updatedGarment = modelGarment.copyWith(type: newType);
+
+        // Convert back to database garment and update
         await _ordersDao!.updateGarment(updatedGarment);
       }
     } catch (e) {
@@ -187,6 +174,7 @@ class AppInitializationService {
   Future<void> deleteGarmentType(String garmentTypeId) async {
     try {
       // Get all garments using this type
+      if (_ordersDao == null) return;
       final garments = await _ordersDao!.getGarmentsByType(garmentTypeId);
 
       if (garments.isNotEmpty) {
@@ -194,16 +182,20 @@ class AppInitializationService {
         final otherType = GarmentType.other;
 
         for (final garment in garments) {
-          final updatedGarment = Garment(
+          // Convert database garment to model garment
+          final modelGarment = models.Garment(
             id: garment.id,
             orderId: garment.orderId,
-            type: otherType.toJson().toString(),
+            type: GarmentType.fromString(garment.type),
             quantity: garment.quantity,
+            rate: garment.rate,
             notes: garment.notes,
-            createdAt: garment.createdAt,
-            updatedAt: garment.updatedAt,
           );
 
+          // Update the garment with "Other" type
+          final updatedGarment = modelGarment.copyWith(type: otherType);
+
+          // Convert back to database garment and update
           await _ordersDao!.updateGarment(updatedGarment);
         }
       }
@@ -214,20 +206,7 @@ class AppInitializationService {
       customTypes.removeWhere((type) => type.id == garmentTypeId);
       SettingsService.setCustomGarmentTypes(customTypes);
 
-      // Also remove from Supabase
-      try {
-        await Supabase.instance.client
-            .from('garment_types')
-            .delete()
-            .eq('id', garmentTypeId);
-      } catch (e) {
-        ErrorHandlingService.handleError(
-          'Error deleting garment type from Supabase: $e',
-          exception: e,
-          type: ErrorType.sync,
-          context: 'AppInitializationService.deleteGarmentType',
-        );
-      }
+      // Note: No Supabase sync needed - using built-in garment types only
     } catch (e) {
       ErrorHandlingService.handleError(
         'Error deleting garment type: $e',

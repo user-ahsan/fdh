@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 
 import '../../../../shared/services/validation/input_validation_service.dart';
 import '../../../../shared/services/core/performance_logger.dart';
+import '../../../../shared/models/order.dart' as models;
 import 'app_database.dart';
 import 'drift_tables.dart';
 
@@ -14,11 +15,12 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
   // Helper method to decode measurements from order
   Map<String, String> decodeOrderMeasurements(Order order) {
-    if (order.measurements == null || order.measurements!.isEmpty) {
+    final measurements = order.measurements;
+    if (measurements == null || measurements.isEmpty) {
       return <String, String>{};
     }
     try {
-      return Map<String, String>.from(jsonDecode(order.measurements!));
+      return Map<String, String>.from(jsonDecode(measurements));
     } catch (e) {
       return <String, String>{};
     }
@@ -36,7 +38,10 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
         await into(this.garments).insert(garment);
       }
     });
-    PerformanceLogger.endTiming('insertOrder', context: '${garments.length} garments');
+    PerformanceLogger.endTiming(
+      'insertOrder',
+      context: '${garments.length} garments',
+    );
   }
 
   Future<void> updateOrder(OrdersCompanion order) async {
@@ -44,7 +49,10 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     await (update(
       orders,
     )..where((o) => o.id.equals(order.id.value))).write(order);
-    PerformanceLogger.endTiming('updateOrder', context: 'order ${order.id.value}');
+    PerformanceLogger.endTiming(
+      'updateOrder',
+      context: 'order ${order.id.value}',
+    );
   }
 
   Future<void> deleteOrder(String orderId) async {
@@ -101,10 +109,10 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     )..where((g) => g.type.contains(garmentTypeId))).get();
   }
 
-  Future<void> updateGarment(Garment garment) async {
+  Future<void> updateGarment(models.Garment garment) async {
     await (update(garments)..where((g) => g.id.equals(garment.id))).write(
       GarmentsCompanion(
-        type: Value(garment.type),
+        type: Value(garment.type.name),
         quantity: Value(garment.quantity),
         notes: Value(garment.notes),
       ),

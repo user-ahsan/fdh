@@ -36,7 +36,11 @@ class Garments extends Table {
   TextColumn get id => text()();
   TextColumn get orderId => text().references(Orders, #id)();
   TextColumn get type => text()();
+  TextColumn get garmentType => text().nullable()(); // Full GarmentType as JSON
+  TextColumn get measurements =>
+      text().nullable()(); // Garment measurements as JSON
   IntColumn get quantity => integer().withDefault(const Constant(1))();
+  RealColumn get rate => real().withDefault(const Constant(0))();
   TextColumn get notes => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();

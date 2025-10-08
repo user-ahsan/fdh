@@ -1267,6 +1267,28 @@ class $GarmentsTable extends Garments with TableInfo<$GarmentsTable, Garment> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _garmentTypeMeta = const VerificationMeta(
+    'garmentType',
+  );
+  @override
+  late final GeneratedColumn<String> garmentType = GeneratedColumn<String>(
+    'garment_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _measurementsMeta = const VerificationMeta(
+    'measurements',
+  );
+  @override
+  late final GeneratedColumn<String> measurements = GeneratedColumn<String>(
+    'measurements',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _quantityMeta = const VerificationMeta(
     'quantity',
   );
@@ -1278,6 +1300,16 @@ class $GarmentsTable extends Garments with TableInfo<$GarmentsTable, Garment> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _rateMeta = const VerificationMeta('rate');
+  @override
+  late final GeneratedColumn<double> rate = GeneratedColumn<double>(
+    'rate',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
   );
   static const VerificationMeta _notesMeta = const VerificationMeta('notes');
   @override
@@ -1315,7 +1347,10 @@ class $GarmentsTable extends Garments with TableInfo<$GarmentsTable, Garment> {
     id,
     orderId,
     type,
+    garmentType,
+    measurements,
     quantity,
+    rate,
     notes,
     createdAt,
     updatedAt,
@@ -1353,10 +1388,34 @@ class $GarmentsTable extends Garments with TableInfo<$GarmentsTable, Garment> {
     } else if (isInserting) {
       context.missing(_typeMeta);
     }
+    if (data.containsKey('garment_type')) {
+      context.handle(
+        _garmentTypeMeta,
+        garmentType.isAcceptableOrUnknown(
+          data['garment_type']!,
+          _garmentTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('measurements')) {
+      context.handle(
+        _measurementsMeta,
+        measurements.isAcceptableOrUnknown(
+          data['measurements']!,
+          _measurementsMeta,
+        ),
+      );
+    }
     if (data.containsKey('quantity')) {
       context.handle(
         _quantityMeta,
         quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta),
+      );
+    }
+    if (data.containsKey('rate')) {
+      context.handle(
+        _rateMeta,
+        rate.isAcceptableOrUnknown(data['rate']!, _rateMeta),
       );
     }
     if (data.containsKey('notes')) {
@@ -1402,9 +1461,21 @@ class $GarmentsTable extends Garments with TableInfo<$GarmentsTable, Garment> {
         DriftSqlType.string,
         data['${effectivePrefix}type'],
       )!,
+      garmentType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}garment_type'],
+      ),
+      measurements: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}measurements'],
+      ),
       quantity: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}quantity'],
+      )!,
+      rate: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}rate'],
       )!,
       notes: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -1431,7 +1502,10 @@ class Garment extends DataClass implements Insertable<Garment> {
   final String id;
   final String orderId;
   final String type;
+  final String? garmentType;
+  final String? measurements;
   final int quantity;
+  final double rate;
   final String? notes;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -1439,7 +1513,10 @@ class Garment extends DataClass implements Insertable<Garment> {
     required this.id,
     required this.orderId,
     required this.type,
+    this.garmentType,
+    this.measurements,
     required this.quantity,
+    required this.rate,
     this.notes,
     required this.createdAt,
     required this.updatedAt,
@@ -1450,7 +1527,14 @@ class Garment extends DataClass implements Insertable<Garment> {
     map['id'] = Variable<String>(id);
     map['order_id'] = Variable<String>(orderId);
     map['type'] = Variable<String>(type);
+    if (!nullToAbsent || garmentType != null) {
+      map['garment_type'] = Variable<String>(garmentType);
+    }
+    if (!nullToAbsent || measurements != null) {
+      map['measurements'] = Variable<String>(measurements);
+    }
     map['quantity'] = Variable<int>(quantity);
+    map['rate'] = Variable<double>(rate);
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
     }
@@ -1464,7 +1548,14 @@ class Garment extends DataClass implements Insertable<Garment> {
       id: Value(id),
       orderId: Value(orderId),
       type: Value(type),
+      garmentType: garmentType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(garmentType),
+      measurements: measurements == null && nullToAbsent
+          ? const Value.absent()
+          : Value(measurements),
       quantity: Value(quantity),
+      rate: Value(rate),
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
@@ -1482,7 +1573,10 @@ class Garment extends DataClass implements Insertable<Garment> {
       id: serializer.fromJson<String>(json['id']),
       orderId: serializer.fromJson<String>(json['orderId']),
       type: serializer.fromJson<String>(json['type']),
+      garmentType: serializer.fromJson<String?>(json['garmentType']),
+      measurements: serializer.fromJson<String?>(json['measurements']),
       quantity: serializer.fromJson<int>(json['quantity']),
+      rate: serializer.fromJson<double>(json['rate']),
       notes: serializer.fromJson<String?>(json['notes']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -1495,7 +1589,10 @@ class Garment extends DataClass implements Insertable<Garment> {
       'id': serializer.toJson<String>(id),
       'orderId': serializer.toJson<String>(orderId),
       'type': serializer.toJson<String>(type),
+      'garmentType': serializer.toJson<String?>(garmentType),
+      'measurements': serializer.toJson<String?>(measurements),
       'quantity': serializer.toJson<int>(quantity),
+      'rate': serializer.toJson<double>(rate),
       'notes': serializer.toJson<String?>(notes),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -1506,7 +1603,10 @@ class Garment extends DataClass implements Insertable<Garment> {
     String? id,
     String? orderId,
     String? type,
+    Value<String?> garmentType = const Value.absent(),
+    Value<String?> measurements = const Value.absent(),
     int? quantity,
+    double? rate,
     Value<String?> notes = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -1514,7 +1614,10 @@ class Garment extends DataClass implements Insertable<Garment> {
     id: id ?? this.id,
     orderId: orderId ?? this.orderId,
     type: type ?? this.type,
+    garmentType: garmentType.present ? garmentType.value : this.garmentType,
+    measurements: measurements.present ? measurements.value : this.measurements,
     quantity: quantity ?? this.quantity,
+    rate: rate ?? this.rate,
     notes: notes.present ? notes.value : this.notes,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1524,7 +1627,14 @@ class Garment extends DataClass implements Insertable<Garment> {
       id: data.id.present ? data.id.value : this.id,
       orderId: data.orderId.present ? data.orderId.value : this.orderId,
       type: data.type.present ? data.type.value : this.type,
+      garmentType: data.garmentType.present
+          ? data.garmentType.value
+          : this.garmentType,
+      measurements: data.measurements.present
+          ? data.measurements.value
+          : this.measurements,
       quantity: data.quantity.present ? data.quantity.value : this.quantity,
+      rate: data.rate.present ? data.rate.value : this.rate,
       notes: data.notes.present ? data.notes.value : this.notes,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -1537,7 +1647,10 @@ class Garment extends DataClass implements Insertable<Garment> {
           ..write('id: $id, ')
           ..write('orderId: $orderId, ')
           ..write('type: $type, ')
+          ..write('garmentType: $garmentType, ')
+          ..write('measurements: $measurements, ')
           ..write('quantity: $quantity, ')
+          ..write('rate: $rate, ')
           ..write('notes: $notes, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -1546,8 +1659,18 @@ class Garment extends DataClass implements Insertable<Garment> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, orderId, type, quantity, notes, createdAt, updatedAt);
+  int get hashCode => Object.hash(
+    id,
+    orderId,
+    type,
+    garmentType,
+    measurements,
+    quantity,
+    rate,
+    notes,
+    createdAt,
+    updatedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1555,7 +1678,10 @@ class Garment extends DataClass implements Insertable<Garment> {
           other.id == this.id &&
           other.orderId == this.orderId &&
           other.type == this.type &&
+          other.garmentType == this.garmentType &&
+          other.measurements == this.measurements &&
           other.quantity == this.quantity &&
+          other.rate == this.rate &&
           other.notes == this.notes &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -1565,7 +1691,10 @@ class GarmentsCompanion extends UpdateCompanion<Garment> {
   final Value<String> id;
   final Value<String> orderId;
   final Value<String> type;
+  final Value<String?> garmentType;
+  final Value<String?> measurements;
   final Value<int> quantity;
+  final Value<double> rate;
   final Value<String?> notes;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -1574,7 +1703,10 @@ class GarmentsCompanion extends UpdateCompanion<Garment> {
     this.id = const Value.absent(),
     this.orderId = const Value.absent(),
     this.type = const Value.absent(),
+    this.garmentType = const Value.absent(),
+    this.measurements = const Value.absent(),
     this.quantity = const Value.absent(),
+    this.rate = const Value.absent(),
     this.notes = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -1584,7 +1716,10 @@ class GarmentsCompanion extends UpdateCompanion<Garment> {
     required String id,
     required String orderId,
     required String type,
+    this.garmentType = const Value.absent(),
+    this.measurements = const Value.absent(),
     this.quantity = const Value.absent(),
+    this.rate = const Value.absent(),
     this.notes = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -1598,7 +1733,10 @@ class GarmentsCompanion extends UpdateCompanion<Garment> {
     Expression<String>? id,
     Expression<String>? orderId,
     Expression<String>? type,
+    Expression<String>? garmentType,
+    Expression<String>? measurements,
     Expression<int>? quantity,
+    Expression<double>? rate,
     Expression<String>? notes,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -1608,7 +1746,10 @@ class GarmentsCompanion extends UpdateCompanion<Garment> {
       if (id != null) 'id': id,
       if (orderId != null) 'order_id': orderId,
       if (type != null) 'type': type,
+      if (garmentType != null) 'garment_type': garmentType,
+      if (measurements != null) 'measurements': measurements,
       if (quantity != null) 'quantity': quantity,
+      if (rate != null) 'rate': rate,
       if (notes != null) 'notes': notes,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -1620,7 +1761,10 @@ class GarmentsCompanion extends UpdateCompanion<Garment> {
     Value<String>? id,
     Value<String>? orderId,
     Value<String>? type,
+    Value<String?>? garmentType,
+    Value<String?>? measurements,
     Value<int>? quantity,
+    Value<double>? rate,
     Value<String?>? notes,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -1630,7 +1774,10 @@ class GarmentsCompanion extends UpdateCompanion<Garment> {
       id: id ?? this.id,
       orderId: orderId ?? this.orderId,
       type: type ?? this.type,
+      garmentType: garmentType ?? this.garmentType,
+      measurements: measurements ?? this.measurements,
       quantity: quantity ?? this.quantity,
+      rate: rate ?? this.rate,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -1650,8 +1797,17 @@ class GarmentsCompanion extends UpdateCompanion<Garment> {
     if (type.present) {
       map['type'] = Variable<String>(type.value);
     }
+    if (garmentType.present) {
+      map['garment_type'] = Variable<String>(garmentType.value);
+    }
+    if (measurements.present) {
+      map['measurements'] = Variable<String>(measurements.value);
+    }
     if (quantity.present) {
       map['quantity'] = Variable<int>(quantity.value);
+    }
+    if (rate.present) {
+      map['rate'] = Variable<double>(rate.value);
     }
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
@@ -1674,7 +1830,10 @@ class GarmentsCompanion extends UpdateCompanion<Garment> {
           ..write('id: $id, ')
           ..write('orderId: $orderId, ')
           ..write('type: $type, ')
+          ..write('garmentType: $garmentType, ')
+          ..write('measurements: $measurements, ')
           ..write('quantity: $quantity, ')
+          ..write('rate: $rate, ')
           ..write('notes: $notes, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -6200,7 +6359,10 @@ typedef $$GarmentsTableCreateCompanionBuilder =
       required String id,
       required String orderId,
       required String type,
+      Value<String?> garmentType,
+      Value<String?> measurements,
       Value<int> quantity,
+      Value<double> rate,
       Value<String?> notes,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -6211,7 +6373,10 @@ typedef $$GarmentsTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> orderId,
       Value<String> type,
+      Value<String?> garmentType,
+      Value<String?> measurements,
       Value<int> quantity,
+      Value<double> rate,
       Value<String?> notes,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -6260,8 +6425,23 @@ class $$GarmentsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get garmentType => $composableBuilder(
+    column: $table.garmentType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get measurements => $composableBuilder(
+    column: $table.measurements,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get quantity => $composableBuilder(
     column: $table.quantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get rate => $composableBuilder(
+    column: $table.rate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6323,8 +6503,23 @@ class $$GarmentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get garmentType => $composableBuilder(
+    column: $table.garmentType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get measurements => $composableBuilder(
+    column: $table.measurements,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get quantity => $composableBuilder(
     column: $table.quantity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get rate => $composableBuilder(
+    column: $table.rate,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -6382,8 +6577,21 @@ class $$GarmentsTableAnnotationComposer
   GeneratedColumn<String> get type =>
       $composableBuilder(column: $table.type, builder: (column) => column);
 
+  GeneratedColumn<String> get garmentType => $composableBuilder(
+    column: $table.garmentType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get measurements => $composableBuilder(
+    column: $table.measurements,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get quantity =>
       $composableBuilder(column: $table.quantity, builder: (column) => column);
+
+  GeneratedColumn<double> get rate =>
+      $composableBuilder(column: $table.rate, builder: (column) => column);
 
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
@@ -6449,7 +6657,10 @@ class $$GarmentsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> orderId = const Value.absent(),
                 Value<String> type = const Value.absent(),
+                Value<String?> garmentType = const Value.absent(),
+                Value<String?> measurements = const Value.absent(),
                 Value<int> quantity = const Value.absent(),
+                Value<double> rate = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -6458,7 +6669,10 @@ class $$GarmentsTableTableManager
                 id: id,
                 orderId: orderId,
                 type: type,
+                garmentType: garmentType,
+                measurements: measurements,
                 quantity: quantity,
+                rate: rate,
                 notes: notes,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -6469,7 +6683,10 @@ class $$GarmentsTableTableManager
                 required String id,
                 required String orderId,
                 required String type,
+                Value<String?> garmentType = const Value.absent(),
+                Value<String?> measurements = const Value.absent(),
                 Value<int> quantity = const Value.absent(),
+                Value<double> rate = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -6478,7 +6695,10 @@ class $$GarmentsTableTableManager
                 id: id,
                 orderId: orderId,
                 type: type,
+                garmentType: garmentType,
+                measurements: measurements,
                 quantity: quantity,
+                rate: rate,
                 notes: notes,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

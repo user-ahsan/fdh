@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../services/core/settings_service.dart';
+import 'app_logo_widget.dart';
 
 class SplashScreen extends StatefulWidget {
   final String? message;
@@ -45,52 +45,13 @@ class _SplashScreenState extends State<SplashScreen>
     super.dispose();
   }
 
-  bool _isSvg(String path) => path.toLowerCase().endsWith('.svg');
-
   @override
   Widget build(BuildContext context) {
     final String logoPath = SettingsService.businessLogo;
-    final bool hasFile = logoPath.isNotEmpty && File(logoPath).existsSync();
-    final bool isSvg = hasFile && _isSvg(logoPath);
-    final bool isIOS = Theme.of(context).platform == TargetPlatform.iOS;
 
-    final Widget logo = SizedBox(
-      width: 96,
-      height: 96,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.08),
-            border: Border.all(color: Colors.white24),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Center(
-            child: hasFile
-                ? (isSvg
-                      ? Text(
-                          'SVG',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        )
-                      : Image.file(
-                          File(logoPath),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Icon(Icons.image),
-                        ))
-                : Text(
-                    'DH',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-          ),
-        ),
-      ),
+    final Widget logo = AppLogoSplash(
+      logoPath: logoPath.isNotEmpty ? logoPath : null,
+      size: 96,
     );
 
     final Widget body = Center(
@@ -157,7 +118,7 @@ class _SplashScreenState extends State<SplashScreen>
               ),
             ),
           ),
-          if (isIOS)
+          if (Theme.of(context).platform == TargetPlatform.iOS)
             ClipRect(
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),

@@ -50,6 +50,7 @@ dependencies:
 
   # Image processing
   image: ^4.1.7
+  flutter_svg: ^2.0.10+1
 
   # Background processing and connectivity
   connectivity_plus: ^5.0.2

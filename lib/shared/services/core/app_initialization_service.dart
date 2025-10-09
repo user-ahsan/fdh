@@ -28,31 +28,37 @@ class AppInitializationService {
         return;
       }
 
-      try {
-        await SettingsService.pullFromRemote();
-      } catch (e) {
-        ErrorHandlingService.handleError(
-          'Settings sync failed: $e',
-          exception: e,
-          type: ErrorType.sync,
-          context: 'AppInitializationService.initialize.settingsSync',
-        );
-      }
+      final syncFutures = <Future<void>>[];
 
-      try {
-        final engine = SyncEngine(
-          database: _database,
-          client: Supabase.instance.client,
-        );
-        await engine.syncAll();
-      } catch (e) {
-        ErrorHandlingService.handleError(
-          'Background sync failed: $e',
-          exception: e,
-          type: ErrorType.sync,
-          context: 'AppInitializationService.initialize',
-        );
-      }
+      syncFutures.add(
+        SettingsService.pullFromRemote().catchError((e) {
+          ErrorHandlingService.handleError(
+            'Settings sync failed: $e',
+            exception: e,
+            type: ErrorType.sync,
+            context: 'AppInitializationService.initialize.settingsSync',
+          );
+        }),
+      );
+
+      syncFutures.add(
+        Future(() async {
+          final engine = SyncEngine(
+            database: _database,
+            client: Supabase.instance.client,
+          );
+          await engine.syncAll();
+        }).catchError((e) {
+          ErrorHandlingService.handleError(
+            'Background sync failed: $e',
+            exception: e,
+            type: ErrorType.sync,
+            context: 'AppInitializationService.initialize',
+          );
+        }),
+      );
+
+      await Future.wait(syncFutures, eagerError: false);
     } catch (e) {
       ErrorHandlingService.handleError(
         'App initialization error: $e',

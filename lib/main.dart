@@ -146,7 +146,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   }
 
   void _startSplashTimer() {
-    Future.delayed(const Duration(milliseconds: 500), () {
+    Future.delayed(const Duration(milliseconds: 150), () {
       if (mounted) {
         setState(() {
           _showSplash = false;
@@ -177,59 +177,69 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!_servicesInitialized && mounted) {
         _servicesInitialized = true;
-        try {
-          await SettingsService.initialize();
-          UserActionLogger.init();
-          await BackgroundSyncService.initialize();
 
-          Future.delayed(const Duration(milliseconds: 500), () async {
-            try {
-              await ConnectivityService.initialize();
-            } catch (e) {
+        final initFutures = <Future<void>>[];
+
+        initFutures.add(
+          SettingsService.initialize().catchError((e) {
+            ErrorHandlingService.handleError(
+              'Settings service initialization failed: $e',
+              exception: e,
+              type: ErrorType.application,
+              context: 'AuthWrapper._initializeDeferredServices',
+            );
+          }),
+        );
+
+        UserActionLogger.init();
+
+        initFutures.add(
+          BackgroundSyncService.initialize().catchError((e) {
+            ErrorHandlingService.handleError(
+              'Background sync service initialization failed: $e',
+              exception: e,
+              type: ErrorType.application,
+              context: 'AuthWrapper._initializeDeferredServices',
+            );
+          }),
+        );
+
+        initFutures.add(
+          ConnectivityService.initialize().catchError((e) {
+            ErrorHandlingService.handleError(
+              'Connectivity service initialization failed: $e',
+              exception: e,
+              type: ErrorType.network,
+              context: 'AuthWrapper._initializeDeferredServices',
+            );
+          }),
+        );
+
+        initFutures.add(
+          ReminderNotificationService().initialize().catchError((e) {
+            ErrorHandlingService.handleError(
+              'Notification service initialization failed: $e',
+              exception: e,
+              type: ErrorType.application,
+              context: 'AuthWrapper._initializeDeferredServices',
+            );
+          }),
+        );
+
+        await Future.wait(initFutures, eagerError: false);
+
+        if (mounted) {
+          final session = Supabase.instance.client.auth.currentSession;
+          if (session != null && !_isOfflineMode) {
+            AppInitializationService().initialize().catchError((e) {
               ErrorHandlingService.handleError(
-                'Connectivity service initialization failed: $e',
-                exception: e,
-                type: ErrorType.network,
-                context: 'AuthWrapper._initializeDeferredServices',
-              );
-            }
-          });
-
-          Future.delayed(const Duration(milliseconds: 100), () async {
-            final session = Supabase.instance.client.auth.currentSession;
-            if (session != null && !_isOfflineMode) {
-              try {
-                await AppInitializationService().initialize();
-              } catch (e) {
-                ErrorHandlingService.handleError(
-                  'App initialization failed: $e',
-                  exception: e,
-                  type: ErrorType.application,
-                  context: 'AuthWrapper._initializeDeferredServices',
-                );
-              }
-            }
-          });
-
-          Future.delayed(const Duration(seconds: 5), () async {
-            try {
-              await ReminderNotificationService().initialize();
-            } catch (e) {
-              ErrorHandlingService.handleError(
-                'Notification service initialization failed: $e',
+                'App initialization failed: $e',
                 exception: e,
                 type: ErrorType.application,
                 context: 'AuthWrapper._initializeDeferredServices',
               );
-            }
-          });
-        } catch (e) {
-          ErrorHandlingService.handleError(
-            'Deferred services initialization failed: $e',
-            exception: e,
-            type: ErrorType.application,
-            context: 'AuthWrapper._initializeDeferredServices',
-          );
+            });
+          }
         }
       }
     });

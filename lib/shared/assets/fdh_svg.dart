@@ -8,6 +8,9 @@ const String kDefaultAppLogoSvg = '''<?xml version="1.0" standalone="no"?>
  width="1056.000000pt" height="992.000000pt" viewBox="0 0 1056.000000 992.000000"
  preserveAspectRatio="xMidYMid meet">
 
+<!-- White background -->
+<rect width="1056" height="992" fill="#FFFFFF"/>
+
 <g transform="translate(0.000000,992.000000) scale(0.100000,-0.100000)"
 fill="#000000" stroke="none">
 <path d="M5380 7743 c-73 -7 -401 -62 -590 -99 -241 -48 -360 -77 -535 -132

@@ -6,7 +6,7 @@ import '../../../../../shared/providers/providers.dart';
 // SettingsService used only for sync info now
 import '../../../../../shared/services/core/settings_service.dart';
 // Connectivity and diagnostics UI moved to Tools
-import 'header_templates_screen.dart';
+// PDF Header moved to Tools > Business Profile
 
 class SettingsScreen extends HookConsumerWidget {
   const SettingsScreen({Key? key}) : super(key: key);
@@ -143,29 +143,6 @@ class SettingsScreen extends HookConsumerWidget {
                         DropdownMenuItem(value: '12', child: Text('12-hour')),
                       ],
                     ),
-                  ),
-                ],
-              ),
-            ),
-
-            _buildSectionHeader('Printing & Headers'),
-            Card(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.upload_file),
-                    title: const Text('PDF Header'),
-                    subtitle: const Text('Upload custom PDF header'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const HeaderTemplatesScreen(),
-                        ),
-                      );
-                    },
                   ),
                 ],
               ),

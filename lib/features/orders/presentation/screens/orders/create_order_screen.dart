@@ -879,34 +879,28 @@ class CreateOrderScreen extends HookConsumerWidget {
       int? notificationId = order.notificationId;
 
       if (reminderEnabled) {
-        final updatedOrder = order.copyWith(
-          reminderEnabled: reminderEnabled,
-          reminderDaysBeforeDelivery: TimezoneHelper.getDaysBeforeDelivery(),
-          reminderTime: TimezoneHelper.getTimeString(),
-        );
-
         notificationId = await notificationService.scheduleOrderReminder(
           models.Order(
-            id: updatedOrder.id,
-            orderNumber: updatedOrder.orderNumber,
-            customerName: updatedOrder.customerName,
-            phone: updatedOrder.phone,
-            address: updatedOrder.address,
-            orderReceivedAt: updatedOrder.orderReceivedAt,
-            deliveryDate: updatedOrder.deliveryDate,
-            status: updatedOrder.status,
-            notes: updatedOrder.notes,
-            measurements: updatedOrder.measurements,
-            total: updatedOrder.total,
-            paid: updatedOrder.paid,
-            remaining: updatedOrder.remaining,
+            id: order.id,
+            orderNumber: order.orderNumber,
+            customerName: order.customerName,
+            phone: order.phone,
+            address: order.address,
+            orderReceivedAt: order.orderReceivedAt,
+            deliveryDate: order.deliveryDate,
+            status: order.status,
+            notes: order.notes,
+            measurements: order.measurements,
+            total: order.total,
+            paid: order.paid,
+            remaining: order.remaining,
             garments: const [],
             attachments: const [],
-            createdAt: updatedOrder.createdAt,
-            updatedAt: updatedOrder.updatedAt,
-            syncStatus: updatedOrder.syncStatus,
-            remoteId: updatedOrder.remoteId,
-            deleted: updatedOrder.deleted,
+            createdAt: order.createdAt,
+            updatedAt: order.updatedAt,
+            syncStatus: order.syncStatus,
+            remoteId: order.remoteId,
+            deleted: order.deleted,
             reminderEnabled: reminderEnabled,
             reminderDaysBeforeDelivery: TimezoneHelper.getDaysBeforeDelivery(),
             reminderTime: TimezoneHelper.getTimeString(),
@@ -933,10 +927,6 @@ class CreateOrderScreen extends HookConsumerWidget {
             OrdersCompanion(
               id: drift.Value(order.id),
               reminderEnabled: drift.Value(reminderEnabled),
-              reminderDaysBeforeDelivery: drift.Value(
-                TimezoneHelper.getDaysBeforeDelivery(),
-              ),
-              reminderTime: drift.Value(TimezoneHelper.getTimeString()),
               notificationId: drift.Value(notificationId),
               updatedAt: drift.Value(DateTime.now()),
             ),

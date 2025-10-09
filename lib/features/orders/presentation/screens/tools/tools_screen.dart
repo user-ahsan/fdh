@@ -7,10 +7,10 @@ import '../../../../../shared/services/media/file_picker_service.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../../../../shared/providers/providers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../garments/garment_type_management_screen.dart';
-import '../settings/header_templates_screen.dart';
 // Import/Export moved to app drawer
-// Garment type management available here
+// Garment type management hidden (available for future use)
+// ignore: unused_import
+import '../garments/garment_type_management_screen.dart';
 
 class ToolsScreen extends HookConsumerWidget {
   const ToolsScreen({Key? key}) : super(key: key);
@@ -24,26 +24,7 @@ class ToolsScreen extends HookConsumerWidget {
           _section('Data Management'),
           // Export/Import Data moved to drawer
           // Export/Import Settings removed per request
-          _nav(
-            context,
-            'Garment Types & Measurements',
-            'Manage garment types, fields, labels, and order',
-            Icons.checkroom,
-            () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const GarmentTypeManagementScreen(),
-              ),
-            ),
-          ),
-          _nav(
-            context,
-            'PDF Header',
-            'Upload custom PDF header for receipts',
-            Icons.upload_file,
-            () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const HeaderTemplatesScreen()),
-            ),
-          ),
+          // Garment Types & Measurements hidden (available for future use)
           _nav(
             context,
             'Delete ALL Data (Local + Cloud)',
@@ -189,6 +170,7 @@ class ToolsScreen extends HookConsumerWidget {
     );
     final logoPath = ValueNotifier<String>(SettingsService.businessLogo);
     final printLogoEnabled = ValueNotifier<bool>(SettingsService.printLogo);
+    final headerPath = ValueNotifier<String>(SettingsService.pdfHeaderPath);
     final startCounterController = TextEditingController(
       text: SettingsService.getOrderStartCounterForYear(
         DateTime.now().year,
@@ -238,7 +220,9 @@ class ToolsScreen extends HookConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          path.isEmpty ? 'No logo selected' : path,
+                          path.isEmpty
+                              ? 'No logo selected'
+                              : path.split('/').last,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: Colors.grey),
@@ -248,9 +232,7 @@ class ToolsScreen extends HookConsumerWidget {
                           children: [
                             ElevatedButton.icon(
                               icon: const Icon(Icons.upload_file),
-                              label: const Text(
-                                'Upload Logo (PNG/JPG/SVG/HEIF)',
-                              ),
+                              label: const Text('Upload Logo'),
                               onPressed: () async {
                                 try {
                                   final res = await FilePickerService.pickFiles(
@@ -266,51 +248,14 @@ class ToolsScreen extends HookConsumerWidget {
                                   );
                                   final file = res?.files.first;
                                   if (file?.path != null) {
-                                    final localPath = file!.path!;
-
-                                    final cloudUrl =
-                                        await SettingsService.uploadBusinessLogoToCloud(
-                                          localPath,
-                                        );
-
-                                    if (cloudUrl != null) {
-                                      logoPath.value = localPath;
-
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Logo uploaded and synced',
-                                            ),
-                                            backgroundColor: Colors.green,
-                                          ),
-                                        );
-                                      }
-                                    } else {
-                                      logoPath.value = localPath;
-
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Logo uploaded locally (cloud sync failed)',
-                                            ),
-                                            backgroundColor: Colors.orange,
-                                          ),
-                                        );
-                                      }
-                                    }
+                                    logoPath.value = file!.path!;
                                   }
                                 } catch (e) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Error uploading logo: $e',
+                                          'Error selecting logo: $e',
                                         ),
                                         backgroundColor: Colors.red,
                                       ),
@@ -349,7 +294,102 @@ class ToolsScreen extends HookConsumerWidget {
               );
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+          const Text(
+            'PDF Header',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 8),
+          ValueListenableBuilder<String>(
+            valueListenable: headerPath,
+            builder: (context, path, _) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (path.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.green.shade50,
+                        border: Border.all(color: Colors.green.shade200),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.check_circle,
+                            color: Colors.green.shade600,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              path.split('/').last,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Row(
+                    children: [
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.picture_as_pdf),
+                        label: Text(
+                          path.isEmpty ? 'Upload PDF Header' : 'Replace Header',
+                        ),
+                        onPressed: () async {
+                          try {
+                            final result = await FilePicker.platform.pickFiles(
+                              type: FileType.custom,
+                              allowedExtensions: ['pdf'],
+                              allowMultiple: false,
+                            );
+                            if (result != null && result.files.isNotEmpty) {
+                              final file = result.files.first;
+                              if (file.path != null) {
+                                final appDir = Directory.systemTemp;
+                                final fileName =
+                                    'header_${DateTime.now().millisecondsSinceEpoch}.pdf';
+                                final targetFile = File(
+                                  '${appDir.path}/$fileName',
+                                );
+                                await File(file.path!).copy(targetFile.path);
+                                headerPath.value = targetFile.path;
+                              }
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Error selecting PDF: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      if (path.isNotEmpty)
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('Remove'),
+                          onPressed: () {
+                            headerPath.value = '';
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 16),
           TextField(
             controller: startCounterController,
             keyboardType: TextInputType.number,
@@ -359,19 +399,22 @@ class ToolsScreen extends HookConsumerWidget {
               border: OutlineInputBorder(),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerRight,
             child: ElevatedButton.icon(
               icon: const Icon(Icons.save),
               label: const Text('Save'),
               onPressed: () async {
-                // Save locally only; cloud sync happens when user taps Sync Now in drawer
+                final isConnected = await _checkConnectivity();
+
                 await SettingsService.setBusinessName(
                   nameController.text.trim(),
                 );
                 await SettingsService.setBusinessLogo(logoPath.value);
                 await SettingsService.setPrintLogo(printLogoEnabled.value);
+                await SettingsService.setPdfHeaderPath(headerPath.value);
+
                 final parsed = int.tryParse(startCounterController.text.trim());
                 if (parsed != null && parsed > 0) {
                   await SettingsService.setOrderStartCounterForYear(
@@ -379,13 +422,61 @@ class ToolsScreen extends HookConsumerWidget {
                     parsed,
                   );
                 }
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Business profile saved locally'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
+
+                if (isConnected) {
+                  bool logoSuccess = true;
+                  bool headerSuccess = true;
+
+                  if (logoPath.value.isNotEmpty &&
+                      !logoPath.value.startsWith('http')) {
+                    final cloudUrl =
+                        await SettingsService.uploadBusinessLogoToCloud(
+                          logoPath.value,
+                        );
+                    logoSuccess = cloudUrl != null;
+                  }
+
+                  if (headerPath.value.isNotEmpty &&
+                      !headerPath.value.startsWith('http')) {
+                    final cloudUrl =
+                        await SettingsService.uploadPdfHeaderToCloud(
+                          headerPath.value,
+                        );
+                    headerSuccess = cloudUrl != null;
+                  }
+
+                  if (context.mounted) {
+                    if (logoSuccess && headerSuccess) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Business profile saved and synced to cloud',
+                          ),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Saved locally, some files failed to sync',
+                          ),
+                          backgroundColor: Colors.orange,
+                        ),
+                      );
+                    }
+                  }
+                } else {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Saved locally. Will sync when connected.',
+                        ),
+                        backgroundColor: Colors.orange,
+                      ),
+                    );
+                  }
                 }
               },
             ),
@@ -393,5 +484,21 @@ class ToolsScreen extends HookConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<bool> _checkConnectivity() async {
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null) return false;
+
+    try {
+      await Supabase.instance.client
+          .from('orders')
+          .select('id')
+          .limit(1)
+          .timeout(const Duration(seconds: 3));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }

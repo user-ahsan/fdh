@@ -177,8 +177,11 @@ class AppDatabase extends _$AppDatabase {
       }
     },
     beforeOpen: (details) async {
-      // Ensure required columns exist even on hot reload or old installs
-      await _runSelfHealMigrations();
+      Future.microtask(() async {
+        try {
+          await _runSelfHealMigrations();
+        } catch (_) {}
+      });
     },
   );
 
@@ -188,6 +191,7 @@ class AppDatabase extends _$AppDatabase {
 
   static Future<void> ensureInitialized() async {
     _instance ??= AppDatabase._internal();
+
     Future.microtask(() async {
       try {
         await _instance!._runSelfHealMigrations();
@@ -242,7 +246,12 @@ class AppDatabase extends _$AppDatabase {
         return;
       }
 
-      // Check garments table for created_at / updated_at, add if missing
+      await _performSelfHealMigrations(prefs);
+    } catch (_) {}
+  }
+
+  Future<void> _performSelfHealMigrations(SharedPreferences prefs) async {
+    try {
       final info = await customSelect('PRAGMA table_info(garments)').get();
       final existingColumns = info
           .map((r) => (r.data['name'] as String).toLowerCase())
@@ -352,7 +361,11 @@ class AppDatabase extends _$AppDatabase {
 
       await prefs.setInt('_db_schema_version_cached', schemaVersion);
       await prefs.setBool('_db_self_heal_done', true);
-    } catch (_) {}
+    } catch (e) {
+      if (kDebugMode) {
+        print('Self-heal migration error: $e');
+      }
+    }
   }
 
   // Public wrapper so services can ensure schema before critical writes

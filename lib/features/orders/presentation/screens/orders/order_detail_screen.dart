@@ -785,10 +785,6 @@ class OrderDetailScreen extends HookConsumerWidget {
             app_db.OrdersCompanion(
               id: drift.Value(order.id),
               reminderEnabled: drift.Value(reminderEnabled),
-              reminderDaysBeforeDelivery: drift.Value(
-                TimezoneHelper.getDaysBeforeDelivery(),
-              ),
-              reminderTime: drift.Value(TimezoneHelper.getTimeString()),
               notificationId: drift.Value(notificationId),
               updatedAt: drift.Value(DateTime.now()),
             ),

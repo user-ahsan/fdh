@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'dart:developer' as developer;
-import 'dart:io';
 
 import '../../shared/providers/providers.dart';
 import '../services/core/settings_service.dart';
+import 'app_logo_widget.dart';
 
 import '../../features/orders/presentation/screens/tools/tools_screen.dart';
 import '../../features/orders/presentation/screens/settings/settings_screen.dart';
@@ -57,7 +57,7 @@ class AppDrawer extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.end,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (logoPath.isNotEmpty) _DrawerLogo(path: logoPath),
+                  if (logoPath.isNotEmpty) AppLogoSmall(logoPath: logoPath),
                   if (logoPath.isNotEmpty) const SizedBox(height: 4),
                   Flexible(
                     child: Text(
@@ -416,53 +416,5 @@ class AppDrawer extends ConsumerWidget {
         );
       }
     }
-  }
-}
-
-class _DrawerLogo extends StatelessWidget {
-  final String path;
-
-  const _DrawerLogo({Key? key, required this.path}) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    final isSvg = path.toLowerCase().endsWith('.svg');
-    final exists = File(path).existsSync();
-    final double size = 40;
-
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Colors.white24,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white38),
-      ),
-      child: !exists
-          ? const Icon(Icons.broken_image, color: Colors.white70)
-          : isSvg
-          // UI SVG rendering requires extra deps which aren't used here; show a clear badge
-          ? const Text(
-              'SVG',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-              ),
-            )
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Image.file(
-                File(path),
-                width: size - 8,
-                height: size - 8,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.image_not_supported,
-                  color: Colors.white70,
-                ),
-              ),
-            ),
-    );
   }
 }

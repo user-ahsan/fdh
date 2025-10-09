@@ -99,13 +99,17 @@ class SyncEngine {
 
     final DateTime batchStart = DateTime.now().toUtc();
 
-    try {
-      await _syncGarmentTypes();
-    } catch (e) {}
-
-    try {
-      await _syncOrdersAndGarments();
-    } catch (e) {}
+    await Future.wait([
+      _syncGarmentTypes().catchError((e) {
+        _log(
+          status: 'garment_types_sync_failed',
+          message: 'Garment types sync failed: $e',
+        );
+      }),
+      _syncOrdersAndGarments().catchError((e) {
+        _log(status: 'orders_sync_failed', message: 'Orders sync failed: $e');
+      }),
+    ], eagerError: false);
 
     await _setCursor('sync_cursor_last_batch', batchStart);
     _globalInProgress = false;
@@ -114,7 +118,7 @@ class SyncEngine {
   }
 
   Future<void> _yield() async {
-    await Future<void>.delayed(const Duration(milliseconds: 1));
+    return Future.value();
   }
 
   // Settings sync removed
@@ -197,6 +201,8 @@ class SyncEngine {
     final List<OrdersCompanion> ordersToInsert = [];
     final List<OrdersCompanion> ordersToUpdate = [];
 
+    await _yield();
+
     // 1) Apply remote → local (collect operations)
     int appliedCount = 0;
     for (final r in remoteOrders) {
@@ -246,7 +252,9 @@ class SyncEngine {
 
     // Apply all inserts and updates in a single transaction
     if (ordersToInsert.isNotEmpty || ordersToUpdate.isNotEmpty) {
+      await _yield();
       await _ordersDao.batchUpsertOrders(ordersToInsert, ordersToUpdate);
+      await _yield();
     }
 
     // 2) Push local → remote

@@ -7,6 +7,7 @@ import '../../features/orders/data/db/app_database.dart' as app_db;
 import '../../features/orders/data/db/orders_dao.dart';
 import '../services/auth/auth_service.dart';
 import '../../features/sync/data/sync_service.dart';
+import '../services/core/sync_engine.dart';
 // import '../services/print_service.dart'; // Temporarily disabled
 import '../services/orders/order_service.dart';
 import '../../features/orders/data/export/export_import_service.dart';
@@ -99,6 +100,12 @@ final syncServiceProvider = Provider<SyncService>((ref) {
   final ordersDao = ref.read(ordersDaoProvider);
   final supabase = ref.read(supabaseClientProvider);
   return SyncService(ordersDao, supabase);
+});
+
+final syncEngineProvider = Provider((ref) {
+  final database = ref.read(databaseProvider);
+  final supabase = ref.read(supabaseClientProvider);
+  return SyncEngine(database: database, client: supabase);
 });
 
 // Temporarily disabled for build compatibility
@@ -228,7 +235,7 @@ final isAuthenticatedProvider = Provider<bool>((ref) {
   return user != null;
 });
 
-// Order data providers
+// Order data providers with debouncing to reduce excessive rebuilds
 final activeOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
   ref,
 ) async* {
@@ -241,7 +248,13 @@ final activeOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
     }
 
     final ordersDao = ref.read(ordersDaoProvider);
-    yield* ordersDao.watchActiveOrders();
+
+    // Add debouncing to reduce excessive rebuilds
+    await for (final orders in ordersDao.watchActiveOrders()) {
+      yield orders;
+      // Small delay to prevent rapid-fire updates
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
   } catch (e) {
     // If there's an error, yield empty list
     yield <app_db.Order>[];
@@ -260,7 +273,13 @@ final completedOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
     }
 
     final ordersDao = ref.read(ordersDaoProvider);
-    yield* ordersDao.watchCompletedOrders();
+
+    // Add debouncing to reduce excessive rebuilds
+    await for (final orders in ordersDao.watchCompletedOrders()) {
+      yield orders;
+      // Small delay to prevent rapid-fire updates
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
   } catch (e) {
     // If there's an error, yield empty list
     yield <app_db.Order>[];
@@ -279,7 +298,13 @@ final allOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
     }
 
     final ordersDao = ref.read(ordersDaoProvider);
-    yield* ordersDao.watchAllOrders();
+
+    // Add debouncing to reduce excessive rebuilds
+    await for (final orders in ordersDao.watchAllOrders()) {
+      yield orders;
+      // Small delay to prevent rapid-fire updates
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
   } catch (e) {
     // If there's an error, yield empty list
     yield <app_db.Order>[];
@@ -327,41 +352,24 @@ final syncStatusServiceProvider = Provider<SyncStatusService>((ref) {
   return SyncStatusService(ordersDao, supabase);
 });
 
-// Database sync status provider - makes actual Supabase requests
-final databaseSyncStatusProvider = StreamProvider<String>((ref) {
+// Database sync status provider - check once on demand, no continuous polling
+final databaseSyncStatusProvider = FutureProvider<String>((ref) async {
   final syncStatusService = ref.read(syncStatusServiceProvider);
   final connectivity = ref.watch(connectivityStatusProvider);
 
-  final controller = StreamController<String>();
-  Timer? timer;
-
-  Future<void> tick() async {
-    try {
-      if (!connectivity) {
-        controller.add('error');
-        return;
-      }
-      final result = await syncStatusService.checkSyncStatus();
-      controller.add(result.status);
-      if (result.lastSyncTime != null) {
-        ref.read(cloudLastSyncProvider.notifier).state = result.lastSyncTime;
-      }
-    } catch (_) {
-      controller.add('error');
-    }
+  if (!connectivity) {
+    return 'error';
   }
 
-  // Initial immediate tick
-  tick();
-  // Periodic polling every 2 seconds (continuous)
-  timer = Timer.periodic(const Duration(seconds: 2), (_) => tick());
-
-  ref.onDispose(() {
-    timer?.cancel();
-    controller.close();
-  });
-
-  return controller.stream;
+  try {
+    final result = await syncStatusService.checkSyncStatus();
+    if (result.lastSyncTime != null) {
+      ref.read(cloudLastSyncProvider.notifier).state = result.lastSyncTime;
+    }
+    return result.status;
+  } catch (_) {
+    return 'error';
+  }
 });
 
 // Last sync time from cloud database

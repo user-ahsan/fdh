@@ -31,29 +31,54 @@ class PrintPreviewScreen extends HookConsumerWidget {
     }, []);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_getTitle()),
-        actions: [
-          if (pdfBytes.value != null) ...[
-            IconButton(
-              icon: const Icon(Icons.print),
-              onPressed: () => _printPdf(context, printer, pdfBytes.value!),
-              tooltip: 'Print PDF',
+      appBar: AppBar(title: Text(_getTitle())),
+      body: Column(
+        children: [
+          Expanded(
+            child: _buildBody(
+              context,
+              pdfBytes.value,
+              isLoading.value,
+              error.value,
             ),
-            IconButton(
-              icon: const Icon(Icons.save),
-              onPressed: () => _savePdf(context, printer, pdfBytes.value!),
-              tooltip: 'Save PDF',
+          ),
+          if (pdfBytes.value != null)
+            SafeArea(
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () =>
+                            _printPdf(context, printer, pdfBytes.value!),
+                        icon: const Icon(Icons.print),
+                        label: const Text('Print'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () =>
+                            _savePdf(context, printer, pdfBytes.value!),
+                        icon: const Icon(Icons.save),
+                        label: const Text('Save'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () => _sharePdf(context, pdfBytes.value!),
+                        icon: const Icon(Icons.share),
+                        label: const Text('Share'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            IconButton(
-              icon: const Icon(Icons.share),
-              onPressed: () => _sharePdf(context, pdfBytes.value!),
-              tooltip: 'Share PDF',
-            ),
-          ],
         ],
       ),
-      body: _buildBody(context, pdfBytes.value, isLoading.value, error.value),
     );
   }
 
@@ -122,37 +147,6 @@ class PrintPreviewScreen extends HookConsumerWidget {
 
     return Column(
       children: [
-        // Action buttons
-        Container(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => _printPdf(context, PdfPrinter(), pdfBytes),
-                  icon: const Icon(Icons.print),
-                  label: const Text('Print'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => _savePdf(context, PdfPrinter(), pdfBytes),
-                  icon: const Icon(Icons.save),
-                  label: const Text('Save'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => _sharePdf(context, pdfBytes),
-                  icon: const Icon(Icons.share),
-                  label: const Text('Share'),
-                ),
-              ),
-            ],
-          ),
-        ),
         // PDF preview
         Expanded(
           child: PdfPreview(

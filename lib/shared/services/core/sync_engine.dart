@@ -127,6 +127,7 @@ class SyncEngine {
       PerformanceLogger.endTiming('syncGarmentTypes');
     } catch (e) {
       await _log(status: 'garment_types_error', message: e.toString());
+      // Continue with other sync operations even if garment types fail
     }
 
     try {
@@ -135,6 +136,7 @@ class SyncEngine {
       PerformanceLogger.endTiming('syncOrdersAndGarments');
     } catch (e) {
       await _log(status: 'orders_error', message: e.toString());
+      // Don't rethrow - allow sync to complete partially
     }
 
     await _log(status: 'end', message: 'Sync batch completed');
@@ -226,7 +228,11 @@ class SyncEngine {
       return 0.0;
     }
 
-    // 1) Apply remote → local
+    // Collect all database operations to batch them
+    final List<OrdersCompanion> ordersToInsert = [];
+    final List<OrdersCompanion> ordersToUpdate = [];
+
+    // 1) Apply remote → local (collect operations)
     int appliedCount = 0;
     for (final r in remoteOrders) {
       final String remoteId = r['id'] as String;
@@ -239,78 +245,53 @@ class SyncEngine {
       );
 
       final Order? local = localById[localId];
+      final companion = OrdersCompanion(
+        id: Value(localId),
+        orderNumber: Value(r['order_number'] as String),
+        customerName: Value(r['customer_name'] as String),
+        phone: Value(r['phone'] as String),
+        address: Value(r['address'] as String?),
+        orderReceivedAt: Value(
+          DateTime.parse(r['order_received_at'] as String),
+        ),
+        deliveryDate: Value(DateTime.parse(r['delivery_date'] as String)),
+        status: Value(r['status'] as String),
+        notes: Value(r['notes'] as String?),
+        total: Value(_asDouble(r['total'])),
+        paid: Value(_asDouble(r['paid'])),
+        remaining: Value(_asDouble(r['remaining'])),
+        createdAt: Value(DateTime.parse(r['created_at'] as String)),
+        updatedAt: Value(remoteUpdatedAt),
+        syncStatus: const Value('synced'),
+        remoteId: Value(remoteId),
+        deleted: Value(r['deleted'] as bool? ?? false),
+      );
+
       if (local == null) {
-        // Insert new local order
-        final companion = OrdersCompanion(
-          id: Value(localId),
-          orderNumber: Value(r['order_number'] as String),
-          customerName: Value(r['customer_name'] as String),
-          phone: Value(r['phone'] as String),
-          address: Value(r['address'] as String?),
-          orderReceivedAt: Value(
-            DateTime.parse(r['order_received_at'] as String),
-          ),
-          deliveryDate: Value(DateTime.parse(r['delivery_date'] as String)),
-          status: Value(r['status'] as String),
-          notes: Value(r['notes'] as String?),
-          total: Value(_asDouble(r['total'])),
-          paid: Value(_asDouble(r['paid'])),
-          remaining: Value(_asDouble(r['remaining'])),
-          createdAt: Value(DateTime.parse(r['created_at'] as String)),
-          updatedAt: Value(remoteUpdatedAt),
-          syncStatus: const Value('synced'),
-          remoteId: Value(remoteId),
-          deleted: Value(r['deleted'] as bool? ?? false),
-        );
-        await _ordersDao.insertOrder(companion, const []);
+        ordersToInsert.add(companion);
         await _log(
           status: 'order_pull',
           message: 'Pulled ${r['order_number']}',
           orderId: localId,
         );
-        // Garments are stored as JSON in orders table - no separate sync needed
-        appliedCount++;
-        if (appliedCount % 10 == 0) {
-          await _yield();
-        }
-        continue;
-      }
-
-      // Conflict resolution by updated_at
-      if (_conflict.prefersRemote(remoteUpdatedAt, local.updatedAt)) {
-        final companion = OrdersCompanion(
-          id: Value(local.id),
-          orderNumber: Value(r['order_number'] as String),
-          customerName: Value(r['customer_name'] as String),
-          phone: Value(r['phone'] as String),
-          address: Value(r['address'] as String?),
-          orderReceivedAt: Value(
-            DateTime.parse(r['order_received_at'] as String),
-          ),
-          deliveryDate: Value(DateTime.parse(r['delivery_date'] as String)),
-          status: Value(r['status'] as String),
-          notes: Value(r['notes'] as String?),
-          total: Value(_asDouble(r['total'])),
-          paid: Value(_asDouble(r['paid'])),
-          remaining: Value(_asDouble(r['remaining'])),
-          createdAt: Value(DateTime.parse(r['created_at'] as String)),
-          updatedAt: Value(remoteUpdatedAt),
-          syncStatus: const Value('synced'),
-          remoteId: Value(remoteId),
-          deleted: Value(r['deleted'] as bool? ?? false),
-        );
-        await _ordersDao.updateOrder(companion);
+      } else if (_conflict.prefersRemote(remoteUpdatedAt, local.updatedAt)) {
+        ordersToUpdate.add(companion);
         await _log(
           status: 'order_pull_update',
           message: 'Updated from server ${local.orderNumber}',
           orderId: local.id,
         );
-        // Garments are stored as JSON in orders table - no separate sync needed
-        appliedCount++;
-        if (appliedCount % 10 == 0) {
-          await _yield();
-        }
       }
+
+      appliedCount++;
+      if (appliedCount % 10 == 0) {
+        await _yield();
+      }
+    }
+
+    // Apply all inserts and updates in a single transaction
+    if (ordersToInsert.isNotEmpty || ordersToUpdate.isNotEmpty) {
+      await _ordersDao.batchUpsertOrders(ordersToInsert, ordersToUpdate);
     }
 
     // 2) Push local → remote
@@ -372,18 +353,18 @@ class SyncEngine {
             );
           }
         } else {
-          // Non-UUID: insert and let server generate id
+          // Non-UUID: use upsert with order_number as conflict key
           try {
             final row = await _sp
                 .from('orders')
-                .insert(payload)
+                .upsert(payload, onConflict: 'order_number,owner')
                 .select('id')
                 .maybeSingle()
                 .timeout(const Duration(seconds: 5));
             remoteId = row?['id']?.toString();
           } catch (e) {
             await _log(
-              status: 'order_insert_failed',
+              status: 'order_upsert_failed',
               message: e.toString(),
               orderId: o.id,
             );

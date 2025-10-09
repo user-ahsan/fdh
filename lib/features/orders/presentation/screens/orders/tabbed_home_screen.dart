@@ -5,11 +5,13 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../../../shared/providers/providers.dart';
 import '../../../../../shared/services/core/settings_service.dart';
+import '../../../../../shared/constants/ui_constants.dart';
 import '../../../data/db/app_database.dart' as app_db;
 import 'create_order_screen.dart';
 import 'order_detail_screen.dart';
 import '../../../../../shared/widgets/app_drawer.dart';
 import '../../widgets/order_card_widget.dart';
+import '../../widgets/bottom_dock_widget.dart';
 
 class TabbedHomeScreen extends HookConsumerWidget {
   final int initialTabIndex;
@@ -22,7 +24,6 @@ class TabbedHomeScreen extends HookConsumerWidget {
     final searchQuery = useState('');
     final debouncedSearchQuery = useState('');
     final selectedFilter = useState('all');
-    final selectedTabIndex = useState(0);
     final currentSortField = useState(SettingsService.defaultSortField);
     final currentSortOrder = useState(SettingsService.defaultSortOrder);
     // final printService = ref.read(printServiceProvider);
@@ -78,193 +79,314 @@ class TabbedHomeScreen extends HookConsumerWidget {
     return DefaultTabController(
       length: 2,
       initialIndex: initialTabIndex,
-      child: Scaffold(
-        drawer: Builder(
-          builder: (drawerContext) => AppDrawer(
-            onNewOrder: () {
-              Navigator.of(drawerContext).push(
-                MaterialPageRoute(
-                  builder: (context) => const CreateOrderScreen(),
-                ),
-              );
-            },
-            onSelectActiveTab: () {
-              DefaultTabController.of(drawerContext).animateTo(0);
-            },
-            onSelectCompletedTab: () {
-              DefaultTabController.of(drawerContext).animateTo(1);
-            },
-            onSyncNow: () => _triggerSync(drawerContext, ref),
-          ),
-        ),
-        appBar: AppBar(
-          title: SizedBox(
-            height: 40,
-            child: TextField(
-              controller: searchController,
-              decoration: InputDecoration(
-                hintText: 'Search by customer name or order number',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: searchQuery.value.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          searchQuery.value = '';
-                          searchController.clear();
-                          FocusScope.of(context).unfocus();
-                        },
-                        tooltip: 'Clear search',
-                      )
-                    : null,
-                border: const OutlineInputBorder(),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-              ),
-              onChanged: (q) => searchQuery.value = q,
-            ),
-          ),
-          bottom: TabBar(
-            onTap: (index) {
-              selectedTabIndex.value = index;
-              developer.log(
-                'Tab selected: ${index == 0 ? 'Active' : 'Completed'}',
-                name: 'UI.Tab',
-              );
-            },
-            tabs: const [
-              Tab(icon: Icon(Icons.assignment), text: 'Active'),
-              Tab(icon: Icon(Icons.check_circle), text: 'Completed'),
-            ],
-          ),
-          actions: [
-            // Sync status indicator (no animation)
-            IconButton(
-              icon: syncStatus.when(
-                data: (status) => Icon(
-                  _cloudIconForStatus(status),
-                  color: _cloudColorForStatus(status),
-                ),
-                loading: () =>
-                    const Icon(Icons.cloud_sync, color: Colors.orange),
-                error: (error, stack) =>
-                    const Icon(Icons.cloud_off, color: Colors.red),
-              ),
-              onPressed: () {
-                // Show sync status dialog
-                _showSyncStatusDialog(
-                  context,
-                  syncStatus,
-                  lastSyncTime,
-                  connectivityStatus,
-                );
-              },
-              tooltip: syncStatus.when(
-                data: (status) => _tooltipForStatus(status, lastSyncTime),
-                loading: () => 'Checking database connection...',
-                error: (error, stack) => 'Database connection error',
-              ),
-            ),
-            // Printer status indicator (temporarily disabled)
-            // if (printService.printMethod == PrintMethod.thermal)
-            //   IconButton(
-            //     icon: const Icon(Icons.print_disabled, color: Colors.red),
-            //     onPressed: () {
-            //       Navigator.of(context).push(
-            //         MaterialPageRoute(
-            //           builder: (context) => const PrinterSettingsScreen(),
-            //         ),
-            //       );
-            //     },
-            //     tooltip:
-            //         'Thermal printing not available in cross-platform mode',
-            //   ),
-            // Removed search icon; search field present in AppBar title
-            // Only search and connection indicator remain in the AppBar
-          ],
-        ),
-        body: TabBarView(
-          children: [
-            // Active Orders Tab
-            RefreshIndicator(
-              onRefresh: () async {
-                ref.invalidate(activeOrdersStreamProvider);
-                developer.log(
-                  'Pull-to-refresh Active Orders',
-                  name: 'UI.Refresh',
-                );
-                // Also ping database sync status immediately
-                try {
-                  final result = await ref
-                      .read(syncStatusServiceProvider)
-                      .refreshSyncStatus();
-                  if (result.lastSyncTime != null) {
-                    ref.read(lastSyncTimeProvider.notifier).state =
-                        result.lastSyncTime;
-                  }
-                } catch (_) {}
-              },
-              child: _buildOrdersList(
-                context,
-                ref,
-                activeOrdersAsync,
-                debouncedSearchQuery.value,
-                selectedFilter.value,
-                false, // isCompleted = false
-                currentSortField.value,
-                currentSortOrder.value,
-                debouncedSearchQuery.value,
-                activePrev.value,
-              ),
-            ),
-            // Completed Orders Tab (lazy)
-            Builder(
-              builder: (context) {
-                final completedOrdersAsync = ref.watch(
-                  completedOrdersStreamProvider,
-                );
-                return RefreshIndicator(
-                  onRefresh: () async {
-                    ref.invalidate(completedOrdersStreamProvider);
-                    developer.log(
-                      'Pull-to-refresh Completed Orders',
-                      name: 'UI.Refresh',
-                    );
-                    try {
-                      final result = await ref
-                          .read(syncStatusServiceProvider)
-                          .refreshSyncStatus();
-                      if (result.lastSyncTime != null) {
-                        ref.read(lastSyncTimeProvider.notifier).state =
-                            result.lastSyncTime;
-                      }
-                    } catch (_) {}
-                  },
-                  child: _buildOrdersList(
-                    context,
-                    ref,
-                    completedOrdersAsync,
-                    debouncedSearchQuery.value,
-                    selectedFilter.value,
-                    true, // isCompleted = true
-                    currentSortField.value,
-                    currentSortOrder.value,
-                    debouncedSearchQuery.value,
-                    completedPrev.value,
+      child: Builder(
+        builder: (context) => Scaffold(
+          resizeToAvoidBottomInset: true,
+          drawer: Builder(
+            builder: (drawerContext) => AppDrawer(
+              onNewOrder: () {
+                Navigator.of(drawerContext).push(
+                  MaterialPageRoute(
+                    builder: (context) => const CreateOrderScreen(),
                   ),
                 );
               },
+              onSelectActiveTab: () {
+                DefaultTabController.of(drawerContext).animateTo(0);
+              },
+              onSelectCompletedTab: () {
+                DefaultTabController.of(drawerContext).animateTo(1);
+              },
+              onSyncNow: () => _triggerSync(drawerContext, ref),
             ),
-          ],
-        ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) => const CreateOrderScreen(),
+          ),
+          appBar: AppBar(
+            title: AnimatedBuilder(
+              animation: DefaultTabController.of(context),
+              builder: (context, child) {
+                final tabController = DefaultTabController.of(context);
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      tabController.index == 0
+                          ? Icons.assignment
+                          : Icons.check_circle,
+                      size: UIConstants.iconSize,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: UIConstants.spacingSm),
+                    Text(
+                      tabController.index == 0
+                          ? 'Active Orders'
+                          : 'Completed Orders',
+                    ),
+                  ],
+                );
+              },
+            ),
+            actions: [
+              // Sync status indicator (no animation)
+              IconButton(
+                icon: syncStatus.when(
+                  data: (status) => Icon(
+                    _cloudIconForStatus(status),
+                    color: _cloudColorForStatus(status),
+                  ),
+                  loading: () =>
+                      const Icon(Icons.cloud_sync, color: Colors.orange),
+                  error: (error, stack) =>
+                      const Icon(Icons.cloud_off, color: Colors.red),
+                ),
+                onPressed: () {
+                  // Show sync status dialog
+                  _showSyncStatusDialog(
+                    context,
+                    syncStatus,
+                    lastSyncTime,
+                    connectivityStatus,
+                  );
+                },
+                tooltip: syncStatus.when(
+                  data: (status) => _tooltipForStatus(status, lastSyncTime),
+                  loading: () => 'Checking database connection...',
+                  error: (error, stack) => 'Database connection error',
+                ),
               ),
-            );
-          },
-          child: const Icon(Icons.add),
+              // Printer status indicator (temporarily disabled)
+              // if (printService.printMethod == PrintMethod.thermal)
+              //   IconButton(
+              //     icon: const Icon(Icons.print_disabled, color: Colors.red),
+              //     onPressed: () {
+              //       Navigator.of(context).push(
+              //         MaterialPageRoute(
+              //           builder: (context) => const PrinterSettingsScreen(),
+              //         ),
+              //       );
+              //     },
+              //     tooltip:
+              //         'Thermal printing not available in cross-platform mode',
+              //   ),
+              // Removed search icon; search field present in AppBar title
+              // Only search and connection indicator remain in the AppBar
+            ],
+          ),
+          body: Builder(
+            builder: (tabContext) => Column(
+              children: [
+                RepaintBoundary(
+                  child: _buildSearchBar(
+                    context,
+                    searchController,
+                    searchQuery,
+                  ),
+                ),
+                Expanded(
+                  child: Stack(
+                    children: [
+                      RepaintBoundary(
+                        child: TabBarView(
+                          children: [
+                            // Active Orders Tab
+                            RefreshIndicator(
+                              onRefresh: () async {
+                                developer.log(
+                                  'Pull-to-refresh Active Orders',
+                                  name: 'UI.Refresh',
+                                );
+                                // Trigger full sync instead of invalidating stream
+                                // Stream will naturally emit only if data changes
+                                try {
+                                  final syncEngine = ref.read(
+                                    syncEngineProvider,
+                                  );
+                                  await syncEngine.syncAll();
+
+                                  final result = await ref
+                                      .read(syncStatusServiceProvider)
+                                      .refreshSyncStatus();
+                                  if (result.lastSyncTime != null) {
+                                    ref
+                                            .read(lastSyncTimeProvider.notifier)
+                                            .state =
+                                        result.lastSyncTime;
+                                  }
+                                } catch (_) {}
+                              },
+                              child: _buildOrdersList(
+                                context,
+                                ref,
+                                activeOrdersAsync,
+                                debouncedSearchQuery.value,
+                                selectedFilter.value,
+                                false, // isCompleted = false
+                                currentSortField.value,
+                                currentSortOrder.value,
+                                debouncedSearchQuery.value,
+                                activePrev.value,
+                              ),
+                            ),
+                            // Completed Orders Tab (lazy)
+                            Builder(
+                              builder: (context) {
+                                final completedOrdersAsync = ref.watch(
+                                  completedOrdersStreamProvider,
+                                );
+                                return RefreshIndicator(
+                                  onRefresh: () async {
+                                    developer.log(
+                                      'Pull-to-refresh Completed Orders',
+                                      name: 'UI.Refresh',
+                                    );
+                                    // Trigger full sync instead of invalidating stream
+                                    // Stream will naturally emit only if data changes
+                                    try {
+                                      final syncEngine = ref.read(
+                                        syncEngineProvider,
+                                      );
+                                      await syncEngine.syncAll();
+
+                                      final result = await ref
+                                          .read(syncStatusServiceProvider)
+                                          .refreshSyncStatus();
+                                      if (result.lastSyncTime != null) {
+                                        ref
+                                            .read(lastSyncTimeProvider.notifier)
+                                            .state = result
+                                            .lastSyncTime;
+                                      }
+                                    } catch (_) {}
+                                  },
+                                  child: _buildOrdersList(
+                                    context,
+                                    ref,
+                                    completedOrdersAsync,
+                                    debouncedSearchQuery.value,
+                                    selectedFilter.value,
+                                    true, // isCompleted = true
+                                    currentSortField.value,
+                                    currentSortOrder.value,
+                                    debouncedSearchQuery.value,
+                                    completedPrev.value,
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOut,
+                        left: 0,
+                        right: 0,
+                        bottom: MediaQuery.of(context).viewInsets.bottom,
+                        child: RepaintBoundary(
+                          child: _DockTabSelector(tabContext: tabContext),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSearchBar(
+    BuildContext context,
+    TextEditingController searchController,
+    ValueNotifier<String> searchQuery,
+  ) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        UIConstants.spacing,
+        UIConstants.spacingSm,
+        UIConstants.spacing,
+        UIConstants.spacingSm,
+      ),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(UIConstants.radiusMd),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 2,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: searchController,
+        style: TextStyle(
+          fontSize: UIConstants.fontSizeMd,
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Search by customer name or order number',
+          hintStyle: TextStyle(
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurfaceVariant.withOpacity(0.6),
+            fontSize: UIConstants.fontSizeMd,
+          ),
+          prefixIcon: Icon(
+            Icons.search,
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurfaceVariant.withOpacity(0.6),
+            size: UIConstants.iconSize,
+          ),
+          suffixIcon: searchQuery.value.isNotEmpty
+              ? IconButton(
+                  icon: Icon(
+                    Icons.clear,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurfaceVariant.withOpacity(0.6),
+                    size: UIConstants.iconSize,
+                  ),
+                  onPressed: () {
+                    searchQuery.value = '';
+                    searchController.clear();
+                    FocusScope.of(context).unfocus();
+                  },
+                  tooltip: 'Clear search',
+                )
+              : null,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(UIConstants.radiusMd),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+            ),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(UIConstants.radiusMd),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(UIConstants.radiusMd),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.primary,
+              width: 2,
+            ),
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: UIConstants.spacing,
+            vertical: UIConstants.spacingMd,
+          ),
+        ),
+        onChanged: (q) => searchQuery.value = q,
       ),
     );
   }
@@ -413,7 +535,7 @@ class TabbedHomeScreen extends HookConsumerWidget {
     final int itemCount = baseCount + counterCount;
 
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
       itemCount: itemCount,
       itemBuilder: (context, index) {
         // Optional counter header at the top
@@ -885,5 +1007,76 @@ class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
     });
 
     return sortedOrders;
+  }
+}
+
+class _DockTabSelector extends StatefulWidget {
+  final BuildContext tabContext;
+
+  const _DockTabSelector({required this.tabContext});
+
+  @override
+  State<_DockTabSelector> createState() => _DockTabSelectorState();
+}
+
+class _DockTabSelectorState extends State<_DockTabSelector> {
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = DefaultTabController.of(widget.tabContext);
+    _tabController.addListener(_handleTabChange);
+  }
+
+  @override
+  void dispose() {
+    _tabController.removeListener(_handleTabChange);
+    super.dispose();
+  }
+
+  void _handleTabChange() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BottomDockWidget(
+      selectedIndex: _tabController.index == 0
+          ? 0
+          : 2, // Map TabController index to dock index
+      onTabSelected: (index) {
+        // Map dock indices to TabController indices
+        // Dock: [Active=0, +Center=1, Completed=2]
+        // TabController: [Active=0, Completed=1]
+        int tabControllerIndex;
+        if (index == 0) {
+          tabControllerIndex = 0; // Active
+        } else if (index == 2) {
+          tabControllerIndex = 1; // Completed
+        } else {
+          // Center button (index 1) - don't animate tab controller
+          return;
+        }
+
+        _tabController.animateTo(tabControllerIndex);
+        developer.log(
+          'Tab selected: ${tabControllerIndex == 0 ? 'Active' : 'Completed'}',
+          name: 'UI.Tab',
+        );
+      },
+      onCenterAction: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (context) => const CreateOrderScreen()),
+        );
+      },
+      tabs: const [
+        DockTab(icon: Icons.assignment, label: 'Active'),
+        DockTab(icon: Icons.add, label: 'New Order', isCenter: true),
+        DockTab(icon: Icons.check_circle, label: 'Completed'),
+      ],
+    );
   }
 }

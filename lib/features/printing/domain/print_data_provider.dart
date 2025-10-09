@@ -45,7 +45,7 @@ class EditableGarmentItem {
   final String id;
   final String type;
   final String displayName;
-  final int quantity;
+  int quantity;
   double rate;
   final String? notes;
 
@@ -107,7 +107,7 @@ class PrintDataNotifier extends StateNotifier<PrintDataState> {
 
     state = state.copyWith(
       garments: garments,
-      advanced: 0.0, // Will be set from order.paid if available
+      advanced: order.paid, // Initialize from order.paid
       isLoading: false,
       error: null,
     );
@@ -118,6 +118,18 @@ class PrintDataNotifier extends StateNotifier<PrintDataState> {
     final updatedGarments = state.garments.map((garment) {
       if (garment.id == garmentId) {
         return garment.copyWith(rate: rate);
+      }
+      return garment;
+    }).toList();
+
+    state = state.copyWith(garments: updatedGarments);
+  }
+
+  /// Update garment quantity
+  void updateGarmentQuantity(String garmentId, int quantity) {
+    final updatedGarments = state.garments.map((garment) {
+      if (garment.id == garmentId) {
+        return garment.copyWith(quantity: quantity);
       }
       return garment;
     }).toList();
@@ -147,6 +159,14 @@ class PrintDataNotifier extends StateNotifier<PrintDataState> {
 
   /// Validate all inputs
   bool validateInputs() {
+    // Check if all quantities are valid (> 0)
+    for (final garment in state.garments) {
+      if (garment.quantity <= 0) {
+        setError('Quantity must be greater than 0');
+        return false;
+      }
+    }
+
     // Check if all rates are valid (>= 0)
     for (final garment in state.garments) {
       if (garment.rate < 0) {

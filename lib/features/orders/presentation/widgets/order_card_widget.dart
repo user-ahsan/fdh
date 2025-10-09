@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../shared/services/core/settings_service.dart';
@@ -6,10 +7,9 @@ import '../../../../shared/services/core/detailed_logger.dart';
 import '../../../../shared/constants/ui_constants.dart';
 import '../../../../shared/providers/providers.dart';
 import '../../../../shared/models/order_detail.dart';
-import '../../../../shared/models/garment_type.dart';
 import '../../data/db/app_database.dart' as app_db;
 import '../screens/orders/order_detail_screen.dart';
-import '../../../printing/presentation/print_preview_screen.dart';
+import '../../../printing/presentation/editable_print_preview_screen.dart';
 
 class OrderCardWidget extends ConsumerWidget {
   final app_db.Order order;
@@ -20,19 +20,22 @@ class OrderCardWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    DetailedLogger.ui(
-      'OrderCardWidget built',
-      metadata: {
-        'orderId': order.id,
-        'orderNumber': order.orderNumber,
-        'customerName': order.customerName,
-      },
-    );
+    // Only log in debug mode to reduce noise
+    if (kDebugMode) {
+      DetailedLogger.ui(
+        'OrderCardWidget built',
+        metadata: {
+          'orderId': order.id,
+          'orderNumber': order.orderNumber,
+          'customerName': order.customerName,
+        },
+      );
+    }
 
-    final isOverdue = _isOverdue(order.deliveryDate);
-    final daysUntilDelivery = order.deliveryDate
-        .difference(DateTime.now())
-        .inDays;
+    // Memoize expensive calculations
+    final now = DateTime.now();
+    final isOverdue = order.deliveryDate.isBefore(now);
+    final daysUntilDelivery = order.deliveryDate.difference(now).inDays;
     final isUrgent = daysUntilDelivery <= 3 && daysUntilDelivery >= 0;
     final isCompleted = order.status == 'completed';
 
@@ -59,7 +62,7 @@ class OrderCardWidget extends ConsumerWidget {
         return false;
       },
       background: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
         decoration: BoxDecoration(
           color: Colors.green,
           borderRadius: UIConstants.cardBorderRadius,
@@ -83,7 +86,7 @@ class OrderCardWidget extends ConsumerWidget {
         ),
       ),
       secondaryBackground: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
         decoration: BoxDecoration(
           color: Colors.blue,
           borderRadius: UIConstants.cardBorderRadius,
@@ -107,7 +110,7 @@ class OrderCardWidget extends ConsumerWidget {
         ),
       ),
       child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
         elevation: UIConstants.elevationSm,
         shape: RoundedRectangleBorder(
           borderRadius: UIConstants.cardBorderRadius,
@@ -136,17 +139,17 @@ class OrderCardWidget extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeader(context, isOverdue, isUrgent),
-                const SizedBox(height: 16),
-                _buildOrderNumber(context),
                 const SizedBox(height: 12),
-                _buildDeliveryInfo(context, isOverdue, isUrgent),
-                const SizedBox(height: 16),
+                _buildOrderInfo(context),
+                const SizedBox(height: 12),
+                _buildPhoneRow(context),
+                const SizedBox(height: 12),
                 _buildPaymentInfo(context),
+                if (order.notes?.isNotEmpty ?? false) ...[
+                  const SizedBox(height: 12),
+                  _buildNotesSection(context),
+                ],
                 const SizedBox(height: 16),
-                _buildGarmentPills(context, ref),
-                const SizedBox(height: 16),
-                _buildContactActions(context),
-                const SizedBox(height: 12),
                 _buildPrintActions(context, ref),
               ],
             ),
@@ -222,185 +225,186 @@ class OrderCardWidget extends ConsumerWidget {
   }
 
   Widget _buildHeader(BuildContext context, bool isOverdue, bool isUrgent) {
+    final isActive = order.status != 'completed';
+
     return Row(
       children: [
-        Container(
-          width: 4,
-          height: 48,
-          decoration: BoxDecoration(
-            color: _getStatusColor(isOverdue, isUrgent, context),
-            borderRadius: BorderRadius.circular(UIConstants.radiusSm),
+        Expanded(
+          child: Text(
+            order.customerName,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
         const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                order.customerName,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Icon(
-                    Icons.phone,
-                    size: 16,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      order.phone,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (isOverdue || isUrgent)
+        if (isActive)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: _getStatusColor(isOverdue, isUrgent, context),
+              color: isOverdue ? UIConstants.statusOverdue : Colors.blue,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              isOverdue ? 'Overdue' : 'Urgent',
+              isOverdue ? 'Overdue' : 'Active',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
             ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.green,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Text(
+              'Completed',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
-        const SizedBox(width: 8),
-        _buildSyncStatusIcon(order.syncStatus),
       ],
     );
   }
 
-  Widget _buildOrderNumber(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.receipt_long,
-            size: 18,
-            color: Theme.of(context).colorScheme.primary,
+  Widget _buildOrderInfo(BuildContext context) {
+    final now = DateTime.now();
+    final daysUntilDelivery = order.deliveryDate.difference(now).inDays;
+    final isOverdue = order.deliveryDate.isBefore(now);
+
+    final isNewOrder = now.difference(order.createdAt).inDays < 1;
+
+    return Row(
+      children: [
+        Text(
+          order.orderNumber,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
+        ),
+        if (isNewOrder) ...[
           const SizedBox(width: 8),
-          Text(
-            order.orderNumber,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Theme.of(context).colorScheme.primary,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.blue,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Text(
+              'NEW',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
-      ),
+        const Spacer(),
+        Text(
+          SettingsService.formatDate(order.deliveryDate),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          isOverdue
+              ? 'Overdue'
+              : 'Due in ${daysUntilDelivery} ${daysUntilDelivery == 1 ? 'day' : 'days'}',
+          style: TextStyle(
+            fontSize: 12,
+            color: isOverdue
+                ? UIConstants.statusOverdue
+                : Theme.of(context).colorScheme.onSurfaceVariant,
+            fontWeight: isOverdue ? FontWeight.w600 : FontWeight.normal,
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _buildDeliveryInfo(
-    BuildContext context,
-    bool isOverdue,
-    bool isUrgent,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: _getStatusColor(isOverdue, isUrgent, context).withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: _getStatusColor(isOverdue, isUrgent, context).withOpacity(0.3),
-          width: 1,
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.event,
-            size: 20,
-            color: _getStatusColor(isOverdue, isUrgent, context),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            'Delivery: ',
-            style: TextStyle(
-              fontSize: 14,
+  Widget _buildPhoneRow(BuildContext context) {
+    return InkWell(
+      onTap: () => _handleCall(context),
+      borderRadius: BorderRadius.circular(UIConstants.radius),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Icon(
+              Icons.phone,
+              size: 18,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-          ),
-          Text(
-            SettingsService.formatDate(order.deliveryDate),
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: _getStatusColor(isOverdue, isUrgent, context),
+            const SizedBox(width: 8),
+            Text(
+              order.phone,
+              style: TextStyle(
+                fontSize: 15,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildPaymentInfo(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        children: [
-          _buildPaymentRow(
-            context,
-            'Total',
-            order.total,
-            Theme.of(context).colorScheme.onSurface,
-            Icons.account_balance_wallet,
+    final paymentPercentage = order.total > 0
+        ? ((order.paid / order.total) * 100).round()
+        : 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildPaymentRow(
+          context,
+          'Total',
+          order.total,
+          Theme.of(context).colorScheme.onSurface,
+          Icons.credit_card,
+        ),
+        const SizedBox(height: 8),
+        _buildPaymentRow(
+          context,
+          'Advance',
+          order.paid,
+          Colors.green,
+          Icons.check_circle,
+        ),
+        const SizedBox(height: 8),
+        _buildPaymentRow(
+          context,
+          'Balance',
+          order.remaining,
+          order.remaining > 0 ? Colors.red : Colors.green,
+          Icons.warning_amber_rounded,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '$paymentPercentage% paid',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: paymentPercentage == 100
+                ? Colors.green
+                : Theme.of(context).colorScheme.onSurfaceVariant,
           ),
-          const Divider(height: 16),
-          _buildPaymentRow(
-            context,
-            'Advance',
-            order.paid,
-            UIConstants.paymentPaid,
-            Icons.check_circle,
-          ),
-          const Divider(height: 16),
-          _buildPaymentRow(
-            context,
-            'Balance',
-            order.remaining,
-            order.remaining > 0
-                ? UIConstants.paymentPending
-                : UIConstants.paymentPaid,
-            Icons.pending,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -413,17 +417,20 @@ class OrderCardWidget extends ConsumerWidget {
   ) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: color),
+        Icon(icon, size: 16, color: color.withOpacity(0.7)),
         const SizedBox(width: 8),
         Text(
-          label,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          '$label: ',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
         ),
-        const Spacer(),
         Text(
           SettingsService.formatCurrency(amount),
           style: TextStyle(
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.bold,
             color: color,
           ),
@@ -432,175 +439,18 @@ class OrderCardWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildGarmentPills(BuildContext context, WidgetRef ref) {
-    final garmentsAsync = ref.watch(garmentsForOrderProvider(order.id));
-
-    return garmentsAsync.when(
-      data: (garments) {
-        if (garments.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Theme.of(
-                context,
-              ).colorScheme.surfaceVariant.withOpacity(0.3),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'No garments added',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.checkroom,
-                  size: 16,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'Garments (${garments.length})',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: garments.map((garment) {
-                final garmentType = GarmentType.fromString(garment.type);
-                final displayName = garmentType.displayName;
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.primaryContainer.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withOpacity(0.3),
-                      width: 1,
-                    ),
-                  ),
-                  child: Text(
-                    '$displayName${garment.quantity > 1 ? ' x${garment.quantity}' : ''}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ],
-        );
-      },
-      loading: () => Container(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'Loading garments...',
-              style: TextStyle(
-                fontSize: 13,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-      error: (error, stack) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: UIConstants.statusOverdue.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.error_outline,
-              size: 16,
-              color: UIConstants.statusOverdue,
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Error loading garments',
-              style: TextStyle(fontSize: 13, color: UIConstants.statusOverdue),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildContactActions(BuildContext context) {
+  Widget _buildNotesSection(BuildContext context) {
     return Row(
       children: [
-        Expanded(
-          child: ElevatedButton.icon(
-            onPressed: () => _handleCall(context),
-            icon: const Icon(Icons.call, size: 18),
-            label: const Text('Call'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              elevation: 0,
-            ),
-          ),
+        Icon(
+          Icons.notes,
+          size: 16,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: ElevatedButton.icon(
-            onPressed: () => _handleMessage(context),
-            icon: const Icon(Icons.message, size: 18),
-            label: const Text('Message'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              elevation: 0,
-            ),
-          ),
+        const SizedBox(width: 8),
+        const Text(
+          'Notes',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
         ),
       ],
     );
@@ -610,23 +460,29 @@ class OrderCardWidget extends ConsumerWidget {
     return Row(
       children: [
         Expanded(
-          child: OutlinedButton.icon(
+          child: ElevatedButton.icon(
             onPressed: () => _handlePrint(context, ref, 'customer_receipt'),
             icon: const Icon(Icons.receipt, size: 18),
-            label: const Text('Receipt'),
-            style: OutlinedButton.styleFrom(
+            label: const Text('Print Receipt'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.lightBlue.shade300,
+              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 12),
+              elevation: 0,
             ),
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: OutlinedButton.icon(
+          child: ElevatedButton.icon(
             onPressed: () => _handlePrint(context, ref, 'tailor_sheet'),
             icon: const Icon(Icons.description, size: 18),
             label: const Text('Job Sheet'),
-            style: OutlinedButton.styleFrom(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.blueGrey.shade600,
+              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 12),
+              elevation: 0,
             ),
           ),
         ),
@@ -661,33 +517,6 @@ class OrderCardWidget extends ConsumerWidget {
     }
   }
 
-  Future<void> _handleMessage(BuildContext context) async {
-    final Uri smsUri = Uri(scheme: 'sms', path: order.phone);
-    try {
-      if (await canLaunchUrl(smsUri)) {
-        await launchUrl(smsUri);
-      } else {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Cannot send messages on this device'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error opening messages: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
-
   Future<void> _handlePrint(
     BuildContext context,
     WidgetRef ref,
@@ -714,8 +543,10 @@ class OrderCardWidget extends ConsumerWidget {
         Navigator.of(context).pop();
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (context) =>
-                PrintPreviewScreen(order: orderDetail, printType: printType),
+            builder: (context) => EditablePrintPreviewScreen(
+              order: orderDetail,
+              printType: printType,
+            ),
           ),
         );
       }
@@ -730,40 +561,5 @@ class OrderCardWidget extends ConsumerWidget {
         );
       }
     }
-  }
-
-  Color _getStatusColor(bool isOverdue, bool isUrgent, BuildContext context) {
-    if (isOverdue) return UIConstants.statusOverdue;
-    if (isUrgent) return UIConstants.warningOrange;
-    return Theme.of(context).colorScheme.primary;
-  }
-
-  Widget _buildSyncStatusIcon(String syncStatus) {
-    IconData icon;
-    Color color;
-
-    switch (syncStatus) {
-      case 'synced':
-        icon = Icons.cloud_done;
-        color = UIConstants.syncSynced;
-        break;
-      case 'syncing':
-        icon = Icons.cloud_sync;
-        color = UIConstants.syncSyncing;
-        break;
-      case 'failed':
-        icon = Icons.cloud_off;
-        color = UIConstants.syncFailed;
-        break;
-      default:
-        icon = Icons.cloud_upload;
-        color = UIConstants.syncPending;
-    }
-
-    return Icon(icon, color: color, size: 20);
-  }
-
-  bool _isOverdue(DateTime deliveryDate) {
-    return deliveryDate.isBefore(DateTime.now());
   }
 }

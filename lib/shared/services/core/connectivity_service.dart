@@ -294,7 +294,7 @@ class ConnectivityService {
   // Perform sync
   static Future<void> _performSync() async {
     PerformanceLogger.startTiming('connectivitySync');
-    
+
     try {
       // Prevent overlapping syncs and add short cooldown
       final now = DateTime.now();
@@ -303,12 +303,18 @@ class ConnectivityService {
           'Sync skipped: already in progress',
           name: 'Connectivity',
         );
-        PerformanceLogger.endTiming('connectivitySync', context: 'already in progress');
+        PerformanceLogger.endTiming(
+          'connectivitySync',
+          context: 'already in progress',
+        );
         return;
       }
-      if (_lastSyncAt != null && now.difference(_lastSyncAt!).inSeconds < 10) {
+      if (_lastSyncAt != null && now.difference(_lastSyncAt!).inMinutes < 2) {
         developer.log('Sync skipped: cooldown active', name: 'Connectivity');
-        PerformanceLogger.endTiming('connectivitySync', context: 'cooldown active');
+        PerformanceLogger.endTiming(
+          'connectivitySync',
+          context: 'cooldown active',
+        );
         return;
       }
       _syncInProgress = true;
@@ -321,7 +327,10 @@ class ConnectivityService {
           'User not authenticated, skipping sync',
           name: 'Connectivity',
         );
-        PerformanceLogger.endTiming('connectivitySync', context: 'not authenticated');
+        PerformanceLogger.endTiming(
+          'connectivitySync',
+          context: 'not authenticated',
+        );
         return;
       }
 
@@ -364,11 +373,16 @@ class ConnectivityService {
       await _setLastSyncTime(DateTime.now());
       developer.log('Last sync time updated', name: 'Connectivity');
 
-      // Close database
-      await database.close();
-      developer.log('Database closed', name: 'Connectivity');
-      
-      PerformanceLogger.endTiming('connectivitySync', context: 'completed successfully');
+      // Don't close database - keep connection alive for app usage
+      developer.log(
+        'Sync completed, keeping database connection alive',
+        name: 'Connectivity',
+      );
+
+      PerformanceLogger.endTiming(
+        'connectivitySync',
+        context: 'completed successfully',
+      );
     } catch (e) {
       developer.log('Sync failed: $e', name: 'Connectivity', level: 1000);
       ErrorHandlingService.handleError(

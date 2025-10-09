@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'dart:convert';
+import 'garment_type.dart';
 
 /// Detailed order information for PDF generation
 class OrderDetail {
@@ -120,7 +121,7 @@ class GarmentDetail {
     return GarmentDetail(
       id: garment.id,
       type: garment.type,
-      displayName: garment.type, // Will be converted to display name by printer
+      displayName: GarmentType.fromString(garment.type).displayName,
       quantity: garment.quantity,
       rate: garment.rate ?? 0.0,
       notes: garment.notes,

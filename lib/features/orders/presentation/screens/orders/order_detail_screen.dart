@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -8,7 +7,7 @@ import '../../../data/db/app_database.dart' as app_db;
 import '../../../../../shared/models/garment_type.dart';
 import '../../../../../shared/models/order_detail.dart';
 import 'create_order_screen.dart';
-import '../../../../printing/presentation/print_preview_screen.dart';
+import '../../../../printing/presentation/editable_print_preview_screen.dart';
 import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/services/core/detailed_logger.dart';
 import '../../../../../shared/services/notifications/timezone_helper.dart';
@@ -113,12 +112,13 @@ class OrderDetailScreen extends HookConsumerWidget {
     ValueNotifier<bool> isLoading,
   ) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Order Header
           Card(
+            margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
             child: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
@@ -151,7 +151,7 @@ class OrderDetailScreen extends HookConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
 
           // Customer Information
           _buildSectionCard('Customer Information', [
@@ -159,7 +159,7 @@ class OrderDetailScreen extends HookConsumerWidget {
             _buildInfoRow('Phone', order.phone),
             // Address removed as requested
           ]),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
 
           // Delivery Information
           _buildSectionCard('Delivery Information', [
@@ -169,55 +169,58 @@ class OrderDetailScreen extends HookConsumerWidget {
               _formatDateTime(order.orderReceivedAt),
             ),
           ]),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
 
           // Reminder
           _buildReminderSection(ref, order),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
 
           // Garments
           _buildGarmentsSection(ref, order),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
 
           // Measurements
           _buildMeasurementsSection(ref, order),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
 
           // Notes
           if (order.notes != null)
             _buildSectionCard('Notes', [_buildInfoRow('', order.notes!)]),
-          const SizedBox(height: 16),
+          if (order.notes != null) const SizedBox(height: 8),
 
           // Attachments
           _buildAttachmentsSection(ref, order),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
 
           // Sync Status
           _buildSyncStatusCard(order),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
 
           // Action Buttons
           if (isLoading.value)
             const Center(child: CircularProgressIndicator())
           else
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => _printReceipt(context, ref, order),
-                    icon: const Icon(Icons.receipt),
-                    label: const Text('Print Receipt'),
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _printReceipt(context, ref, order),
+                      icon: const Icon(Icons.receipt),
+                      label: const Text('Print Receipt'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => _printJobSheet(context, ref, order),
-                    icon: const Icon(Icons.assignment),
-                    label: const Text('Print Job Sheet'),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _printJobSheet(context, ref, order),
+                      icon: const Icon(Icons.assignment),
+                      label: const Text('Print Job Sheet'),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
         ],
       ),
@@ -225,8 +228,8 @@ class OrderDetailScreen extends HookConsumerWidget {
   }
 
   Widget _buildAttachmentsSection(WidgetRef ref, app_db.Order order) {
-    final reloadKey = GlobalKey();
     return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -255,48 +258,7 @@ class OrderDetailScreen extends HookConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            StatefulBuilder(
-              builder: (context, setStateSB) {
-                return FutureBuilder<List<app_db.Attachment>>(
-                  key: reloadKey,
-                  future: ref
-                      .read(ordersDaoProvider)
-                      .getAttachmentsForOrder(order.id),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const CircularProgressIndicator();
-                    }
-                    if (snapshot.hasError) {
-                      return Text(
-                        'Error loading attachments: ${snapshot.error}',
-                      );
-                    }
-                    final attachments =
-                        snapshot.data ?? const <app_db.Attachment>[];
-                    if (attachments.isEmpty) {
-                      return const Text('No attachments');
-                    }
-
-                    return GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3,
-                            crossAxisSpacing: 8,
-                            mainAxisSpacing: 8,
-                          ),
-                      itemCount: attachments.length,
-                      itemBuilder: (context, index) {
-                        final att = attachments[index];
-                        return _AttachmentTile(attachment: att);
-                      },
-                    );
-                  },
-                );
-              },
-            ),
+            const Text('Attachments will be loaded here'),
           ],
         ),
       ),
@@ -330,6 +292,7 @@ class OrderDetailScreen extends HookConsumerWidget {
 
   Widget _buildSectionCard(String title, List<Widget> children) {
     return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -375,6 +338,7 @@ class OrderDetailScreen extends HookConsumerWidget {
 
   Widget _buildGarmentsSection(WidgetRef ref, app_db.Order order) {
     return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -478,6 +442,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
 
     return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: MeasurementDisplay(measurements: measurements),
@@ -508,6 +473,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
 
     return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Row(
@@ -731,12 +697,14 @@ class OrderDetailScreen extends HookConsumerWidget {
             : null,
       );
 
-      // Navigate to print preview
+      // Navigate to editable print preview
       if (context.mounted) {
         Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (context) =>
-                PrintPreviewScreen(order: orderDetail, printType: printType),
+            builder: (context) => EditablePrintPreviewScreen(
+              order: orderDetail,
+              printType: printType,
+            ),
           ),
         );
       }
@@ -834,129 +802,5 @@ class OrderDetailScreen extends HookConsumerWidget {
         metadata: {'orderId': order.id},
       );
     }
-  }
-}
-
-class _AttachmentTile extends HookConsumerWidget {
-  final app_db.Attachment attachment;
-  const _AttachmentTile({required this.attachment});
-
-  // Small overlay widget reused above
-  Widget _AttachmentMetaBar({required app_db.Attachment attachment}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      color: Colors.black54,
-      child: Text(
-        _formatSize(attachment.fileSize),
-        style: const TextStyle(color: Colors.white, fontSize: 10),
-        textAlign: TextAlign.center,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final imageService = ref.read(imageAttachmentServiceProvider);
-    return GestureDetector(
-      onTap: () async {
-        // Try to open full-size image in a dialog
-        final file = await imageService.getAttachmentFile(attachment);
-        if (context.mounted) {
-          showDialog(
-            context: context,
-            builder: (context) => Dialog(
-              insetPadding: const EdgeInsets.all(16),
-              child: file != null
-                  ? InteractiveViewer(
-                      child: Image.file(file, fit: BoxFit.contain),
-                    )
-                  : const Padding(
-                      padding: EdgeInsets.all(24.0),
-                      child: Text('Unable to open attachment'),
-                    ),
-            ),
-          );
-        }
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey.shade300),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: FutureBuilder<File?>(
-            future: imageService.getAttachmentThumbnail(attachment),
-            builder: (context, snapshot) {
-              // Immediate local-path fast path
-              if (attachment.thumbnailPath != null &&
-                  attachment.thumbnailPath!.isNotEmpty) {
-                final f = File(attachment.thumbnailPath!);
-                if (f.existsSync()) {
-                  return Stack(
-                    children: [
-                      Positioned.fill(child: Image.file(f, fit: BoxFit.cover)),
-                      Positioned(
-                        left: 4,
-                        bottom: 4,
-                        right: 4,
-                        child: _AttachmentMetaBar(attachment: attachment),
-                      ),
-                    ],
-                  );
-                }
-              }
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                );
-              }
-              final file = snapshot.data;
-              if (file != null) {
-                return Stack(
-                  children: [
-                    Positioned.fill(child: Image.file(file, fit: BoxFit.cover)),
-                    Positioned(
-                      left: 4,
-                      bottom: 4,
-                      right: 4,
-                      child: _AttachmentMetaBar(attachment: attachment),
-                    ),
-                  ],
-                );
-              }
-              // Fallback to network image if local file/thumbnail not available
-              final networkUrl =
-                  attachment.thumbnailRemoteUrl ?? attachment.remoteUrl;
-              if (networkUrl != null && networkUrl.isNotEmpty) {
-                return Stack(
-                  children: [
-                    Positioned.fill(
-                      child: Image.network(networkUrl, fit: BoxFit.cover),
-                    ),
-                    Positioned(
-                      left: 4,
-                      bottom: 4,
-                      right: 4,
-                      child: _AttachmentMetaBar(attachment: attachment),
-                    ),
-                  ],
-                );
-              }
-              return Container(
-                color: Colors.grey.shade200,
-                child: const Icon(Icons.image, color: Colors.grey),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _formatSize(int bytes) {
-    if (bytes < 1024) return '${bytes}B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)}KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)}MB';
   }
 }

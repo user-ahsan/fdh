@@ -33,9 +33,10 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   ) async {
     PerformanceLogger.startTiming('insertOrder');
     await transaction(() async {
-      await into(orders).insert(order);
+      // Use INSERT OR REPLACE to handle UNIQUE constraint violations
+      await into(orders).insertOnConflictUpdate(order);
       for (final garment in garments) {
-        await into(this.garments).insert(garment);
+        await into(this.garments).insertOnConflictUpdate(garment);
       }
     });
     PerformanceLogger.endTiming(
@@ -52,6 +53,28 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     PerformanceLogger.endTiming(
       'updateOrder',
       context: 'order ${order.id.value}',
+    );
+  }
+
+  Future<void> batchUpsertOrders(
+    List<OrdersCompanion> ordersToInsert,
+    List<OrdersCompanion> ordersToUpdate,
+  ) async {
+    PerformanceLogger.startTiming('batchUpsertOrders');
+    await transaction(() async {
+      for (final orderCompanion in ordersToInsert) {
+        await into(orders).insertOnConflictUpdate(orderCompanion);
+      }
+      for (final orderCompanion in ordersToUpdate) {
+        await (update(orders)
+              ..where((o) => o.id.equals(orderCompanion.id.value)))
+            .write(orderCompanion);
+      }
+    });
+    PerformanceLogger.endTiming(
+      'batchUpsertOrders',
+      context:
+          '${ordersToInsert.length} inserts, ${ordersToUpdate.length} updates',
     );
   }
 
@@ -342,6 +365,50 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     });
   }
 
+  Future<void> updateOrderRemoteId(String orderId, String remoteId) async {
+    final validatedId = InputValidationService.validateOrderId(orderId);
+    final validatedRemoteId = InputValidationService.validateOrderId(remoteId);
+    await db.safeExecute(() async {
+      await (update(orders)..where((o) => o.id.equals(validatedId))).write(
+        OrdersCompanion(
+          remoteId: Value(validatedRemoteId),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+    });
+  }
+
+  Future<void> batchUpdateSyncStatus(
+    List<String> syncedOrderIds,
+    Map<String, String> failedOrderIds,
+  ) async {
+    PerformanceLogger.startTiming('batchUpdateSyncStatus');
+    await transaction(() async {
+      final now = DateTime.now();
+      for (final orderId in syncedOrderIds) {
+        await (update(orders)..where((o) => o.id.equals(orderId))).write(
+          OrdersCompanion(
+            syncStatus: const Value('synced'),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+      for (final entry in failedOrderIds.entries) {
+        await (update(orders)..where((o) => o.id.equals(entry.key))).write(
+          OrdersCompanion(
+            syncStatus: const Value('failed'),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+    });
+    PerformanceLogger.endTiming(
+      'batchUpdateSyncStatus',
+      context:
+          '${syncedOrderIds.length} synced, ${failedOrderIds.length} failed',
+    );
+  }
+
   // Garment operations
   Future<List<Garment>> getGarmentsForOrder(String orderId) async {
     final validatedId = InputValidationService.validateOrderId(orderId);
@@ -353,7 +420,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   }
 
   Future<void> insertGarment(GarmentsCompanion garment) async {
-    await into(garments).insert(garment);
+    await into(garments).insertOnConflictUpdate(garment);
   }
 
   Future<void> deleteGarment(String garmentId) async {

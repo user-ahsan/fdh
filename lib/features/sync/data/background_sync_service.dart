@@ -45,38 +45,37 @@ class BackgroundSyncService {
 
   // Start background sync
   static Future<void> startBackgroundSync() async {
-    // Only use Workmanager on mobile platforms
-    if (kIsWeb ||
-        defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.linux) {
-      // For desktop/web, just perform sync directly
+    try {
+      // Check if background sync is enabled
+      if (!await isBackgroundSyncEnabled()) {
+        ErrorHandlingService.handleError(
+          'Background sync disabled, skipping',
+          type: ErrorType.application,
+          context: 'BackgroundSyncService.startBackgroundSync',
+        );
+        return;
+      }
+
+      // Only use Workmanager on mobile platforms
+      if (kIsWeb ||
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.linux) {
+        // For desktop/web, just perform sync directly
+        await performBackgroundSync();
+        return;
+      }
+
+      // Workmanager temporarily disabled - perform direct sync
       await performBackgroundSync();
-      return;
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Background sync start failed: $e',
+        exception: e,
+        type: ErrorType.sync,
+        context: 'BackgroundSyncService.startBackgroundSync',
+      );
     }
-
-    // Workmanager temporarily disabled - perform direct sync
-    await performBackgroundSync();
-
-    // try {
-    //   await Workmanager().registerOneOffTask(
-    //     _syncTaskName,
-    //     _syncTaskName,
-    //     constraints: Constraints(
-    //       networkType: NetworkType.connected,
-    //       requiresBatteryNotLow: true,
-    //     ),
-    //   );
-    // } catch (e) {
-    //   // Fallback to direct sync if Workmanager fails
-    //   ErrorHandlingService.handleError(
-    //     'Workmanager task registration failed: $e',
-    //     exception: e,
-    //     type: ErrorType.application,
-    //     context: 'BackgroundSyncService.startBackgroundSync',
-    //   );
-    //   await performBackgroundSync();
-    // }
   }
 
   // Stop background sync
@@ -220,65 +219,33 @@ void callbackDispatcher() {
 
 // App lifecycle manager for non-Android platforms
 class AppLifecycleManager {
-  static Timer? _syncTimer;
-  static bool _isAppInForeground = true;
-
   // Initialize app lifecycle management
   static void initialize() {
-    // Start periodic sync when app is in foreground
-    _startPeriodicSync();
+    // Lifecycle tracking only - no periodic sync
   }
 
   // Handle app lifecycle changes
   static void handleAppLifecycleState(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.resumed:
-        _isAppInForeground = true;
-        _startPeriodicSync();
-        break;
-      case AppLifecycleState.paused:
-      case AppLifecycleState.inactive:
-      case AppLifecycleState.detached:
-        _isAppInForeground = false;
-        _stopPeriodicSync();
-        break;
-      case AppLifecycleState.hidden:
-        // App is hidden but still running
-        break;
-    }
+    // No-op: lifecycle tracking without periodic sync
   }
 
-  // Start periodic sync
-  static void _startPeriodicSync() {
-    _stopPeriodicSync(); // Stop existing timer
-
-    _syncTimer = Timer.periodic(const Duration(minutes: 15), (timer) async {
-      if (_isAppInForeground) {
-        await BackgroundSyncService.performBackgroundSync();
-      }
-    });
-  }
-
-  // Stop periodic sync
-  static void _stopPeriodicSync() {
-    _syncTimer?.cancel();
-    _syncTimer = null;
-  }
-
-  // Public method to stop periodic sync
+  // Public method to stop periodic sync (kept for API compatibility)
   static void stopPeriodicSync() {
-    _stopPeriodicSync();
+    // No-op: periodic sync removed
   }
 
   // Dispose resources
   static void dispose() {
-    _stopPeriodicSync();
+    // No resources to dispose
   }
 }
 
 // Connectivity manager for automatic sync triggering
 class ConnectivityManager {
   static StreamSubscription<ConnectivityResult>? _connectivitySubscription;
+  static Timer? _debounceTimer;
+  static ConnectivityResult? _lastResult;
+  static const Duration _debounceDelay = Duration(seconds: 5);
 
   // Initialize connectivity monitoring
   static void initialize() {
@@ -286,26 +253,55 @@ class ConnectivityManager {
       final stream = Connectivity().onConnectivityChanged;
       _connectivitySubscription = stream.listen(
         (ConnectivityResult result) async {
-          if (result != ConnectivityResult.none) {
-            await BackgroundSyncService.startBackgroundSync();
+          // Only trigger sync when transitioning from disconnected to connected
+          if (result != ConnectivityResult.none &&
+              _lastResult == ConnectivityResult.none) {
+            _debounceTimer?.cancel();
+            _debounceTimer = Timer(_debounceDelay, () async {
+              try {
+                await BackgroundSyncService.startBackgroundSync();
+              } catch (e) {
+                ErrorHandlingService.handleError(
+                  'Connectivity-triggered sync failed: $e',
+                  exception: e,
+                  type: ErrorType.sync,
+                  context: 'ConnectivityManager.initialize',
+                );
+              }
+            });
           }
+          _lastResult = result;
         },
         onError: (Object err, StackTrace st) async {
+          ErrorHandlingService.handleError(
+            'Connectivity monitoring error: $err',
+            exception: err,
+            type: ErrorType.network,
+            context: 'ConnectivityManager.initialize',
+          );
           // Cancel and ignore connectivity errors on desktop platforms
           await _connectivitySubscription?.cancel();
           _connectivitySubscription = null;
         },
         cancelOnError: true,
       );
-    } catch (_) {
-      // Ignore connectivity monitoring failure
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Connectivity manager initialization failed: $e',
+        exception: e,
+        type: ErrorType.network,
+        context: 'ConnectivityManager.initialize',
+      );
       _connectivitySubscription = null;
     }
   }
 
   // Dispose connectivity monitoring
   static void dispose() {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
     _connectivitySubscription?.cancel();
     _connectivitySubscription = null;
+    _lastResult = null;
   }
 }

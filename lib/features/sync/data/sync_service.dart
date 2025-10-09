@@ -7,6 +7,7 @@ import '../../../../shared/services/core/error_handling_service.dart';
 import '../../../../shared/services/core/detailed_logger.dart';
 import '../../../../shared/services/core/performance_logger.dart';
 import '../../../../shared/services/media/image_attachment_service.dart';
+import '../../../../shared/models/garment_type.dart';
 
 class SyncService {
   final OrdersDao _ordersDao;
@@ -163,6 +164,8 @@ class SyncService {
 
       int failedCount = 0;
       int successCount = 0;
+      final List<String> syncedOrderIds = [];
+      final Map<String, String> failedOrderIds = {};
 
       for (int i = 0; i < pendingOrders.length; i++) {
         final order = pendingOrders[i];
@@ -189,6 +192,7 @@ class SyncService {
             context: 'success',
           );
           successCount++;
+          syncedOrderIds.add(order.id);
 
           DetailedLogger.success(
             'Order synced successfully: ${order.orderNumber}',
@@ -200,14 +204,19 @@ class SyncService {
             context: 'failed: $e',
           );
           failedCount++;
+          failedOrderIds[order.id] = e.toString();
 
           DetailedLogger.error(
             'Order sync failed: ${order.orderNumber}',
             exception: e,
             metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
           );
-          // continue to next order; error already logged and status marked
         }
+      }
+
+      // Batch update sync statuses for all orders at once
+      if (syncedOrderIds.isNotEmpty || failedOrderIds.isNotEmpty) {
+        await _ordersDao.batchUpdateSyncStatus(syncedOrderIds, failedOrderIds);
       }
 
       DetailedLogger.sync(
@@ -265,12 +274,52 @@ class SyncService {
         return;
       }
 
-      // Mark as syncing
-      await _ordersDao.markOrderSyncing(order.id);
+      // Don't mark as syncing yet - will batch status updates
 
       // Get related data
       final garments = await _ordersDao.getGarmentsForOrder(order.id);
       final attachments = await _ordersDao.getAttachmentsForOrder(order.id);
+
+      // Get garment type information for each garment
+      final garmentsWithTypeInfo = <Map<String, dynamic>>[];
+      for (final garment in garments) {
+        try {
+          // Try to find the garment type by name
+          final garmentType = GarmentType.fromString(garment.type);
+          garmentsWithTypeInfo.add({
+            'type': garment.type,
+            'quantity': garment.quantity,
+            'notes': garment.notes,
+            'rate': garment.rate,
+            'garment_type_info': {
+              'name': garmentType.name,
+              'display_name': garmentType.displayName,
+              'measurement_fields': garmentType.measurementFields,
+              'measurement_labels': garmentType.measurementLabels,
+              'is_built_in': garmentType.isBuiltIn,
+              'is_active': garmentType.isActive,
+              'sort_order': garmentType.sortOrder,
+            },
+          });
+        } catch (e) {
+          // Fallback if garment type not found
+          garmentsWithTypeInfo.add({
+            'type': garment.type,
+            'quantity': garment.quantity,
+            'notes': garment.notes,
+            'rate': garment.rate,
+            'garment_type_info': {
+              'name': garment.type,
+              'display_name': garment.type,
+              'measurement_fields': [],
+              'measurement_labels': {},
+              'is_built_in': false,
+              'is_active': true,
+              'sort_order': 999,
+            },
+          });
+        }
+      }
 
       await _writeSyncLog(
         status: 'order_data',
@@ -318,11 +367,7 @@ class SyncService {
         'total': cappedTotal,
         'paid': cappedPaid,
         'remaining': cappedRemaining,
-        'garments': garments
-            .map(
-              (g) => {'type': g.type, 'quantity': g.quantity, 'notes': g.notes},
-            )
-            .toList(),
+        'garments': garmentsWithTypeInfo,
         'attachments': attachments
             .map(
               (a) => {
@@ -449,8 +494,8 @@ class SyncService {
       // Push updated attachments JSON (including remote_url, uploaded flags)
       await _pushUpdatedAttachmentsJson(order.id);
 
-      // Mark as synced locally
-      await _ordersDao.markOrderSynced(order.id, serverOrderId, DateTime.now());
+      // Store remoteId for batch update later
+      await _ordersDao.updateOrderRemoteId(order.id, serverOrderId);
 
       // Ensure amounts persisted on server (in case RPC missed them)
       try {
@@ -483,7 +528,6 @@ class SyncService {
         message: 'Failed to sync order ${order.orderNumber}: $e',
         orderId: order.id,
       );
-      await _ordersDao.markOrderSyncFailed(order.id, e.toString());
       rethrow;
     }
   }

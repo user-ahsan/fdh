@@ -219,15 +219,15 @@ class PdfPrinter implements PrinterInterface {
     return file.path;
   }
 
-  /// Build PDF header from uploaded PDF file
-  pw.Widget _buildPdfHeader(PdfPageFormat pageFormat, String pdfPath) {
+  /// Build PDF header from uploaded file (supports PNG, JPG, SVG, PDF)
+  pw.Widget _buildPdfHeader(PdfPageFormat pageFormat, String filePath) {
     try {
       // Check if it's a cloud URL or local path
-      if (pdfPath.startsWith('http')) {
-        // For cloud URLs, we'll use a placeholder for now
-        // In a full implementation, you would download the file first
+      if (filePath.startsWith('http')) {
+        // For cloud URLs, show placeholder for now
+        // In production, you would download and cache the file
         return pw.Container(
-          width: double.infinity,
+          width: pageFormat.width,
           height: 80,
           decoration: pw.BoxDecoration(
             color: PdfColors.grey100,
@@ -235,7 +235,7 @@ class PdfPrinter implements PrinterInterface {
           ),
           child: pw.Center(
             child: pw.Text(
-              'Custom PDF Header (Cloud)',
+              'Custom Header (Cloud)',
               style: pw.TextStyle(
                 fontSize: 16,
                 fontWeight: pw.FontWeight.bold,
@@ -246,31 +246,70 @@ class PdfPrinter implements PrinterInterface {
         );
       } else {
         // Local file path
-        final file = File(pdfPath);
+        final file = File(filePath);
         if (!file.existsSync()) {
-          throw Exception('PDF file not found');
+          throw Exception('Header file not found');
         }
 
-        // For now, we'll use a placeholder that shows the PDF header is being used
-        // In a full implementation, you would convert the PDF to an image first
-        return pw.Container(
-          width: double.infinity,
-          height: 80,
-          decoration: pw.BoxDecoration(
-            color: PdfColors.grey100,
-            border: pw.Border.all(color: PdfColors.grey300),
-          ),
-          child: pw.Center(
-            child: pw.Text(
-              'Custom PDF Header',
-              style: pw.TextStyle(
-                fontSize: 16,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColors.blue800,
+        final ext = path.extension(filePath).toLowerCase();
+
+        if (ext == '.pdf') {
+          // For PDF files, show placeholder with note
+          return pw.Container(
+            width: pageFormat.width,
+            height: 80,
+            decoration: pw.BoxDecoration(
+              color: PdfColors.grey100,
+              border: pw.Border.all(color: PdfColors.grey300),
+            ),
+            child: pw.Center(
+              child: pw.Column(
+                mainAxisAlignment: pw.MainAxisAlignment.center,
+                children: [
+                  pw.Text(
+                    'Custom PDF Header',
+                    style: pw.TextStyle(
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.blue800,
+                    ),
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    'PDF conversion not implemented',
+                    style: pw.TextStyle(fontSize: 10, color: PdfColors.grey600),
+                  ),
+                ],
               ),
             ),
-          ),
-        );
+          );
+        } else if (ext == '.svg') {
+          // Handle SVG files
+          try {
+            final svgString = file.readAsStringSync();
+            return pw.Container(
+              width: pageFormat.width,
+              height: 80,
+              child: pw.SvgImage(svg: svgString, fit: pw.BoxFit.contain),
+            );
+          } catch (e) {
+            throw Exception('Failed to load SVG: $e');
+          }
+        } else if (['.png', '.jpg', '.jpeg'].contains(ext)) {
+          // Handle image files
+          try {
+            final bytes = file.readAsBytesSync();
+            return pw.Container(
+              width: pageFormat.width,
+              height: 80,
+              child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.cover),
+            );
+          } catch (e) {
+            throw Exception('Failed to load image: $e');
+          }
+        } else {
+          throw Exception('Unsupported file format: $ext');
+        }
       }
     } catch (e) {
       // Fallback to default header if PDF loading fails

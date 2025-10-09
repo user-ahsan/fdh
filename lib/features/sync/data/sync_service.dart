@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:uuid/uuid.dart';
@@ -284,8 +286,18 @@ class SyncService {
       final garmentsWithTypeInfo = <Map<String, dynamic>>[];
       for (final garment in garments) {
         try {
-          // Try to find the garment type by name
-          final garmentType = GarmentType.fromString(garment.type);
+          GarmentType garmentType;
+
+          if (garment.garmentType != null && garment.garmentType!.isNotEmpty) {
+            garmentType = GarmentType.fromJson(
+              Map<String, dynamic>.from(
+                jsonDecode(garment.garmentType!) as Map,
+              ),
+            );
+          } else {
+            garmentType = GarmentType.fromString(garment.type);
+          }
+
           garmentsWithTypeInfo.add({
             'type': garment.type,
             'quantity': garment.quantity,
@@ -302,7 +314,7 @@ class SyncService {
             },
           });
         } catch (e) {
-          // Fallback if garment type not found
+          // Fallback if garment type not found or parse error
           garmentsWithTypeInfo.add({
             'type': garment.type,
             'quantity': garment.quantity,

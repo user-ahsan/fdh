@@ -36,6 +36,14 @@ class TabbedHomeScreen extends HookConsumerWidget {
       Future.delayed(const Duration(milliseconds: 100), () {
         if (context.mounted) {
           allowFocus.value = true;
+
+          while (Navigator.of(context, rootNavigator: true).canPop()) {
+            try {
+              Navigator.of(context, rootNavigator: true).pop();
+            } catch (_) {
+              break;
+            }
+          }
         }
       });
       return null;
@@ -492,11 +500,15 @@ class TabbedHomeScreen extends HookConsumerWidget {
   }
 
   Future<void> _triggerSync(BuildContext context, WidgetRef ref) async {
+    BuildContext? dialogContext;
     try {
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (context) => const Center(child: CircularProgressIndicator()),
+        builder: (ctx) {
+          dialogContext = ctx;
+          return const Center(child: CircularProgressIndicator());
+        },
       );
 
       ref.read(syncStatusProvider.notifier).state = 'syncing';
@@ -506,7 +518,9 @@ class TabbedHomeScreen extends HookConsumerWidget {
       ref.read(syncStatusProvider.notifier).state = 'synced';
       ref.read(lastSyncTimeProvider.notifier).state = DateTime.now();
 
-      if (context.mounted &&
+      if (dialogContext != null && dialogContext!.mounted) {
+        Navigator.of(dialogContext!).pop();
+      } else if (context.mounted &&
           Navigator.of(context, rootNavigator: true).canPop()) {
         Navigator.of(context, rootNavigator: true).pop();
       }
@@ -520,7 +534,9 @@ class TabbedHomeScreen extends HookConsumerWidget {
         );
       }
     } catch (e) {
-      if (context.mounted &&
+      if (dialogContext != null && dialogContext!.mounted) {
+        Navigator.of(dialogContext!).pop();
+      } else if (context.mounted &&
           Navigator.of(context, rootNavigator: true).canPop()) {
         Navigator.of(context, rootNavigator: true).pop();
       }

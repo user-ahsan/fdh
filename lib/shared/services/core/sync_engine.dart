@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
+import '../../models/garment_type.dart';
 import 'error_handling_service.dart';
 import 'sync_conflict.dart';
 import '../media/image_attachment_service.dart';
@@ -139,7 +141,59 @@ class SyncEngine {
 
   // ====================== Garment Types =========================
   Future<void> _syncGarmentTypes() async {
-    // No-op: Using built-in garment types, no external sync needed
+    final uid = _sp.auth.currentUser?.id;
+    if (uid == null) return;
+
+    final since = await _getCursor(_cursorGarmentTypes);
+
+    if (since != null) {
+      return;
+    }
+
+    PerformanceLogger.startTiming('sync.garmentTypes');
+
+    try {
+      final builtInTypes = GarmentType.builtInValues;
+
+      for (final type in builtInTypes) {
+        try {
+          final payload = {
+            'name': type.name,
+            'slug': type.name,
+            'display_name': type.displayName,
+            'measurement_fields': type.measurementFields,
+            'measurement_labels': type.measurementLabels,
+            'is_built_in': true,
+            'is_active': type.isActive,
+            'sort_order': type.sortOrder,
+            'owner': uid,
+            'created_at': DateTime.now().toUtc().toIso8601String(),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          };
+
+          await _sp
+              .from('garment_types')
+              .upsert(payload, onConflict: 'name,owner')
+              .timeout(const Duration(seconds: 2));
+        } catch (e) {
+          await _log(
+            status: 'garment_type_sync_error',
+            message: 'Failed to sync garment type ${type.name}: $e',
+          );
+        }
+      }
+
+      PerformanceLogger.endTiming(
+        'sync.garmentTypes',
+        context: '${builtInTypes.length} types synced',
+      );
+    } catch (e) {
+      await _log(
+        status: 'garment_types_sync_failed',
+        message: 'Garment types sync failed: $e',
+      );
+    }
+
     await _setCursor(_cursorGarmentTypes, DateTime.now().toUtc());
   }
 
@@ -312,6 +366,59 @@ class SyncEngine {
         final cappedPaid = _capMoney(o.paid);
         final cappedRemaining = _capMoney(o.remaining);
         final bool localIdIsUuid = _looksLikeUuid(o.id);
+
+        final garments = await _ordersDao.getGarmentsForOrder(o.id);
+        final garmentsWithTypeInfo = <Map<String, dynamic>>[];
+        for (final garment in garments) {
+          try {
+            GarmentType garmentType;
+            if (garment.garmentType != null &&
+                garment.garmentType!.isNotEmpty) {
+              garmentType = GarmentType.fromJson(
+                Map<String, dynamic>.from(
+                  jsonDecode(garment.garmentType!) as Map,
+                ),
+              );
+            } else {
+              garmentType = GarmentType.fromString(garment.type);
+            }
+
+            garmentsWithTypeInfo.add({
+              'type': garment.type,
+              'quantity': garment.quantity,
+              'notes': garment.notes,
+              'rate': garment.rate,
+              'garment_type_info': {
+                'name': garmentType.name,
+                'display_name': garmentType.displayName,
+                'measurement_fields': garmentType.measurementFields,
+                'measurement_labels': garmentType.measurementLabels,
+                'is_built_in': garmentType.isBuiltIn,
+                'is_active': garmentType.isActive,
+                'sort_order': garmentType.sortOrder,
+              },
+            });
+          } catch (e) {
+            garmentsWithTypeInfo.add({
+              'type': garment.type,
+              'quantity': garment.quantity,
+              'notes': garment.notes,
+              'rate': garment.rate,
+              'garment_type_info': {
+                'name': garment.type,
+                'display_name': garment.type,
+                'measurement_fields': [],
+                'measurement_labels': {},
+                'is_built_in': false,
+                'is_active': true,
+                'sort_order': 999,
+              },
+            });
+          }
+        }
+
+        final attachments = await _ordersDao.getAttachmentsForOrder(o.id);
+
         final payload = {
           'local_id': o.id,
           'order_number': o.orderNumber,
@@ -325,8 +432,19 @@ class SyncEngine {
           'total': cappedTotal,
           'paid': cappedPaid,
           'remaining': cappedRemaining,
-          'garments': [],
-          'attachments': [],
+          'garments': garmentsWithTypeInfo,
+          'attachments': attachments
+              .map(
+                (a) => {
+                  'file_name': a.fileName,
+                  'file_path': a.filePath,
+                  'mime_type': a.mimeType,
+                  'file_size': a.fileSize,
+                  'uploaded': a.uploaded,
+                  'remote_url': a.remoteUrl,
+                },
+              )
+              .toList(),
           'deleted': o.deleted,
           'created_at': o.createdAt.toIso8601String(),
           'updated_at': o.updatedAt.toIso8601String(),

@@ -12,7 +12,10 @@ class OrderNumberingService {
   Future<void> setCustomStartingNumber(int number) async {
     try {
       final currentYear = DateTime.now().year;
-      await SettingsService.setOrderStartCounterForYear(currentYear, number - 1);
+      await SettingsService.setOrderStartCounterForYear(
+        currentYear,
+        number - 1,
+      );
     } catch (e) {
       // Log error but don't throw - this is not critical
       print('Failed to set custom starting number: $e');
@@ -45,7 +48,7 @@ class OrderNumberingService {
   // Get highest counter for a given year from local DB (compatible with old and new formats)
   Future<int> _getLocalMaxForYear(int year) async {
     try {
-      final orders = await _ordersDao.getAllOrders();
+      final orders = await _ordersDao.getOrdersForYear(year);
       int maxNumber = 0;
       for (final order in orders) {
         final n = _extractCounter(order.orderNumber, year);

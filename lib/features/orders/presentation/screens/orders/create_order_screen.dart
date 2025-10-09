@@ -28,11 +28,6 @@ class CreateOrderScreen extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    DetailedLogger.ui(
-      'CreateOrderScreen built',
-      metadata: {'isEditMode': orderId != null, 'orderId': orderId},
-    );
-
     final formKey = useMemoized(() => GlobalKey<FormState>());
 
     // Controllers
@@ -120,6 +115,36 @@ class CreateOrderScreen extends HookConsumerWidget {
       );
     }
 
+    // Memoize static sections to prevent rebuilds
+    final customOrderNumberSection = useMemoized(
+      () => CustomOrderNumberField(
+        controller: customOrderNumberController,
+        focusNode: customOrderNumberFocusNode,
+        onFieldSubmitted: moveToCustomerName,
+      ),
+      [customOrderNumberController, customOrderNumberFocusNode],
+    );
+
+    final customerInfoSection = useMemoized(
+      () => CustomerInfoSection(
+        nameController: customerNameController,
+        phoneController: phoneController,
+        nameFocusNode: customerNameFocusNode,
+        phoneFocusNode: phoneFocusNode,
+        onNameSubmitted: moveToPhone,
+        onPhoneSubmitted: dismissKeyboardAndShowDeliveryDate,
+      ),
+      [customerNameController, phoneController],
+    );
+
+    final orderNotesSection = useMemoized(
+      () => OrderNotesField(
+        controller: notesController,
+        focusNode: notesFocusNode,
+      ),
+      [notesController, notesFocusNode],
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: Text(orderId != null ? 'Edit Order' : 'Create Order'),
@@ -149,21 +174,10 @@ class CreateOrderScreen extends HookConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                CustomOrderNumberField(
-                  controller: customOrderNumberController,
-                  focusNode: customOrderNumberFocusNode,
-                  onFieldSubmitted: moveToCustomerName,
-                ),
+                customOrderNumberSection,
                 const SizedBox(height: 20),
 
-                CustomerInfoSection(
-                  nameController: customerNameController,
-                  phoneController: phoneController,
-                  nameFocusNode: customerNameFocusNode,
-                  phoneFocusNode: phoneFocusNode,
-                  onNameSubmitted: moveToPhone,
-                  onPhoneSubmitted: dismissKeyboardAndShowDeliveryDate,
-                ),
+                customerInfoSection,
                 const SizedBox(height: 20),
 
                 DeliveryDateSelector(
@@ -225,10 +239,7 @@ class CreateOrderScreen extends HookConsumerWidget {
                 ),
                 const SizedBox(height: 20),
 
-                OrderNotesField(
-                  controller: notesController,
-                  focusNode: notesFocusNode,
-                ),
+                orderNotesSection,
                 const SizedBox(height: 20),
 
                 _buildAttachmentsSection(

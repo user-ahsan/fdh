@@ -322,11 +322,15 @@ class AppDrawer extends ConsumerWidget {
   }
 
   Future<bool> _defaultSyncFlow(BuildContext context, WidgetRef ref) async {
+    BuildContext? dialogContext;
     try {
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (context) => const Center(child: CircularProgressIndicator()),
+        builder: (ctx) {
+          dialogContext = ctx;
+          return const Center(child: CircularProgressIndicator());
+        },
       );
 
       ref.read(syncStatusProvider.notifier).state = 'syncing';
@@ -342,13 +346,19 @@ class AppDrawer extends ConsumerWidget {
         ref.read(lastSyncTimeProvider.notifier).state = DateTime.now();
       }
 
-      if (context.mounted) {
-        Navigator.of(context).pop();
+      // Close dialog using its own context
+      if (dialogContext != null && dialogContext!.mounted) {
+        Navigator.of(dialogContext!).pop();
+      } else if (Navigator.of(context, rootNavigator: true).canPop()) {
+        Navigator.of(context, rootNavigator: true).pop();
       }
       return result;
     } catch (e) {
-      if (context.mounted) {
-        Navigator.of(context).pop();
+      // Close dialog using its own context
+      if (dialogContext != null && dialogContext!.mounted) {
+        Navigator.of(dialogContext!).pop();
+      } else if (Navigator.of(context, rootNavigator: true).canPop()) {
+        Navigator.of(context, rootNavigator: true).pop();
       }
       ref.read(syncStatusProvider.notifier).state = 'failed';
       return false;

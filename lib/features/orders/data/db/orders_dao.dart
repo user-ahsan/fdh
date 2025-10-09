@@ -137,6 +137,35 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     return result;
   }
 
+  Future<List<Order>> getOrdersForYear(int year) async {
+    PerformanceLogger.startTiming('getOrdersForYear');
+    final likeYearNew = '$year-%';
+    final likeYearOld = 'DH-$year-%';
+    final result =
+        await (select(orders)
+              ..where(
+                (o) =>
+                    o.deleted.equals(false) &
+                    (o.orderNumber.like(likeYearNew) |
+                        o.orderNumber.like(likeYearOld)),
+              )
+              ..orderBy([
+                (t) => OrderingTerm(
+                  expression: t.orderNumber,
+                  mode: OrderingMode.desc,
+                ),
+              ])
+              ..limit(100))
+            .get();
+    PerformanceLogger.logDatabaseOperation(
+      'getOrdersForYear',
+      PerformanceLogger.endTiming('getOrdersForYear'),
+      table: 'orders',
+      rowCount: result.length,
+    );
+    return result;
+  }
+
   Future<List<Garment>> getGarmentsByType(String garmentTypeId) async {
     return await (select(
       garments,

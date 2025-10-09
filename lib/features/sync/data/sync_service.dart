@@ -392,10 +392,9 @@ class SyncService {
         payload.remove('local_id');
       }
 
-      // Only include remote_id if it's a valid UUID (Supabase expects UUID type)
-      if (order.remoteId != null && _looksLikeUuid(order.remoteId)) {
-        payload['remote_id'] = order.remoteId;
-      }
+      // Do NOT send remote_id to RPC - it will be handled by the RPC function itself
+      // The RPC function casts it properly when reading from the payload
+      // Sending it as text causes "column remote_id is of type uuid but expression is of type text" error
 
       // Step 1: Try RPC-based upsert (server-side idempotency) only for uuid local ids
       String? serverOrderId;
@@ -597,6 +596,26 @@ class SyncService {
         return await operation().timeout(timeout);
       } catch (e) {
         lastException = e is Exception ? e : Exception(e.toString());
+
+        // Fail fast for schema/type errors (don't retry these)
+        if (e is PostgrestException) {
+          final code = e.code;
+          // 42804 = type mismatch, 42P01 = table doesn't exist, 42703 = column doesn't exist
+          // These are schema errors that won't be fixed by retrying
+          if (code == '42804' ||
+              code == '42P01' ||
+              code == '42703' ||
+              code == '42P07') {
+            ErrorHandlingService.handleError(
+              'Schema error detected (code $code), failing immediately without retry: ${e.message}',
+              exception: e,
+              type: ErrorType.sync,
+              context: context ?? 'SyncService._retryWithBackoff',
+              metadata: {'errorCode': code, 'message': e.message},
+            );
+            rethrow;
+          }
+        }
 
         if (attempt == retries) {
           // Final attempt failed

@@ -506,8 +506,9 @@ class TabbedHomeScreen extends HookConsumerWidget {
       ref.read(syncStatusProvider.notifier).state = 'synced';
       ref.read(lastSyncTimeProvider.notifier).state = DateTime.now();
 
-      if (context.mounted) {
-        Navigator.of(context).pop();
+      if (context.mounted &&
+          Navigator.of(context, rootNavigator: true).canPop()) {
+        Navigator.of(context, rootNavigator: true).pop();
       }
 
       if (context.mounted) {
@@ -519,8 +520,9 @@ class TabbedHomeScreen extends HookConsumerWidget {
         );
       }
     } catch (e) {
-      if (context.mounted) {
-        Navigator.of(context).pop();
+      if (context.mounted &&
+          Navigator.of(context, rootNavigator: true).canPop()) {
+        Navigator.of(context, rootNavigator: true).pop();
       }
 
       ref.read(syncStatusProvider.notifier).state = 'failed';

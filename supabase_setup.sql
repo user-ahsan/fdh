@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
   garments JSONB DEFAULT '[]'::jsonb,
   attachments JSONB DEFAULT '[]'::jsonb,
   sync_status TEXT NOT NULL DEFAULT 'pending' CHECK (sync_status IN ('pending', 'synced', 'error')),
-  remote_id TEXT,
+  remote_id UUID,
   deleted BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -247,7 +247,11 @@ BEGIN
     COALESCE(payload->'garments', '[]'::jsonb),
     COALESCE(payload->'attachments', '[]'::jsonb),
     COALESCE(payload->>'sync_status', 'pending'),
-    payload->>'remote_id',
+    CASE 
+      WHEN payload->>'remote_id' IS NOT NULL AND payload->>'remote_id' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+      THEN (payload->>'remote_id')::uuid
+      ELSE NULL
+    END,
     COALESCE((payload->>'deleted')::boolean, false),
     auth.uid(),
     COALESCE((payload->>'created_at')::timestamptz, NOW()),
@@ -268,7 +272,7 @@ BEGIN
     garments = EXCLUDED.garments,
     attachments = EXCLUDED.attachments,
     sync_status = EXCLUDED.sync_status,
-    remote_id = EXCLUDED.remote_id,
+    remote_id = COALESCE(EXCLUDED.remote_id, orders.remote_id),
     deleted = EXCLUDED.deleted,
     updated_at = NOW()
   RETURNING orders.id, orders.updated_at INTO order_id, updated_at_val;

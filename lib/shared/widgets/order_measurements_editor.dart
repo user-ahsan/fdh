@@ -25,14 +25,6 @@ class OrderMeasurementsEditor extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    DetailedLogger.ui(
-      'OrderMeasurementsEditor built',
-      metadata: {
-        'initialMeasurementsCount': initialMeasurements.length,
-        'hasExternalFocusNodes': externalFocusNodes != null,
-      },
-    );
-
     // Store controllers and focus nodes in ref to prevent rebuilds
     final controllers = useRef<Map<String, TextEditingController>>({});
     final focusNodes = useRef<Map<String, FocusNode>>({});

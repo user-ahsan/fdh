@@ -25,9 +25,18 @@ class ConnectivityService {
   static Timer? _debounce;
   static bool _syncInProgress = false;
   static DateTime? _lastSyncAt;
+  static bool _initializationInProgress = false;
+  static bool _hasBeenInitialized = false;
   static final StreamController<bool> _connectionController =
       StreamController<bool>.broadcast();
   static Stream<bool> get connectionStream => _connectionController.stream;
+
+  static String? _lastErrorMessage;
+  static String? _lastErrorCode;
+  static DateTime? _lastErrorTime;
+  static final StreamController<ConnectionError?> _errorController =
+      StreamController<ConnectionError?>.broadcast();
+  static Stream<ConnectionError?> get errorStream => _errorController.stream;
 
   static ConnectivityResult? _lastConnectivityResult;
   static final StreamController<NetworkTypeChange>
@@ -41,44 +50,85 @@ class ConnectivityService {
   static BandwidthEstimate? _cachedBandwidth;
   static DateTime? _lastBandwidthCheck;
 
-  static Future<void> initialize() async {
+  static Future<void> initialize({bool forceCheck = false}) async {
+    if (_initializationInProgress) {
+      return;
+    }
+
+    if (_hasBeenInitialized && !forceCheck) {
+      return;
+    }
+
+    _initializationInProgress = true;
+
     try {
       PerformanceLogger.startTiming('Connectivity.initialize');
       PerformanceLogger.startTiming('Connectivity.checkInitial');
 
-      _isConnected = true;
-      _lastConnectionTime = DateTime.now();
-      _connectionController.add(_isConnected);
+      if (!forceCheck) {
+        // Fast startup: assume online first
+        _isConnected = true;
+        _lastConnectionTime = DateTime.now();
+        _connectionController.add(_isConnected);
 
-      PerformanceLogger.endTiming(
-        'Connectivity.checkInitial',
-        context: 'assumed online',
-      );
+        PerformanceLogger.endTiming(
+          'Connectivity.checkInitial',
+          context: 'assumed online',
+        );
 
-      Future.microtask(() async {
+        // Check in background
+        Future.microtask(() async {
+          try {
+            final initialResult = await Connectivity()
+                .checkConnectivity()
+                .timeout(const Duration(milliseconds: 500));
+            final wasConnected = _isConnected;
+            _isConnected = initialResult != ConnectivityResult.none;
+
+            if (!_isConnected) {
+              _reachabilityOk = await _probeReachability();
+              if (_reachabilityOk) {
+                _isConnected = true;
+              }
+            }
+
+            if (wasConnected != _isConnected) {
+              _lastConnectionTime = _isConnected ? DateTime.now() : null;
+              _connectionController.add(_isConnected);
+            }
+          } catch (_) {
+            _isConnected = true;
+            _connectionController.add(_isConnected);
+          }
+        });
+      } else {
+        // Forced check (e.g., retry button): actually verify connection
         try {
           final initialResult = await Connectivity()
               .checkConnectivity()
-              .timeout(const Duration(milliseconds: 500));
-          final wasConnected = _isConnected;
+              .timeout(const Duration(seconds: 3));
           _isConnected = initialResult != ConnectivityResult.none;
 
-          if (!_isConnected) {
-            _reachabilityOk = await _probeReachability();
-            if (_reachabilityOk) {
-              _isConnected = true;
-            }
-          }
+          // Always probe reachability on force check
+          _reachabilityOk = await _probeReachability();
+          _isConnected = _isConnected && _reachabilityOk;
 
-          if (wasConnected != _isConnected) {
-            _lastConnectionTime = _isConnected ? DateTime.now() : null;
-            _connectionController.add(_isConnected);
-          }
-        } catch (_) {
-          _isConnected = true;
+          _lastConnectionTime = _isConnected ? DateTime.now() : null;
           _connectionController.add(_isConnected);
+
+          PerformanceLogger.endTiming(
+            'Connectivity.checkInitial',
+            context: _isConnected ? 'verified online' : 'verified offline',
+          );
+        } catch (e) {
+          _isConnected = false;
+          _connectionController.add(_isConnected);
+          PerformanceLogger.endTiming(
+            'Connectivity.checkInitial',
+            context: 'check failed: $e',
+          );
         }
-      });
+      }
 
       try {
         // Check if we're on a platform that supports EventChannel for connectivity
@@ -138,6 +188,7 @@ class ConnectivityService {
       }
 
       _startPeriodicSync();
+      _hasBeenInitialized = true;
       PerformanceLogger.endTiming(
         'Connectivity.initialize',
         context: 'completed',
@@ -146,10 +197,13 @@ class ConnectivityService {
       _isConnected = true;
       _lastConnectionTime = DateTime.now();
       _startPeriodicSync();
+      _hasBeenInitialized = true;
       PerformanceLogger.endTiming(
         'Connectivity.initialize',
         context: 'error fallback',
       );
+    } finally {
+      _initializationInProgress = false;
     }
   }
 
@@ -213,24 +267,131 @@ class ConnectivityService {
   }
 
   static Future<bool> _probeReachability() async {
-    // Use a much shorter timeout and make it non-blocking
     try {
-      // Use a simple HEAD request equivalent for faster checking
       await Supabase.instance.client
           .from('orders')
           .select('id')
           .limit(1)
           .maybeSingle()
-          .timeout(const Duration(milliseconds: 300)); // Reduced timeout
+          .timeout(const Duration(seconds: 3));
+
+      _lastErrorMessage = null;
+      _lastErrorCode = null;
+      _lastErrorTime = null;
+      _errorController.add(null);
       return true;
-    } catch (_) {
+    } catch (e) {
+      final errorMsg = e.toString();
+      String errorCode = 'UNKNOWN_ERROR';
+      String userMessage = 'Connection test failed';
+
+      if (errorMsg.contains('TimeoutException')) {
+        errorCode = 'TIMEOUT';
+        userMessage = 'Connection timeout - Server not responding';
+      } else if (errorMsg.contains('SocketException')) {
+        errorCode = 'NO_NETWORK';
+        userMessage = 'No network connection - Check internet';
+      } else if (errorMsg.contains('Invalid API key') ||
+          errorMsg.contains('JWT')) {
+        errorCode = 'AUTH_ERROR';
+        userMessage = 'Authentication error - Invalid API key';
+      } else if (errorMsg.contains('Failed host lookup')) {
+        errorCode = 'DNS_ERROR';
+        userMessage = 'DNS lookup failed - Check internet connection';
+      } else if (errorMsg.contains('Connection refused')) {
+        errorCode = 'CONNECTION_REFUSED';
+        userMessage = 'Server connection refused';
+      } else if (errorMsg.contains('SSL') || errorMsg.contains('TLS')) {
+        errorCode = 'SSL_ERROR';
+        userMessage = 'SSL/TLS connection error';
+      } else if (e is PostgrestException) {
+        errorCode = 'DATABASE_ERROR';
+        userMessage = 'Database error: ${e.message}';
+      }
+
       try {
-        // Fallback to auth check with shorter timeout
         await Supabase.instance.client.auth.getUser().timeout(
-          const Duration(milliseconds: 300),
+          const Duration(seconds: 3),
         );
+
+        _lastErrorMessage = null;
+        _lastErrorCode = null;
+        _lastErrorTime = null;
+        _errorController.add(null);
         return true;
-      } catch (_) {
+      } catch (authError) {
+        final authErrorMsg = authError.toString();
+
+        if (authErrorMsg.contains('TimeoutException')) {
+          errorCode = 'AUTH_TIMEOUT';
+          userMessage = 'Authentication timeout - Server not responding';
+        } else if (authErrorMsg.contains('No current user') ||
+            authErrorMsg.contains('not authenticated') ||
+            authErrorMsg.contains('401')) {
+          errorCode = 'NOT_AUTHENTICATED';
+          userMessage = 'Ready to connect - Please log in';
+
+          _lastErrorMessage = userMessage;
+          _lastErrorCode = errorCode;
+          _lastErrorTime = DateTime.now();
+          _errorController.add(
+            ConnectionError(
+              message: userMessage,
+              code: errorCode,
+              timestamp: DateTime.now(),
+              technicalDetails:
+                  'Primary: $errorMsg\nAuth fallback: $authErrorMsg',
+            ),
+          );
+
+          return true;
+        } else if (authErrorMsg.contains('Invalid token') ||
+            authErrorMsg.contains('JWT expired')) {
+          errorCode = 'TOKEN_EXPIRED';
+          userMessage = 'Session expired - Please log in again';
+
+          _lastErrorMessage = userMessage;
+          _lastErrorCode = errorCode;
+          _lastErrorTime = DateTime.now();
+          _errorController.add(
+            ConnectionError(
+              message: userMessage,
+              code: errorCode,
+              timestamp: DateTime.now(),
+              technicalDetails:
+                  'Primary: $errorMsg\nAuth fallback: $authErrorMsg',
+            ),
+          );
+
+          return true;
+        }
+
+        _lastErrorMessage = userMessage;
+        _lastErrorCode = errorCode;
+        _lastErrorTime = DateTime.now();
+
+        _errorController.add(
+          ConnectionError(
+            message: userMessage,
+            code: errorCode,
+            timestamp: DateTime.now(),
+            technicalDetails:
+                'Primary: $errorMsg\nAuth fallback: $authErrorMsg',
+          ),
+        );
+
+        ErrorHandlingService.handleError(
+          'Reachability probe failed: $userMessage',
+          exception: authError,
+          type: ErrorType.network,
+          context: 'ConnectivityService._probeReachability',
+          metadata: {
+            'error_code': errorCode,
+            'primary_error': errorMsg,
+            'auth_error': authErrorMsg,
+          },
+        );
+
         return false;
       }
     }
@@ -411,6 +572,11 @@ class ConnectivityService {
   // Get connectivity status
   static bool get isConnected => _isConnected;
 
+  // Get last error information
+  static String? get lastErrorMessage => _lastErrorMessage;
+  static String? get lastErrorCode => _lastErrorCode;
+  static DateTime? get lastErrorTime => _lastErrorTime;
+
   // Get connection duration
   static Duration? get connectionDuration {
     if (!_isConnected || _lastConnectionTime == null) return null;
@@ -497,6 +663,7 @@ class ConnectivityService {
     _stopPollingConnectivity();
     _connectionController.close();
     _networkTypeChangeController.close();
+    _errorController.close();
   }
 
   static Future<NetworkQuality> detectNetworkQuality({
@@ -582,6 +749,21 @@ class ConnectivityService {
     }
     return true;
   }
+}
+
+// Connection error class
+class ConnectionError {
+  final String message;
+  final String code;
+  final DateTime timestamp;
+  final String? technicalDetails;
+
+  ConnectionError({
+    required this.message,
+    required this.code,
+    required this.timestamp,
+    this.technicalDetails,
+  });
 }
 
 // Connection quality enum

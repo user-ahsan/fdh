@@ -103,22 +103,19 @@ class _DulhaHouseAppState extends ConsumerState<DulhaHouseApp>
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: CrossPlatformConnectivityWidget(
-        child: Consumer(
-          builder: (context, ref, child) {
-            final theme = ref.watch(themeProvider);
-            return MaterialApp(
-              title: 'DulhaHouse Order Management',
-              theme: theme,
-              home: const CrossPlatformErrorBoundary(child: AuthWrapper()),
-              debugShowCheckedModeBanner: false,
-              navigatorObservers: [LoggingNavigatorObserver()],
-            );
-          },
-        ),
-      ),
+    return Consumer(
+      builder: (context, ref, child) {
+        final theme = ref.watch(themeProvider);
+        return MaterialApp(
+          title: 'DulhaHouse Order Management',
+          theme: theme,
+          home: const CrossPlatformConnectivityWidget(
+            child: CrossPlatformErrorBoundary(child: AuthWrapper()),
+          ),
+          debugShowCheckedModeBanner: false,
+          navigatorObservers: [LoggingNavigatorObserver()],
+        );
+      },
     );
   }
 }

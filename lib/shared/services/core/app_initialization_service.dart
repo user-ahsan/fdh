@@ -35,51 +35,43 @@ class AppInitializationService {
         return;
       }
 
-      final syncFutures = <Future<void>>[];
+      PerformanceLogger.startTiming('AppInitialization.settingsSync');
+      try {
+        await SettingsService.pullFromRemote();
+        PerformanceLogger.endTiming('AppInitialization.settingsSync');
+      } catch (e) {
+        PerformanceLogger.endTiming(
+          'AppInitialization.settingsSync',
+          context: 'failed',
+        );
+        ErrorHandlingService.handleError(
+          'Settings sync failed: $e',
+          exception: e,
+          type: ErrorType.sync,
+          context: 'AppInitializationService.initialize.settingsSync',
+        );
+      }
 
-      syncFutures.add(
-        Future(() async {
-          PerformanceLogger.startTiming('AppInitialization.settingsSync');
-          await SettingsService.pullFromRemote();
-          PerformanceLogger.endTiming('AppInitialization.settingsSync');
-        }).catchError((e) {
-          PerformanceLogger.endTiming(
-            'AppInitialization.settingsSync',
-            context: 'failed',
-          );
-          ErrorHandlingService.handleError(
-            'Settings sync failed: $e',
-            exception: e,
-            type: ErrorType.sync,
-            context: 'AppInitializationService.initialize.settingsSync',
-          );
-        }),
-      );
-
-      syncFutures.add(
-        Future(() async {
-          PerformanceLogger.startTiming('AppInitialization.dataSync');
-          final engine = SyncEngine(
-            database: _database,
-            client: Supabase.instance.client,
-          );
-          await engine.syncAll();
-          PerformanceLogger.endTiming('AppInitialization.dataSync');
-        }).catchError((e) {
-          PerformanceLogger.endTiming(
-            'AppInitialization.dataSync',
-            context: 'failed',
-          );
-          ErrorHandlingService.handleError(
-            'Background sync failed: $e',
-            exception: e,
-            type: ErrorType.sync,
-            context: 'AppInitializationService.initialize',
-          );
-        }),
-      );
-
-      await Future.wait(syncFutures, eagerError: false);
+      PerformanceLogger.startTiming('AppInitialization.dataSync');
+      try {
+        final engine = SyncEngine(
+          database: _database,
+          client: Supabase.instance.client,
+        );
+        await engine.syncAll();
+        PerformanceLogger.endTiming('AppInitialization.dataSync');
+      } catch (e) {
+        PerformanceLogger.endTiming(
+          'AppInitialization.dataSync',
+          context: 'failed',
+        );
+        ErrorHandlingService.handleError(
+          'Background sync failed: $e',
+          exception: e,
+          type: ErrorType.sync,
+          context: 'AppInitializationService.initialize',
+        );
+      }
       PerformanceLogger.endTiming(
         'AppInitialization.total',
         context: 'completed',

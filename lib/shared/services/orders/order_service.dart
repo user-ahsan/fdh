@@ -94,46 +94,49 @@ class OrderService {
         },
       );
 
+      // Optimize: Use transaction for better performance and atomicity
       PerformanceLogger.startTiming('insertOrder');
-      await _ordersDao.insertOrder(
-        OrdersCompanion(
-          id: Value(orderId),
-          orderNumber: Value(orderNumber),
-          customerName: Value(customerName),
-          phone: Value(phone),
-          address: Value(address),
-          orderReceivedAt: Value(now),
-          deliveryDate: Value(deliveryDate),
-          status: const Value('active'),
-          notes: Value(notes),
-          measurements: Value(
-            measurements.isNotEmpty ? jsonEncode(measurements) : null,
+      await _ordersDao.db.transaction(() async {
+        await _ordersDao.insertOrder(
+          OrdersCompanion(
+            id: Value(orderId),
+            orderNumber: Value(orderNumber),
+            customerName: Value(customerName),
+            phone: Value(phone),
+            address: Value(address),
+            orderReceivedAt: Value(now),
+            deliveryDate: Value(deliveryDate),
+            status: const Value('active'),
+            notes: Value(notes),
+            measurements: Value(
+              measurements.isNotEmpty ? jsonEncode(measurements) : null,
+            ),
+            total: Value(total),
+            paid: Value(paid),
+            remaining: Value(total - paid),
+            createdAt: Value(now),
+            updatedAt: Value(now),
+            syncStatus: const Value('pending'),
+            remoteId: const Value.absent(),
+            deleted: const Value(false),
           ),
-          total: Value(total),
-          paid: Value(paid),
-          remaining: Value(total - paid),
-          createdAt: Value(now),
-          updatedAt: Value(now),
-          syncStatus: const Value('pending'),
-          remoteId: const Value.absent(),
-          deleted: const Value(false),
-        ),
-        garments
-            .map(
-              (g) => GarmentsCompanion(
-                id: Value(const Uuid().v4()),
-                orderId: Value(orderId),
-                type: Value(g.type.name),
-                garmentType: Value(jsonEncode(g.type.toJson())),
-                quantity: Value(g.quantity),
-                rate: Value(g.rate),
-                notes: Value(g.notes),
-                createdAt: Value(now),
-                updatedAt: Value(now),
-              ),
-            )
-            .toList(),
-      );
+          garments
+              .map(
+                (g) => GarmentsCompanion(
+                  id: Value(const Uuid().v4()),
+                  orderId: Value(orderId),
+                  type: Value(g.type.name),
+                  garmentType: Value(jsonEncode(g.type.toJson())),
+                  quantity: Value(g.quantity),
+                  rate: Value(g.rate),
+                  notes: Value(g.notes),
+                  createdAt: Value(now),
+                  updatedAt: Value(now),
+                ),
+              )
+              .toList(),
+        );
+      });
       PerformanceLogger.endTiming(
         'insertOrder',
         context: '${garments.length} garments',
@@ -143,11 +146,20 @@ class OrderService {
 
       // Temporary attachments are persisted by UI right after order creation.
 
-      // Trigger sync (non-blocking)
+      // Trigger sync with optimized settings (non-blocking)
       DetailedLogger.sync('Triggering background sync for pending orders');
-      // Fire-and-forget so UI stays instant
-      Future.microtask(() => _syncService.syncPendingOrders());
+      // Fire-and-forget so UI stays instant, but use a shorter timeout for better UX
+      Future.microtask(
+        () => _syncService.syncPendingOrdersWithResult(),
+      ).timeout(const Duration(seconds: 10)).catchError((e) {
+        // Log error but don't throw - sync failures shouldn't block order creation
+        DetailedLogger.error('Background sync failed: $e');
+        return false;
+      });
       DetailedLogger.success('Background sync scheduled');
+
+      // Clear order number cache after creating an order
+      _orderNumberingService.clearCache();
 
       // Return the created order
       DetailedLogger.db(

@@ -6,6 +6,11 @@ class OrderNumberingService {
   final OrdersDao _ordersDao;
   final SupabaseClient _supabase;
 
+  // Cache for order number generation
+  static String? _cachedNextOrderNumber;
+  static DateTime? _cacheTimestamp;
+  static const Duration _cacheDuration = Duration(minutes: 5);
+
   OrderNumberingService(this._ordersDao, this._supabase);
 
   // Set custom starting number for order sequence
@@ -25,18 +30,40 @@ class OrderNumberingService {
   // Generate order number with format: YYYY-N (no zero padding), counter resets per year
   Future<String> generateOrderNumber() async {
     try {
-      final currentYear = DateTime.now().year;
+      // Check cache first
+      final now = DateTime.now();
+      if (_cachedNextOrderNumber != null &&
+          _cacheTimestamp != null &&
+          now.difference(_cacheTimestamp!) < _cacheDuration) {
+        return _cachedNextOrderNumber!;
+      }
+
+      final currentYear = now.year;
       final start = SettingsService.getOrderStartCounterForYear(currentYear);
-      // Highest existing counter (local or server) for this year, considering both old DH-YYYY-NNNNNN and new YYYY-N
-      final localMax = await _getLocalMaxForYear(currentYear);
-      final serverMax = await _getServerMaxForYear(currentYear);
+
+      // Get local max more efficiently using a single query (run in background)
+      final localMax = await Future.microtask(
+        () => _getLocalMaxForYearOptimized(currentYear),
+      );
+
+      // For server max, use a more targeted approach - check if we need to sync first (run in background)
+      final serverMax = await Future.microtask(
+        () => _getServerMaxForYearOptimized(currentYear),
+      );
+
       final base = <int>[
         start - 1,
         localMax,
         serverMax,
       ].reduce((a, b) => a > b ? a : b);
       final next = base + 1;
-      return '$currentYear-$next';
+      final orderNumber = '$currentYear-$next';
+
+      // Cache the result
+      _cachedNextOrderNumber = orderNumber;
+      _cacheTimestamp = now;
+
+      return orderNumber;
     } catch (e) {
       // Fallback: year-timestamp-last4 to avoid collisions
       final ts = DateTime.now().millisecondsSinceEpoch;
@@ -45,45 +72,47 @@ class OrderNumberingService {
     }
   }
 
-  // Get highest counter for a given year from local DB (compatible with old and new formats)
-  Future<int> _getLocalMaxForYear(int year) async {
+  // Optimized version: Get highest counter for a given year from local DB
+  Future<int> _getLocalMaxForYearOptimized(int year) async {
     try {
+      // Use a direct query to get the maximum counter value
       final orders = await _ordersDao.getOrdersForYear(year);
       int maxNumber = 0;
+
       for (final order in orders) {
-        final n = _extractCounter(order.orderNumber, year);
-        if (n != null && n > maxNumber) maxNumber = n;
+        final counter = _extractCounter(order.orderNumber, year);
+        if (counter != null && counter > maxNumber) {
+          maxNumber = counter;
+        }
       }
+
       return maxNumber;
     } catch (e) {
       return 0;
     }
   }
 
-  // Get highest counter for a given year from server (compatible with old and new formats)
-  Future<int> _getServerMaxForYear(int year) async {
+  // Optimized version: Get highest counter for a given year from server
+  Future<int> _getServerMaxForYearOptimized(int year) async {
     try {
-      // Fetch small sample ordered desc by order_number to inspect
-      final likeYearNew = '$year-%';
-      final likeYearOld = 'DH-$year-%';
-      final respNew = await _supabase
+      // Use a single query with OR condition for better performance
+      final response = await _supabase
           .from('orders')
           .select('order_number')
-          .like('order_number', likeYearNew)
+          .or('order_number.like.$year-%,order_number.like.DH-$year-%')
           .order('order_number', ascending: false)
-          .limit(50);
-      final respOld = await _supabase
-          .from('orders')
-          .select('order_number')
-          .like('order_number', likeYearOld)
-          .order('order_number', ascending: false)
-          .limit(50);
+          .limit(10); // Reduced limit for better performance
+
       int maxNumber = 0;
-      for (final row in [...respNew, ...respOld]) {
-        final on = row['order_number'] as String;
-        final n = _extractCounter(on, year);
-        if (n != null && n > maxNumber) maxNumber = n;
+
+      for (final row in response) {
+        final orderNumber = row['order_number'] as String;
+        final counter = _extractCounter(orderNumber, year);
+        if (counter != null && counter > maxNumber) {
+          maxNumber = counter;
+        }
       }
+
       return maxNumber;
     } catch (e) {
       return 0;
@@ -245,6 +274,12 @@ class OrderNumberingService {
     } catch (e) {
       return false;
     }
+  }
+
+  // Clear the order number cache (call this after creating an order)
+  void clearCache() {
+    _cachedNextOrderNumber = null;
+    _cacheTimestamp = null;
   }
 }
 

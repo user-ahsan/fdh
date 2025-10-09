@@ -143,3 +143,24 @@ class HeaderCells extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+// Network operations queue table
+class NetworkOperationsQueue extends Table {
+  TextColumn get id => text()();
+  TextColumn get operationType => text()();
+  TextColumn get entityId => text()();
+  TextColumn get status => text().withDefault(const Constant('queued'))();
+  IntColumn get priority => integer().withDefault(const Constant(2))();
+  IntColumn get retryCount => integer().withDefault(const Constant(0))();
+  IntColumn get maxRetries => integer().withDefault(const Constant(5))();
+  IntColumn get progressBytes => integer().nullable()();
+  IntColumn get totalBytes => integer().nullable()();
+  TextColumn get errorMessage => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get lastAttemptAt => dateTime().nullable()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+  TextColumn get metadata => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

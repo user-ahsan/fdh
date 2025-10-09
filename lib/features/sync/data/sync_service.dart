@@ -17,6 +17,10 @@ class SyncService {
   final ImageAttachmentService _imageAttachmentService;
   bool _isSyncing = false; // prevent overlapping syncs
 
+  // Cache for online status checks
+  static bool? _cachedOnlineStatus;
+  static DateTime? _lastOnlineCheck;
+
   bool _looksLikeUuid(String? value) {
     if (value == null) return false;
     final v = value.toLowerCase();
@@ -407,6 +411,12 @@ class SyncService {
       // Do NOT send remote_id to RPC - it will be handled by the RPC function itself
       // The RPC function casts it properly when reading from the payload
       // Sending it as text causes "column remote_id is of type uuid but expression is of type text" error
+      payload.remove('remote_id');
+
+      // Also remove remote_id from REST payload if it's not a valid UUID
+      if (order.remoteId != null && !_looksLikeUuid(order.remoteId!)) {
+        payload.remove('remote_id');
+      }
 
       // Step 1: Try RPC-based upsert (server-side idempotency) only for uuid local ids
       String? serverOrderId;
@@ -566,9 +576,19 @@ class SyncService {
 
   Future<bool> isOnline() async {
     try {
+      // Check cache first (valid for 30 seconds)
+      final now = DateTime.now();
+      if (_cachedOnlineStatus != null &&
+          _lastOnlineCheck != null &&
+          now.difference(_lastOnlineCheck!) < const Duration(seconds: 30)) {
+        return _cachedOnlineStatus!;
+      }
+
       // Check authentication first
       final session = Supabase.instance.client.auth.currentSession;
       if (session == null) {
+        _cachedOnlineStatus = false;
+        _lastOnlineCheck = now;
         return false; // Not authenticated, so not "online" for sync purposes
       }
 
@@ -577,9 +597,15 @@ class SyncService {
           .from('orders')
           .select('id')
           .eq('owner', session.user.id)
-          .limit(1);
+          .limit(1)
+          .timeout(const Duration(milliseconds: 1000)); // Reduced timeout
+
+      _cachedOnlineStatus = true;
+      _lastOnlineCheck = now;
       return true;
     } catch (e) {
+      _cachedOnlineStatus = false;
+      _lastOnlineCheck = DateTime.now();
       return false;
     }
   }

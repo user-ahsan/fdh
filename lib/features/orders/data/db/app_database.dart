@@ -18,6 +18,7 @@ part 'app_database.g.dart';
     SyncLogs,
     HeaderTemplates,
     HeaderCells,
+    NetworkOperationsQueue,
   ],
   daos: [OrdersDao, HeaderDao],
 )
@@ -27,7 +28,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase._internal() : super(openConnection());
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -176,6 +177,11 @@ class AppDatabase extends _$AppDatabase {
           );
         }
       }
+      if (from < 10) {
+        // Add network operations queue table for resilient sync
+        // Note: Run 'dart run build_runner build' to generate the code
+        await m.createTable($NetworkOperationsQueueTable(attachedDatabase));
+      }
     },
     beforeOpen: (details) async {
       Future.microtask(() async {
@@ -193,22 +199,6 @@ class AppDatabase extends _$AppDatabase {
   static Future<void> ensureInitialized() async {
     PerformanceLogger.startTiming('Database.initialize');
     _instance ??= AppDatabase._internal();
-
-    Future.microtask(() async {
-      try {
-        PerformanceLogger.startTiming('Database.selfHealMigrations');
-        await _instance!._runSelfHealMigrations();
-        PerformanceLogger.endTiming('Database.selfHealMigrations');
-      } catch (e) {
-        PerformanceLogger.endTiming(
-          'Database.selfHealMigrations',
-          context: 'deferred',
-        );
-        if (kDebugMode) {
-          print('Self-heal migrations deferred: $e');
-        }
-      }
-    });
     PerformanceLogger.endTiming('Database.initialize');
   }
 
@@ -250,122 +240,148 @@ class AppDatabase extends _$AppDatabase {
       final prefs = await SharedPreferences.getInstance();
       final cachedVersion = prefs.getInt('_db_schema_version_cached');
       final migrationsDone = prefs.getBool('_db_self_heal_done') ?? false;
+      final lastCheck = prefs.getInt('_db_last_heal_check');
+      final now = DateTime.now().millisecondsSinceEpoch;
 
-      if (cachedVersion == schemaVersion && migrationsDone) {
+      if (cachedVersion == schemaVersion &&
+          migrationsDone &&
+          lastCheck != null &&
+          (now - lastCheck) < const Duration(hours: 24).inMilliseconds) {
         return;
       }
 
       await _performSelfHealMigrations(prefs);
+      await prefs.setInt('_db_last_heal_check', now);
     } catch (_) {}
   }
 
   Future<void> _performSelfHealMigrations(SharedPreferences prefs) async {
     try {
-      final info = await customSelect('PRAGMA table_info(garments)').get();
-      final existingColumns = info
-          .map((r) => (r.data['name'] as String).toLowerCase())
-          .toSet();
+      final tables = ['garments', 'orders', 'attachments'];
+      final allColumnInfo = <String, Set<String>>{};
 
-      if (!existingColumns.contains('created_at')) {
-        await customStatement(
-          "ALTER TABLE garments ADD COLUMN created_at INTEGER",
-        );
-        await customStatement(
-          "UPDATE garments SET created_at = (strftime('%s','now') * 1000) WHERE created_at IS NULL",
-        );
-      }
-      if (!existingColumns.contains('updated_at')) {
-        await customStatement(
-          "ALTER TABLE garments ADD COLUMN updated_at INTEGER",
-        );
-        await customStatement(
-          "UPDATE garments SET updated_at = (strftime('%s','now') * 1000) WHERE updated_at IS NULL",
-        );
+      for (final table in tables) {
+        final info = await customSelect('PRAGMA table_info($table)').get();
+        allColumnInfo[table] = info
+            .map((r) => (r.data['name'] as String).toLowerCase())
+            .toSet();
       }
 
-      // Check orders table for measurements column
-      final ordersInfoSelfHeal = await customSelect(
-        'PRAGMA table_info(orders)',
-      ).get();
-      final ordersColumnsSelfHeal = ordersInfoSelfHeal
-          .map((r) => (r.data['name'] as String).toLowerCase())
-          .toSet();
+      final garmentsColumns = allColumnInfo['garments']!;
+      final ordersColumns = allColumnInfo['orders']!;
+      final attachmentColumns = allColumnInfo['attachments']!;
 
-      if (!ordersColumnsSelfHeal.contains('measurements')) {
-        await customStatement(
-          "ALTER TABLE orders ADD COLUMN measurements TEXT",
-        );
-      }
+      final migrations = <Future<void>>[];
 
-      // Check attachments table for new columns, add if missing
-      final attachmentInfo = await customSelect(
-        'PRAGMA table_info(attachments)',
-      ).get();
-      final attachmentColumns = attachmentInfo
-          .map((r) => (r.data['name'] as String).toLowerCase())
-          .toSet();
-
-      if (!attachmentColumns.contains('thumbnail_path')) {
-        await customStatement(
-          "ALTER TABLE attachments ADD COLUMN thumbnail_path TEXT",
+      if (!garmentsColumns.contains('created_at')) {
+        migrations.add(
+          customStatement(
+            "ALTER TABLE garments ADD COLUMN created_at INTEGER",
+          ).then(
+            (_) => customStatement(
+              "UPDATE garments SET created_at = (strftime('%s','now') * 1000) WHERE created_at IS NULL",
+            ),
+          ),
         );
       }
-      if (!attachmentColumns.contains('thumbnail_size')) {
-        await customStatement(
-          "ALTER TABLE attachments ADD COLUMN thumbnail_size INTEGER",
-        );
-      }
-      if (!attachmentColumns.contains('thumbnail_uploaded')) {
-        await customStatement(
-          "ALTER TABLE attachments ADD COLUMN thumbnail_uploaded INTEGER DEFAULT 0",
-        );
-      }
-      if (!attachmentColumns.contains('thumbnail_remote_url')) {
-        await customStatement(
-          "ALTER TABLE attachments ADD COLUMN thumbnail_remote_url TEXT",
-        );
-      }
-      if (!attachmentColumns.contains('sync_status')) {
-        await customStatement(
-          "ALTER TABLE attachments ADD COLUMN sync_status TEXT DEFAULT 'pending'",
-        );
-      }
-      if (!attachmentColumns.contains('error_message')) {
-        await customStatement(
-          "ALTER TABLE attachments ADD COLUMN error_message TEXT",
-        );
-      }
-      if (!attachmentColumns.contains('retry_count')) {
-        await customStatement(
-          "ALTER TABLE attachments ADD COLUMN retry_count INTEGER DEFAULT 0",
+      if (!garmentsColumns.contains('updated_at')) {
+        migrations.add(
+          customStatement(
+            "ALTER TABLE garments ADD COLUMN updated_at INTEGER",
+          ).then(
+            (_) => customStatement(
+              "UPDATE garments SET updated_at = (strftime('%s','now') * 1000) WHERE updated_at IS NULL",
+            ),
+          ),
         );
       }
 
-      // Check orders table for reminder columns, add if missing
-      final ordersInfo = await customSelect('PRAGMA table_info(orders)').get();
-      final ordersColumns = ordersInfo
-          .map((r) => (r.data['name'] as String).toLowerCase())
-          .toSet();
-
+      if (!ordersColumns.contains('measurements')) {
+        migrations.add(
+          customStatement("ALTER TABLE orders ADD COLUMN measurements TEXT"),
+        );
+      }
       if (!ordersColumns.contains('reminder_enabled')) {
-        await customStatement(
-          "ALTER TABLE orders ADD COLUMN reminder_enabled INTEGER DEFAULT 0",
+        migrations.add(
+          customStatement(
+            "ALTER TABLE orders ADD COLUMN reminder_enabled INTEGER DEFAULT 0",
+          ),
         );
       }
       if (!ordersColumns.contains('reminder_days_before_delivery')) {
-        await customStatement(
-          "ALTER TABLE orders ADD COLUMN reminder_days_before_delivery INTEGER DEFAULT 1",
+        migrations.add(
+          customStatement(
+            "ALTER TABLE orders ADD COLUMN reminder_days_before_delivery INTEGER DEFAULT 1",
+          ),
         );
       }
       if (!ordersColumns.contains('reminder_time')) {
-        await customStatement(
-          "ALTER TABLE orders ADD COLUMN reminder_time TEXT DEFAULT '12:00'",
+        migrations.add(
+          customStatement(
+            "ALTER TABLE orders ADD COLUMN reminder_time TEXT DEFAULT '12:00'",
+          ),
         );
       }
       if (!ordersColumns.contains('notification_id')) {
-        await customStatement(
-          "ALTER TABLE orders ADD COLUMN notification_id INTEGER",
+        migrations.add(
+          customStatement(
+            "ALTER TABLE orders ADD COLUMN notification_id INTEGER",
+          ),
         );
+      }
+
+      if (!attachmentColumns.contains('thumbnail_path')) {
+        migrations.add(
+          customStatement(
+            "ALTER TABLE attachments ADD COLUMN thumbnail_path TEXT",
+          ),
+        );
+      }
+      if (!attachmentColumns.contains('thumbnail_size')) {
+        migrations.add(
+          customStatement(
+            "ALTER TABLE attachments ADD COLUMN thumbnail_size INTEGER",
+          ),
+        );
+      }
+      if (!attachmentColumns.contains('thumbnail_uploaded')) {
+        migrations.add(
+          customStatement(
+            "ALTER TABLE attachments ADD COLUMN thumbnail_uploaded INTEGER DEFAULT 0",
+          ),
+        );
+      }
+      if (!attachmentColumns.contains('thumbnail_remote_url')) {
+        migrations.add(
+          customStatement(
+            "ALTER TABLE attachments ADD COLUMN thumbnail_remote_url TEXT",
+          ),
+        );
+      }
+      if (!attachmentColumns.contains('sync_status')) {
+        migrations.add(
+          customStatement(
+            "ALTER TABLE attachments ADD COLUMN sync_status TEXT DEFAULT 'pending'",
+          ),
+        );
+      }
+      if (!attachmentColumns.contains('error_message')) {
+        migrations.add(
+          customStatement(
+            "ALTER TABLE attachments ADD COLUMN error_message TEXT",
+          ),
+        );
+      }
+      if (!attachmentColumns.contains('retry_count')) {
+        migrations.add(
+          customStatement(
+            "ALTER TABLE attachments ADD COLUMN retry_count INTEGER DEFAULT 0",
+          ),
+        );
+      }
+
+      if (migrations.isNotEmpty) {
+        await Future.wait(migrations, eagerError: false);
       }
 
       await prefs.setInt('_db_schema_version_cached', schemaVersion);

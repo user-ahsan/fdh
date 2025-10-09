@@ -8,4 +8,6 @@ mixin _$OrdersDaoMixin on DatabaseAccessor<AppDatabase> {
   $GarmentsTable get garments => attachedDatabase.garments;
   $AttachmentsTable get attachments => attachedDatabase.attachments;
   $SyncLogsTable get syncLogs => attachedDatabase.syncLogs;
+  $NetworkOperationsQueueTable get networkOperationsQueue =>
+      attachedDatabase.networkOperationsQueue;
 }

@@ -79,26 +79,37 @@ class ReminderNotificationService {
       return null;
     }
 
-    final scheduledDateTime = TimezoneHelper.scheduleDateTimeFromDeliveryDate(
-      deliveryDate: order.deliveryDate,
-    );
+    try {
+      // Ensure the service is initialized before scheduling
+      if (!_initialized) {
+        await initialize();
+      }
 
-    if (!TimezoneHelper.isScheduledDateTimeInFuture(scheduledDateTime)) {
+      final scheduledDateTime = TimezoneHelper.scheduleDateTimeFromDeliveryDate(
+        deliveryDate: order.deliveryDate,
+      );
+
+      if (!TimezoneHelper.isScheduledDateTimeInFuture(scheduledDateTime)) {
+        return null;
+      }
+
+      final notificationId = order.id.hashCode.abs();
+
+      await _scheduleNotification(
+        id: notificationId,
+        title: 'Order Reminder',
+        body:
+            'Order ${order.orderNumber} for ${order.customerName} is due tomorrow (${_formatDate(order.deliveryDate)})',
+        scheduledDateTime: scheduledDateTime,
+        payload: order.id,
+      );
+
+      return notificationId;
+    } catch (e) {
+      // Log the error but don't throw - reminders are not critical
+      print('Failed to schedule order reminder: $e');
       return null;
     }
-
-    final notificationId = order.id.hashCode.abs();
-
-    await _scheduleNotification(
-      id: notificationId,
-      title: 'Order Reminder',
-      body:
-          'Order ${order.orderNumber} for ${order.customerName} is due tomorrow (${_formatDate(order.deliveryDate)})',
-      scheduledDateTime: scheduledDateTime,
-      payload: order.id,
-    );
-
-    return notificationId;
   }
 
   Future<void> _scheduleNotification({
@@ -128,29 +139,49 @@ class ReminderNotificationService {
       iOS: darwinDetails,
     );
 
-    await _flutterLocalNotificationsPlugin.zonedSchedule(
-      id,
-      title,
-      body,
-      scheduledDateTime,
-      notificationDetails,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      payload: payload,
-    );
+    // Use zonedSchedule for all platforms that support it
+    try {
+      await _flutterLocalNotificationsPlugin.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDateTime,
+        notificationDetails,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        payload: payload,
+      );
+    } catch (e) {
+      // Log the error but don't throw - reminders are not critical
+      print('Failed to schedule notification: $e');
+    }
   }
 
   Future<void> cancelOrderReminder(String orderId, int? notificationId) async {
-    if (notificationId == null) {
-      notificationId = orderId.hashCode.abs();
+    try {
+      if (!_initialized) {
+        await initialize();
+      }
+      if (notificationId == null) {
+        notificationId = orderId.hashCode.abs();
+      }
+      await _flutterLocalNotificationsPlugin.cancel(notificationId);
+    } catch (e) {
+      print('Failed to cancel order reminder: $e');
     }
-    await _flutterLocalNotificationsPlugin.cancel(notificationId);
   }
 
   Future<void> rescheduleOrderReminder(Order order) async {
-    await cancelOrderReminder(order.id, order.notificationId);
-    await scheduleOrderReminder(order);
+    try {
+      if (!_initialized) {
+        await initialize();
+      }
+      await cancelOrderReminder(order.id, order.notificationId);
+      await scheduleOrderReminder(order);
+    } catch (e) {
+      print('Failed to reschedule order reminder: $e');
+    }
   }
 
   Future<void> cancelAllNotifications() async {

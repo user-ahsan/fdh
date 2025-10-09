@@ -5484,6 +5484,845 @@ class HeaderCellsCompanion extends UpdateCompanion<HeaderCellEntity> {
   }
 }
 
+class $NetworkOperationsQueueTable extends NetworkOperationsQueue
+    with TableInfo<$NetworkOperationsQueueTable, NetworkOperationsQueueData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NetworkOperationsQueueTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _operationTypeMeta = const VerificationMeta(
+    'operationType',
+  );
+  @override
+  late final GeneratedColumn<String> operationType = GeneratedColumn<String>(
+    'operation_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('queued'),
+  );
+  static const VerificationMeta _priorityMeta = const VerificationMeta(
+    'priority',
+  );
+  @override
+  late final GeneratedColumn<int> priority = GeneratedColumn<int>(
+    'priority',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(2),
+  );
+  static const VerificationMeta _retryCountMeta = const VerificationMeta(
+    'retryCount',
+  );
+  @override
+  late final GeneratedColumn<int> retryCount = GeneratedColumn<int>(
+    'retry_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _maxRetriesMeta = const VerificationMeta(
+    'maxRetries',
+  );
+  @override
+  late final GeneratedColumn<int> maxRetries = GeneratedColumn<int>(
+    'max_retries',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(5),
+  );
+  static const VerificationMeta _progressBytesMeta = const VerificationMeta(
+    'progressBytes',
+  );
+  @override
+  late final GeneratedColumn<int> progressBytes = GeneratedColumn<int>(
+    'progress_bytes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _totalBytesMeta = const VerificationMeta(
+    'totalBytes',
+  );
+  @override
+  late final GeneratedColumn<int> totalBytes = GeneratedColumn<int>(
+    'total_bytes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _errorMessageMeta = const VerificationMeta(
+    'errorMessage',
+  );
+  @override
+  late final GeneratedColumn<String> errorMessage = GeneratedColumn<String>(
+    'error_message',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastAttemptAtMeta = const VerificationMeta(
+    'lastAttemptAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastAttemptAt =
+      GeneratedColumn<DateTime>(
+        'last_attempt_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _metadataMeta = const VerificationMeta(
+    'metadata',
+  );
+  @override
+  late final GeneratedColumn<String> metadata = GeneratedColumn<String>(
+    'metadata',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    operationType,
+    entityId,
+    status,
+    priority,
+    retryCount,
+    maxRetries,
+    progressBytes,
+    totalBytes,
+    errorMessage,
+    createdAt,
+    lastAttemptAt,
+    completedAt,
+    metadata,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'network_operations_queue';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NetworkOperationsQueueData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('operation_type')) {
+      context.handle(
+        _operationTypeMeta,
+        operationType.isAcceptableOrUnknown(
+          data['operation_type']!,
+          _operationTypeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_operationTypeMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('priority')) {
+      context.handle(
+        _priorityMeta,
+        priority.isAcceptableOrUnknown(data['priority']!, _priorityMeta),
+      );
+    }
+    if (data.containsKey('retry_count')) {
+      context.handle(
+        _retryCountMeta,
+        retryCount.isAcceptableOrUnknown(data['retry_count']!, _retryCountMeta),
+      );
+    }
+    if (data.containsKey('max_retries')) {
+      context.handle(
+        _maxRetriesMeta,
+        maxRetries.isAcceptableOrUnknown(data['max_retries']!, _maxRetriesMeta),
+      );
+    }
+    if (data.containsKey('progress_bytes')) {
+      context.handle(
+        _progressBytesMeta,
+        progressBytes.isAcceptableOrUnknown(
+          data['progress_bytes']!,
+          _progressBytesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('total_bytes')) {
+      context.handle(
+        _totalBytesMeta,
+        totalBytes.isAcceptableOrUnknown(data['total_bytes']!, _totalBytesMeta),
+      );
+    }
+    if (data.containsKey('error_message')) {
+      context.handle(
+        _errorMessageMeta,
+        errorMessage.isAcceptableOrUnknown(
+          data['error_message']!,
+          _errorMessageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('last_attempt_at')) {
+      context.handle(
+        _lastAttemptAtMeta,
+        lastAttemptAt.isAcceptableOrUnknown(
+          data['last_attempt_at']!,
+          _lastAttemptAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('metadata')) {
+      context.handle(
+        _metadataMeta,
+        metadata.isAcceptableOrUnknown(data['metadata']!, _metadataMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NetworkOperationsQueueData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NetworkOperationsQueueData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      operationType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}operation_type'],
+      )!,
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      priority: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}priority'],
+      )!,
+      retryCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}retry_count'],
+      )!,
+      maxRetries: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_retries'],
+      )!,
+      progressBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}progress_bytes'],
+      ),
+      totalBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_bytes'],
+      ),
+      errorMessage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error_message'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      lastAttemptAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_attempt_at'],
+      ),
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      ),
+      metadata: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}metadata'],
+      ),
+    );
+  }
+
+  @override
+  $NetworkOperationsQueueTable createAlias(String alias) {
+    return $NetworkOperationsQueueTable(attachedDatabase, alias);
+  }
+}
+
+class NetworkOperationsQueueData extends DataClass
+    implements Insertable<NetworkOperationsQueueData> {
+  final String id;
+  final String operationType;
+  final String entityId;
+  final String status;
+  final int priority;
+  final int retryCount;
+  final int maxRetries;
+  final int? progressBytes;
+  final int? totalBytes;
+  final String? errorMessage;
+  final DateTime createdAt;
+  final DateTime? lastAttemptAt;
+  final DateTime? completedAt;
+  final String? metadata;
+  const NetworkOperationsQueueData({
+    required this.id,
+    required this.operationType,
+    required this.entityId,
+    required this.status,
+    required this.priority,
+    required this.retryCount,
+    required this.maxRetries,
+    this.progressBytes,
+    this.totalBytes,
+    this.errorMessage,
+    required this.createdAt,
+    this.lastAttemptAt,
+    this.completedAt,
+    this.metadata,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['operation_type'] = Variable<String>(operationType);
+    map['entity_id'] = Variable<String>(entityId);
+    map['status'] = Variable<String>(status);
+    map['priority'] = Variable<int>(priority);
+    map['retry_count'] = Variable<int>(retryCount);
+    map['max_retries'] = Variable<int>(maxRetries);
+    if (!nullToAbsent || progressBytes != null) {
+      map['progress_bytes'] = Variable<int>(progressBytes);
+    }
+    if (!nullToAbsent || totalBytes != null) {
+      map['total_bytes'] = Variable<int>(totalBytes);
+    }
+    if (!nullToAbsent || errorMessage != null) {
+      map['error_message'] = Variable<String>(errorMessage);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || lastAttemptAt != null) {
+      map['last_attempt_at'] = Variable<DateTime>(lastAttemptAt);
+    }
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<DateTime>(completedAt);
+    }
+    if (!nullToAbsent || metadata != null) {
+      map['metadata'] = Variable<String>(metadata);
+    }
+    return map;
+  }
+
+  NetworkOperationsQueueCompanion toCompanion(bool nullToAbsent) {
+    return NetworkOperationsQueueCompanion(
+      id: Value(id),
+      operationType: Value(operationType),
+      entityId: Value(entityId),
+      status: Value(status),
+      priority: Value(priority),
+      retryCount: Value(retryCount),
+      maxRetries: Value(maxRetries),
+      progressBytes: progressBytes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(progressBytes),
+      totalBytes: totalBytes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(totalBytes),
+      errorMessage: errorMessage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorMessage),
+      createdAt: Value(createdAt),
+      lastAttemptAt: lastAttemptAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastAttemptAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+      metadata: metadata == null && nullToAbsent
+          ? const Value.absent()
+          : Value(metadata),
+    );
+  }
+
+  factory NetworkOperationsQueueData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NetworkOperationsQueueData(
+      id: serializer.fromJson<String>(json['id']),
+      operationType: serializer.fromJson<String>(json['operationType']),
+      entityId: serializer.fromJson<String>(json['entityId']),
+      status: serializer.fromJson<String>(json['status']),
+      priority: serializer.fromJson<int>(json['priority']),
+      retryCount: serializer.fromJson<int>(json['retryCount']),
+      maxRetries: serializer.fromJson<int>(json['maxRetries']),
+      progressBytes: serializer.fromJson<int?>(json['progressBytes']),
+      totalBytes: serializer.fromJson<int?>(json['totalBytes']),
+      errorMessage: serializer.fromJson<String?>(json['errorMessage']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      lastAttemptAt: serializer.fromJson<DateTime?>(json['lastAttemptAt']),
+      completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+      metadata: serializer.fromJson<String?>(json['metadata']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'operationType': serializer.toJson<String>(operationType),
+      'entityId': serializer.toJson<String>(entityId),
+      'status': serializer.toJson<String>(status),
+      'priority': serializer.toJson<int>(priority),
+      'retryCount': serializer.toJson<int>(retryCount),
+      'maxRetries': serializer.toJson<int>(maxRetries),
+      'progressBytes': serializer.toJson<int?>(progressBytes),
+      'totalBytes': serializer.toJson<int?>(totalBytes),
+      'errorMessage': serializer.toJson<String?>(errorMessage),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'lastAttemptAt': serializer.toJson<DateTime?>(lastAttemptAt),
+      'completedAt': serializer.toJson<DateTime?>(completedAt),
+      'metadata': serializer.toJson<String?>(metadata),
+    };
+  }
+
+  NetworkOperationsQueueData copyWith({
+    String? id,
+    String? operationType,
+    String? entityId,
+    String? status,
+    int? priority,
+    int? retryCount,
+    int? maxRetries,
+    Value<int?> progressBytes = const Value.absent(),
+    Value<int?> totalBytes = const Value.absent(),
+    Value<String?> errorMessage = const Value.absent(),
+    DateTime? createdAt,
+    Value<DateTime?> lastAttemptAt = const Value.absent(),
+    Value<DateTime?> completedAt = const Value.absent(),
+    Value<String?> metadata = const Value.absent(),
+  }) => NetworkOperationsQueueData(
+    id: id ?? this.id,
+    operationType: operationType ?? this.operationType,
+    entityId: entityId ?? this.entityId,
+    status: status ?? this.status,
+    priority: priority ?? this.priority,
+    retryCount: retryCount ?? this.retryCount,
+    maxRetries: maxRetries ?? this.maxRetries,
+    progressBytes: progressBytes.present
+        ? progressBytes.value
+        : this.progressBytes,
+    totalBytes: totalBytes.present ? totalBytes.value : this.totalBytes,
+    errorMessage: errorMessage.present ? errorMessage.value : this.errorMessage,
+    createdAt: createdAt ?? this.createdAt,
+    lastAttemptAt: lastAttemptAt.present
+        ? lastAttemptAt.value
+        : this.lastAttemptAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+    metadata: metadata.present ? metadata.value : this.metadata,
+  );
+  NetworkOperationsQueueData copyWithCompanion(
+    NetworkOperationsQueueCompanion data,
+  ) {
+    return NetworkOperationsQueueData(
+      id: data.id.present ? data.id.value : this.id,
+      operationType: data.operationType.present
+          ? data.operationType.value
+          : this.operationType,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      status: data.status.present ? data.status.value : this.status,
+      priority: data.priority.present ? data.priority.value : this.priority,
+      retryCount: data.retryCount.present
+          ? data.retryCount.value
+          : this.retryCount,
+      maxRetries: data.maxRetries.present
+          ? data.maxRetries.value
+          : this.maxRetries,
+      progressBytes: data.progressBytes.present
+          ? data.progressBytes.value
+          : this.progressBytes,
+      totalBytes: data.totalBytes.present
+          ? data.totalBytes.value
+          : this.totalBytes,
+      errorMessage: data.errorMessage.present
+          ? data.errorMessage.value
+          : this.errorMessage,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      lastAttemptAt: data.lastAttemptAt.present
+          ? data.lastAttemptAt.value
+          : this.lastAttemptAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+      metadata: data.metadata.present ? data.metadata.value : this.metadata,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NetworkOperationsQueueData(')
+          ..write('id: $id, ')
+          ..write('operationType: $operationType, ')
+          ..write('entityId: $entityId, ')
+          ..write('status: $status, ')
+          ..write('priority: $priority, ')
+          ..write('retryCount: $retryCount, ')
+          ..write('maxRetries: $maxRetries, ')
+          ..write('progressBytes: $progressBytes, ')
+          ..write('totalBytes: $totalBytes, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('lastAttemptAt: $lastAttemptAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('metadata: $metadata')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    operationType,
+    entityId,
+    status,
+    priority,
+    retryCount,
+    maxRetries,
+    progressBytes,
+    totalBytes,
+    errorMessage,
+    createdAt,
+    lastAttemptAt,
+    completedAt,
+    metadata,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NetworkOperationsQueueData &&
+          other.id == this.id &&
+          other.operationType == this.operationType &&
+          other.entityId == this.entityId &&
+          other.status == this.status &&
+          other.priority == this.priority &&
+          other.retryCount == this.retryCount &&
+          other.maxRetries == this.maxRetries &&
+          other.progressBytes == this.progressBytes &&
+          other.totalBytes == this.totalBytes &&
+          other.errorMessage == this.errorMessage &&
+          other.createdAt == this.createdAt &&
+          other.lastAttemptAt == this.lastAttemptAt &&
+          other.completedAt == this.completedAt &&
+          other.metadata == this.metadata);
+}
+
+class NetworkOperationsQueueCompanion
+    extends UpdateCompanion<NetworkOperationsQueueData> {
+  final Value<String> id;
+  final Value<String> operationType;
+  final Value<String> entityId;
+  final Value<String> status;
+  final Value<int> priority;
+  final Value<int> retryCount;
+  final Value<int> maxRetries;
+  final Value<int?> progressBytes;
+  final Value<int?> totalBytes;
+  final Value<String?> errorMessage;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> lastAttemptAt;
+  final Value<DateTime?> completedAt;
+  final Value<String?> metadata;
+  final Value<int> rowid;
+  const NetworkOperationsQueueCompanion({
+    this.id = const Value.absent(),
+    this.operationType = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.priority = const Value.absent(),
+    this.retryCount = const Value.absent(),
+    this.maxRetries = const Value.absent(),
+    this.progressBytes = const Value.absent(),
+    this.totalBytes = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.lastAttemptAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.metadata = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NetworkOperationsQueueCompanion.insert({
+    required String id,
+    required String operationType,
+    required String entityId,
+    this.status = const Value.absent(),
+    this.priority = const Value.absent(),
+    this.retryCount = const Value.absent(),
+    this.maxRetries = const Value.absent(),
+    this.progressBytes = const Value.absent(),
+    this.totalBytes = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    required DateTime createdAt,
+    this.lastAttemptAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.metadata = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       operationType = Value(operationType),
+       entityId = Value(entityId),
+       createdAt = Value(createdAt);
+  static Insertable<NetworkOperationsQueueData> custom({
+    Expression<String>? id,
+    Expression<String>? operationType,
+    Expression<String>? entityId,
+    Expression<String>? status,
+    Expression<int>? priority,
+    Expression<int>? retryCount,
+    Expression<int>? maxRetries,
+    Expression<int>? progressBytes,
+    Expression<int>? totalBytes,
+    Expression<String>? errorMessage,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? lastAttemptAt,
+    Expression<DateTime>? completedAt,
+    Expression<String>? metadata,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (operationType != null) 'operation_type': operationType,
+      if (entityId != null) 'entity_id': entityId,
+      if (status != null) 'status': status,
+      if (priority != null) 'priority': priority,
+      if (retryCount != null) 'retry_count': retryCount,
+      if (maxRetries != null) 'max_retries': maxRetries,
+      if (progressBytes != null) 'progress_bytes': progressBytes,
+      if (totalBytes != null) 'total_bytes': totalBytes,
+      if (errorMessage != null) 'error_message': errorMessage,
+      if (createdAt != null) 'created_at': createdAt,
+      if (lastAttemptAt != null) 'last_attempt_at': lastAttemptAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (metadata != null) 'metadata': metadata,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NetworkOperationsQueueCompanion copyWith({
+    Value<String>? id,
+    Value<String>? operationType,
+    Value<String>? entityId,
+    Value<String>? status,
+    Value<int>? priority,
+    Value<int>? retryCount,
+    Value<int>? maxRetries,
+    Value<int?>? progressBytes,
+    Value<int?>? totalBytes,
+    Value<String?>? errorMessage,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? lastAttemptAt,
+    Value<DateTime?>? completedAt,
+    Value<String?>? metadata,
+    Value<int>? rowid,
+  }) {
+    return NetworkOperationsQueueCompanion(
+      id: id ?? this.id,
+      operationType: operationType ?? this.operationType,
+      entityId: entityId ?? this.entityId,
+      status: status ?? this.status,
+      priority: priority ?? this.priority,
+      retryCount: retryCount ?? this.retryCount,
+      maxRetries: maxRetries ?? this.maxRetries,
+      progressBytes: progressBytes ?? this.progressBytes,
+      totalBytes: totalBytes ?? this.totalBytes,
+      errorMessage: errorMessage ?? this.errorMessage,
+      createdAt: createdAt ?? this.createdAt,
+      lastAttemptAt: lastAttemptAt ?? this.lastAttemptAt,
+      completedAt: completedAt ?? this.completedAt,
+      metadata: metadata ?? this.metadata,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (operationType.present) {
+      map['operation_type'] = Variable<String>(operationType.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (priority.present) {
+      map['priority'] = Variable<int>(priority.value);
+    }
+    if (retryCount.present) {
+      map['retry_count'] = Variable<int>(retryCount.value);
+    }
+    if (maxRetries.present) {
+      map['max_retries'] = Variable<int>(maxRetries.value);
+    }
+    if (progressBytes.present) {
+      map['progress_bytes'] = Variable<int>(progressBytes.value);
+    }
+    if (totalBytes.present) {
+      map['total_bytes'] = Variable<int>(totalBytes.value);
+    }
+    if (errorMessage.present) {
+      map['error_message'] = Variable<String>(errorMessage.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (lastAttemptAt.present) {
+      map['last_attempt_at'] = Variable<DateTime>(lastAttemptAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (metadata.present) {
+      map['metadata'] = Variable<String>(metadata.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NetworkOperationsQueueCompanion(')
+          ..write('id: $id, ')
+          ..write('operationType: $operationType, ')
+          ..write('entityId: $entityId, ')
+          ..write('status: $status, ')
+          ..write('priority: $priority, ')
+          ..write('retryCount: $retryCount, ')
+          ..write('maxRetries: $maxRetries, ')
+          ..write('progressBytes: $progressBytes, ')
+          ..write('totalBytes: $totalBytes, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('lastAttemptAt: $lastAttemptAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('metadata: $metadata, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5495,6 +6334,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $HeaderCellsTable headerCells = $HeaderCellsTable(this);
+  late final $NetworkOperationsQueueTable networkOperationsQueue =
+      $NetworkOperationsQueueTable(this);
   late final OrdersDao ordersDao = OrdersDao(this as AppDatabase);
   late final HeaderDao headerDao = HeaderDao(this as AppDatabase);
   @override
@@ -5508,6 +6349,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     syncLogs,
     headerTemplates,
     headerCells,
+    networkOperationsQueue,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -8904,6 +9746,412 @@ typedef $$HeaderCellsTableProcessedTableManager =
       HeaderCellEntity,
       PrefetchHooks Function({bool templateId})
     >;
+typedef $$NetworkOperationsQueueTableCreateCompanionBuilder =
+    NetworkOperationsQueueCompanion Function({
+      required String id,
+      required String operationType,
+      required String entityId,
+      Value<String> status,
+      Value<int> priority,
+      Value<int> retryCount,
+      Value<int> maxRetries,
+      Value<int?> progressBytes,
+      Value<int?> totalBytes,
+      Value<String?> errorMessage,
+      required DateTime createdAt,
+      Value<DateTime?> lastAttemptAt,
+      Value<DateTime?> completedAt,
+      Value<String?> metadata,
+      Value<int> rowid,
+    });
+typedef $$NetworkOperationsQueueTableUpdateCompanionBuilder =
+    NetworkOperationsQueueCompanion Function({
+      Value<String> id,
+      Value<String> operationType,
+      Value<String> entityId,
+      Value<String> status,
+      Value<int> priority,
+      Value<int> retryCount,
+      Value<int> maxRetries,
+      Value<int?> progressBytes,
+      Value<int?> totalBytes,
+      Value<String?> errorMessage,
+      Value<DateTime> createdAt,
+      Value<DateTime?> lastAttemptAt,
+      Value<DateTime?> completedAt,
+      Value<String?> metadata,
+      Value<int> rowid,
+    });
+
+class $$NetworkOperationsQueueTableFilterComposer
+    extends Composer<_$AppDatabase, $NetworkOperationsQueueTable> {
+  $$NetworkOperationsQueueTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get operationType => $composableBuilder(
+    column: $table.operationType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get priority => $composableBuilder(
+    column: $table.priority,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxRetries => $composableBuilder(
+    column: $table.maxRetries,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get progressBytes => $composableBuilder(
+    column: $table.progressBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastAttemptAt => $composableBuilder(
+    column: $table.lastAttemptAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metadata => $composableBuilder(
+    column: $table.metadata,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NetworkOperationsQueueTableOrderingComposer
+    extends Composer<_$AppDatabase, $NetworkOperationsQueueTable> {
+  $$NetworkOperationsQueueTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get operationType => $composableBuilder(
+    column: $table.operationType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get priority => $composableBuilder(
+    column: $table.priority,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxRetries => $composableBuilder(
+    column: $table.maxRetries,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get progressBytes => $composableBuilder(
+    column: $table.progressBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastAttemptAt => $composableBuilder(
+    column: $table.lastAttemptAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metadata => $composableBuilder(
+    column: $table.metadata,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NetworkOperationsQueueTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NetworkOperationsQueueTable> {
+  $$NetworkOperationsQueueTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get operationType => $composableBuilder(
+    column: $table.operationType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get priority =>
+      $composableBuilder(column: $table.priority, builder: (column) => column);
+
+  GeneratedColumn<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get maxRetries => $composableBuilder(
+    column: $table.maxRetries,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get progressBytes => $composableBuilder(
+    column: $table.progressBytes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastAttemptAt => $composableBuilder(
+    column: $table.lastAttemptAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get metadata =>
+      $composableBuilder(column: $table.metadata, builder: (column) => column);
+}
+
+class $$NetworkOperationsQueueTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NetworkOperationsQueueTable,
+          NetworkOperationsQueueData,
+          $$NetworkOperationsQueueTableFilterComposer,
+          $$NetworkOperationsQueueTableOrderingComposer,
+          $$NetworkOperationsQueueTableAnnotationComposer,
+          $$NetworkOperationsQueueTableCreateCompanionBuilder,
+          $$NetworkOperationsQueueTableUpdateCompanionBuilder,
+          (
+            NetworkOperationsQueueData,
+            BaseReferences<
+              _$AppDatabase,
+              $NetworkOperationsQueueTable,
+              NetworkOperationsQueueData
+            >,
+          ),
+          NetworkOperationsQueueData,
+          PrefetchHooks Function()
+        > {
+  $$NetworkOperationsQueueTableTableManager(
+    _$AppDatabase db,
+    $NetworkOperationsQueueTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NetworkOperationsQueueTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$NetworkOperationsQueueTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$NetworkOperationsQueueTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> operationType = const Value.absent(),
+                Value<String> entityId = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> priority = const Value.absent(),
+                Value<int> retryCount = const Value.absent(),
+                Value<int> maxRetries = const Value.absent(),
+                Value<int?> progressBytes = const Value.absent(),
+                Value<int?> totalBytes = const Value.absent(),
+                Value<String?> errorMessage = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> lastAttemptAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<String?> metadata = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NetworkOperationsQueueCompanion(
+                id: id,
+                operationType: operationType,
+                entityId: entityId,
+                status: status,
+                priority: priority,
+                retryCount: retryCount,
+                maxRetries: maxRetries,
+                progressBytes: progressBytes,
+                totalBytes: totalBytes,
+                errorMessage: errorMessage,
+                createdAt: createdAt,
+                lastAttemptAt: lastAttemptAt,
+                completedAt: completedAt,
+                metadata: metadata,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String operationType,
+                required String entityId,
+                Value<String> status = const Value.absent(),
+                Value<int> priority = const Value.absent(),
+                Value<int> retryCount = const Value.absent(),
+                Value<int> maxRetries = const Value.absent(),
+                Value<int?> progressBytes = const Value.absent(),
+                Value<int?> totalBytes = const Value.absent(),
+                Value<String?> errorMessage = const Value.absent(),
+                required DateTime createdAt,
+                Value<DateTime?> lastAttemptAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<String?> metadata = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NetworkOperationsQueueCompanion.insert(
+                id: id,
+                operationType: operationType,
+                entityId: entityId,
+                status: status,
+                priority: priority,
+                retryCount: retryCount,
+                maxRetries: maxRetries,
+                progressBytes: progressBytes,
+                totalBytes: totalBytes,
+                errorMessage: errorMessage,
+                createdAt: createdAt,
+                lastAttemptAt: lastAttemptAt,
+                completedAt: completedAt,
+                metadata: metadata,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NetworkOperationsQueueTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NetworkOperationsQueueTable,
+      NetworkOperationsQueueData,
+      $$NetworkOperationsQueueTableFilterComposer,
+      $$NetworkOperationsQueueTableOrderingComposer,
+      $$NetworkOperationsQueueTableAnnotationComposer,
+      $$NetworkOperationsQueueTableCreateCompanionBuilder,
+      $$NetworkOperationsQueueTableUpdateCompanionBuilder,
+      (
+        NetworkOperationsQueueData,
+        BaseReferences<
+          _$AppDatabase,
+          $NetworkOperationsQueueTable,
+          NetworkOperationsQueueData
+        >,
+      ),
+      NetworkOperationsQueueData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8920,4 +10168,9 @@ class $AppDatabaseManager {
       $$HeaderTemplatesTableTableManager(_db, _db.headerTemplates);
   $$HeaderCellsTableTableManager get headerCells =>
       $$HeaderCellsTableTableManager(_db, _db.headerCells);
+  $$NetworkOperationsQueueTableTableManager get networkOperationsQueue =>
+      $$NetworkOperationsQueueTableTableManager(
+        _db,
+        _db.networkOperationsQueue,
+      );
 }

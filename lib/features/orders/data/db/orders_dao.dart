@@ -9,7 +9,9 @@ import 'drift_tables.dart';
 
 part 'orders_dao.g.dart';
 
-@DriftAccessor(tables: [Orders, Garments, Attachments, SyncLogs])
+@DriftAccessor(
+  tables: [Orders, Garments, Attachments, SyncLogs, NetworkOperationsQueue],
+)
 class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   OrdersDao(super.db);
 
@@ -599,5 +601,126 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
   Future<void> clearSyncLogs() async {
     await delete(syncLogs).go();
+  }
+
+  Future<void> insertQueueOperation(
+    NetworkOperationsQueueCompanion operation,
+  ) async {
+    await into(networkOperationsQueue).insert(operation);
+  }
+
+  Future<void> updateQueueOperation(
+    NetworkOperationsQueueCompanion operation,
+  ) async {
+    await (update(
+      networkOperationsQueue,
+    )..where((t) => t.id.equals(operation.id.value))).write(operation);
+  }
+
+  Future<List<NetworkOperationsQueueData>> getQueuedOperations({
+    int? limit,
+  }) async {
+    final query = select(networkOperationsQueue)
+      ..where((t) => t.status.equals('queued'))
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.priority),
+        (t) => OrderingTerm(expression: t.createdAt),
+      ]);
+
+    if (limit != null) {
+      query.limit(limit);
+    }
+
+    return await query.get();
+  }
+
+  Future<List<NetworkOperationsQueueData>> getInProgressOperations() async {
+    return await (select(networkOperationsQueue)
+          ..where((t) => t.status.equals('in_progress'))
+          ..orderBy([(t) => OrderingTerm(expression: t.lastAttemptAt)]))
+        .get();
+  }
+
+  Future<List<NetworkOperationsQueueData>> getPausedOperations() async {
+    return await (select(networkOperationsQueue)
+          ..where((t) => t.status.equals('paused'))
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.priority),
+            (t) => OrderingTerm(expression: t.lastAttemptAt),
+          ]))
+        .get();
+  }
+
+  Future<List<NetworkOperationsQueueData>> getFailedOperations() async {
+    return await (select(networkOperationsQueue)
+          ..where((t) => t.status.equals('failed'))
+          ..orderBy([
+            (t) => OrderingTerm(
+              expression: t.lastAttemptAt,
+              mode: OrderingMode.desc,
+            ),
+          ]))
+        .get();
+  }
+
+  Future<List<NetworkOperationsQueueData>> getAllQueueOperations() async {
+    return await (select(networkOperationsQueue)..orderBy([
+          (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+        ]))
+        .get();
+  }
+
+  Future<NetworkOperationsQueueData?> getQueueOperationById(String id) async {
+    return await (select(
+      networkOperationsQueue,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<NetworkOperationsQueueData?> getQueueOperationByEntity({
+    required String entityId,
+    required String operationType,
+  }) async {
+    return await (select(networkOperationsQueue)..where(
+          (t) =>
+              t.entityId.equals(entityId) &
+              t.operationType.equals(operationType) &
+              t.status.isNotIn(['completed', 'failed']),
+        ))
+        .getSingleOrNull();
+  }
+
+  Future<void> deleteQueueOperation(String id) async {
+    await (delete(networkOperationsQueue)..where((t) => t.id.equals(id))).go();
+  }
+
+  Future<void> cleanupCompletedOperations({
+    Duration olderThan = const Duration(days: 7),
+  }) async {
+    final cutoffDate = DateTime.now().subtract(olderThan);
+    await (delete(networkOperationsQueue)..where(
+          (t) =>
+              t.status.equals('completed') &
+              t.completedAt.isSmallerThanValue(cutoffDate),
+        ))
+        .go();
+  }
+
+  Future<void> deleteFailedOperations() async {
+    await (delete(
+      networkOperationsQueue,
+    )..where((t) => t.status.equals('failed'))).go();
+  }
+
+  Future<Map<String, int>> getQueueStatistics() async {
+    final allOps = await getAllQueueOperations();
+
+    return {
+      'total': allOps.length,
+      'queued': allOps.where((op) => op.status == 'queued').length,
+      'in_progress': allOps.where((op) => op.status == 'in_progress').length,
+      'paused': allOps.where((op) => op.status == 'paused').length,
+      'completed': allOps.where((op) => op.status == 'completed').length,
+      'failed': allOps.where((op) => op.status == 'failed').length,
+    };
   }
 }

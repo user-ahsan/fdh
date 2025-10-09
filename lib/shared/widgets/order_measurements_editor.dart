@@ -336,7 +336,8 @@ class OrderMeasurementsEditor extends HookWidget {
       },
     );
 
-    onChanged(updatedMeasurements);
+    // Defer the onChanged callback to avoid setState during build
+    Future.microtask(() => onChanged(updatedMeasurements));
   }
 
   void _onFieldSubmitted(

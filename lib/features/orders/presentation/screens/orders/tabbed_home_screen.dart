@@ -13,6 +13,7 @@ import '../../../../../shared/widgets/app_drawer.dart';
 import '../../widgets/order_card_widget.dart';
 import '../../widgets/bottom_dock_widget.dart';
 import '../../../../../shared/widgets/skeleton_loader_widget.dart';
+import '../../../../../shared/widgets/network_operations_status_widget.dart';
 
 class TabbedHomeScreen extends HookConsumerWidget {
   final int initialTabIndex;
@@ -73,21 +74,6 @@ class TabbedHomeScreen extends HookConsumerWidget {
     if (activeOrdersAsync.hasValue) {
       activePrev.value = activeOrdersAsync.value;
     }
-    // Defer sync-status watch until after first frame to speed up initial paint
-    final watchSync = useState(false);
-    useEffect(() {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        watchSync.value = true;
-      });
-      return null;
-    }, const []);
-    final AsyncValue<String> syncStatus = watchSync.value
-        ? ref.watch(databaseSyncStatusProvider)
-        : const AsyncData('connected');
-    final lastSyncTime = ref.watch(cloudLastSyncProvider);
-    final connectivityStatus = ref.watch(connectivityStatusProvider);
-
-    // Removed pulse animation per request
 
     return DefaultTabController(
       length: 2,
@@ -139,33 +125,7 @@ class TabbedHomeScreen extends HookConsumerWidget {
               },
             ),
             actions: [
-              // Sync status indicator (no animation)
-              IconButton(
-                icon: syncStatus.when(
-                  data: (status) => Icon(
-                    _cloudIconForStatus(status),
-                    color: _cloudColorForStatus(status),
-                  ),
-                  loading: () =>
-                      const Icon(Icons.cloud_sync, color: Colors.orange),
-                  error: (error, stack) =>
-                      const Icon(Icons.cloud_off, color: Colors.red),
-                ),
-                onPressed: () {
-                  // Show sync status dialog
-                  _showSyncStatusDialog(
-                    context,
-                    syncStatus,
-                    lastSyncTime,
-                    connectivityStatus,
-                  );
-                },
-                tooltip: syncStatus.when(
-                  data: (status) => _tooltipForStatus(status, lastSyncTime),
-                  loading: () => 'Checking database connection...',
-                  error: (error, stack) => 'Database connection error',
-                ),
-              ),
+              const NetworkOperationsStatusWidget(),
               // Printer status indicator (temporarily disabled)
               // if (printService.printMethod == PrintMethod.thermal)
               //   IconButton(
@@ -376,126 +336,6 @@ class TabbedHomeScreen extends HookConsumerWidget {
           builder: (context) => OrderDetailScreen(orderId: order.id),
         ),
       );
-    }
-  }
-
-  String _formatDateTime(DateTime dateTime) {
-    final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
-    return '${localTime.day}/${localTime.month}/${localTime.year} ${localTime.hour}:${localTime.minute.toString().padLeft(2, '0')}';
-  }
-
-  IconData _cloudIconForStatus(String status) {
-    switch (status) {
-      case 'synced':
-      case 'connected':
-        return Icons.cloud_done;
-      case 'pending':
-        return Icons.cloud_sync;
-      case 'not_authenticated':
-      case 'failed':
-      case 'error':
-        return Icons.cloud_off;
-      default:
-        return Icons.cloud_sync;
-    }
-  }
-
-  Color _cloudColorForStatus(String status) {
-    switch (status) {
-      case 'synced':
-      case 'connected':
-        return Colors.green;
-      case 'pending':
-        return Colors.orange;
-      case 'not_authenticated':
-      case 'failed':
-      case 'error':
-        return Colors.red;
-      default:
-        return Colors.orange;
-    }
-  }
-
-  String _tooltipForStatus(String status, DateTime? lastSyncTime) {
-    switch (status) {
-      case 'synced':
-        return 'All data synced - Last sync: ${lastSyncTime != null ? _formatDateTime(lastSyncTime) : 'Never'}';
-      case 'connected':
-        return 'Connected to cloud database - Last sync: ${lastSyncTime != null ? _formatDateTime(lastSyncTime) : 'Never'}';
-      case 'pending':
-        return 'Pending uploads - check Sync Diagnostics';
-      case 'not_authenticated':
-        return 'Not authenticated';
-      case 'error':
-        return 'Database connection error';
-      default:
-        return 'Checking database connection...';
-    }
-  }
-
-  void _showSyncStatusDialog(
-    BuildContext context,
-    AsyncValue<String> syncStatus,
-    DateTime? lastSyncTime,
-    bool connectivityStatus,
-  ) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Database Sync Status'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  connectivityStatus ? Icons.wifi : Icons.wifi_off,
-                  color: connectivityStatus ? Colors.green : Colors.red,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  connectivityStatus ? 'Connected' : 'No Internet',
-                  style: TextStyle(
-                    color: connectivityStatus ? Colors.green : Colors.red,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            syncStatus.when(
-              data: (status) =>
-                  Text('Database Status: ${_getStatusText(status)}'),
-              loading: () => const Text('Checking database connection...'),
-              error: (error, stack) => Text('Error: $error'),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Last Sync: ${lastSyncTime != null ? _formatDateTime(lastSyncTime) : 'Never'}',
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _getStatusText(String status) {
-    switch (status) {
-      case 'connected':
-        return 'Connected to cloud database';
-      case 'not_authenticated':
-        return 'Not authenticated';
-      case 'error':
-        return 'Database connection error';
-      default:
-        return 'Unknown status';
     }
   }
 

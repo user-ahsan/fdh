@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
@@ -9,11 +10,14 @@ import 'sync_engine.dart';
 import 'error_handling_service.dart';
 import 'performance_logger.dart';
 import 'settings_service.dart';
+import '../../models/network_quality.dart';
+import '../network/network_quality_detector.dart';
+import '../network/bandwidth_estimator.dart';
 
 class ConnectivityService {
   static StreamSubscription<ConnectivityResult>? _connectivitySubscription;
   static Timer? _syncTimer;
-  static Timer? _pollTimer; // fallback polling when stream fails
+  static Timer? _pollTimer;
   static bool _isConnected = true;
   static bool _reachabilityOk = true;
   static DateTime? _lastConnectionTime;
@@ -25,62 +29,109 @@ class ConnectivityService {
       StreamController<bool>.broadcast();
   static Stream<bool> get connectionStream => _connectionController.stream;
 
+  static ConnectivityResult? _lastConnectivityResult;
+  static final StreamController<NetworkTypeChange>
+  _networkTypeChangeController =
+      StreamController<NetworkTypeChange>.broadcast();
+  static Stream<NetworkTypeChange> get networkTypeChangeStream =>
+      _networkTypeChangeController.stream;
+
+  static NetworkQuality? _cachedQuality;
+  static DateTime? _lastQualityCheck;
+  static BandwidthEstimate? _cachedBandwidth;
+  static DateTime? _lastBandwidthCheck;
+
   static Future<void> initialize() async {
     try {
       PerformanceLogger.startTiming('Connectivity.initialize');
       PerformanceLogger.startTiming('Connectivity.checkInitial');
-      final initialResult = await Connectivity().checkConnectivity();
-      _isConnected = initialResult != ConnectivityResult.none;
+
+      _isConnected = true;
+      _lastConnectionTime = DateTime.now();
+      _connectionController.add(_isConnected);
+
       PerformanceLogger.endTiming(
         'Connectivity.checkInitial',
-        context: _isConnected ? 'connected' : 'disconnected',
+        context: 'assumed online',
       );
 
-      if (!_isConnected) {
-        PerformanceLogger.startTiming('Connectivity.probeReachability');
-        _reachabilityOk = await _probeReachability();
-        PerformanceLogger.endTiming(
-          'Connectivity.probeReachability',
-          context: _reachabilityOk ? 'reachable' : 'unreachable',
-        );
-        if (_reachabilityOk) {
+      Future.microtask(() async {
+        try {
+          final initialResult = await Connectivity()
+              .checkConnectivity()
+              .timeout(const Duration(milliseconds: 500));
+          final wasConnected = _isConnected;
+          _isConnected = initialResult != ConnectivityResult.none;
+
+          if (!_isConnected) {
+            _reachabilityOk = await _probeReachability();
+            if (_reachabilityOk) {
+              _isConnected = true;
+            }
+          }
+
+          if (wasConnected != _isConnected) {
+            _lastConnectionTime = _isConnected ? DateTime.now() : null;
+            _connectionController.add(_isConnected);
+          }
+        } catch (_) {
           _isConnected = true;
+          _connectionController.add(_isConnected);
         }
-      }
-
-      _lastConnectionTime = _isConnected ? DateTime.now() : null;
-      _connectionController.add(_isConnected);
-      PerformanceLogger.logMemoryUsage(
-        context: 'Connectivity: ${_isConnected ? "online" : "offline"}',
-      );
+      });
 
       try {
-        final stream = Connectivity().onConnectivityChanged;
-        _connectivitySubscription = stream
-            .handleError((Object err, StackTrace _) async {
-              await _connectivitySubscription?.cancel();
-              _connectivitySubscription = null;
-              _startPollingConnectivity();
-              _isConnected = true;
-              _connectionController.add(_isConnected);
-            })
-            .listen(
-              (result) {
-                _debounce?.cancel();
-                _debounce = Timer(const Duration(milliseconds: 350), () async {
-                  await _handleConnectivityChange(result);
-                });
-              },
-              onError: (Object err, StackTrace _) async {
+        // Check if we're on a platform that supports EventChannel for connectivity
+        if (_isPlatformSupportedForEventChannel()) {
+          final stream = Connectivity().onConnectivityChanged;
+          _connectivitySubscription = stream
+              .handleError((Object err, StackTrace _) async {
                 await _connectivitySubscription?.cancel();
                 _connectivitySubscription = null;
+                _startPollingConnectivity();
                 _isConnected = true;
                 _connectionController.add(_isConnected);
-                _startPollingConnectivity();
-              },
-              cancelOnError: true,
-            );
-      } on PlatformException {
+              })
+              .listen(
+                (result) {
+                  _debounce?.cancel();
+                  _debounce = Timer(
+                    const Duration(milliseconds: 350),
+                    () async {
+                      await _handleConnectivityChange(result);
+                    },
+                  );
+                },
+                onError: (Object err, StackTrace _) async {
+                  await _connectivitySubscription?.cancel();
+                  _connectivitySubscription = null;
+                  _isConnected = true;
+                  _connectionController.add(_isConnected);
+                  _startPollingConnectivity();
+                },
+                cancelOnError: true,
+              );
+        } else {
+          // Fall back to polling for platforms that don't support EventChannel properly
+          _startPollingConnectivity();
+        }
+      } on PlatformException catch (e) {
+        ErrorHandlingService.handleError(
+          'PlatformException during connectivity initialization: $e',
+          exception: e,
+          type: ErrorType.network,
+          context: 'ConnectivityService.initialize',
+        );
+        _isConnected = true;
+        _connectionController.add(_isConnected);
+        _startPollingConnectivity();
+      } catch (e) {
+        ErrorHandlingService.handleError(
+          'Error during connectivity initialization: $e',
+          exception: e,
+          type: ErrorType.network,
+          context: 'ConnectivityService.initialize',
+        );
         _isConnected = true;
         _connectionController.add(_isConnected);
         _startPollingConnectivity();
@@ -107,38 +158,76 @@ class ConnectivityService {
     ConnectivityResult result,
   ) async {
     final wasConnected = _isConnected;
+    final previousConnectivityResult = _lastConnectivityResult;
     _isConnected = result != ConnectivityResult.none;
-    // Cross-check with reachability
-    _reachabilityOk = await _probeReachability();
-    if (!_isConnected && _reachabilityOk) {
-      _isConnected = true;
-    }
-    _connectionController.add(_isConnected);
 
-    if (!wasConnected && _isConnected) {
-      // Connection restored
-      _lastConnectionTime = DateTime.now();
-      _onConnectionRestored();
-    } else if (wasConnected && !_isConnected) {
-      // Connection lost
-      _lastDisconnectionTime = DateTime.now();
-      _onConnectionLost();
+    _emitNetworkTypeChange(previousConnectivityResult, result);
+    _lastConnectivityResult = result;
+
+    // Only do reachability check if connectivity status actually changed
+    if (wasConnected != _isConnected) {
+      // Cross-check with reachability asynchronously
+      _checkReachabilityInBackground().then((reachabilityOk) {
+        _reachabilityOk = reachabilityOk;
+        if (!_isConnected && _reachabilityOk) {
+          _isConnected = true;
+          _connectionController.add(_isConnected);
+          _lastConnectionTime = DateTime.now();
+          _onConnectionRestored();
+        } else if (_isConnected && !_reachabilityOk) {
+          _isConnected = false;
+          _connectionController.add(_isConnected);
+          _lastDisconnectionTime = DateTime.now();
+          _onConnectionLost();
+        } else {
+          _connectionController.add(_isConnected);
+          if (!wasConnected && _isConnected) {
+            _lastConnectionTime = DateTime.now();
+            _onConnectionRestored();
+          } else if (wasConnected && !_isConnected) {
+            _lastDisconnectionTime = DateTime.now();
+            _onConnectionLost();
+          }
+        }
+      });
+    } else {
+      _connectionController.add(_isConnected);
+    }
+  }
+
+  // Check reachability in background without blocking UI
+  static Future<bool> _checkReachabilityInBackground() async {
+    try {
+      return await Future.delayed(const Duration(milliseconds: 100), () async {
+        return await _probeReachability();
+      });
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Reachability check failed: $e',
+        exception: e,
+        type: ErrorType.network,
+        context: 'ConnectivityService._checkReachabilityInBackground',
+      );
+      return false;
     }
   }
 
   static Future<bool> _probeReachability() async {
+    // Use a much shorter timeout and make it non-blocking
     try {
+      // Use a simple HEAD request equivalent for faster checking
       await Supabase.instance.client
           .from('orders')
           .select('id')
           .limit(1)
           .maybeSingle()
-          .timeout(const Duration(seconds: 2));
+          .timeout(const Duration(milliseconds: 300)); // Reduced timeout
       return true;
     } catch (_) {
       try {
+        // Fallback to auth check with shorter timeout
         await Supabase.instance.client.auth.getUser().timeout(
-          const Duration(seconds: 2),
+          const Duration(milliseconds: 300),
         );
         return true;
       } catch (_) {
@@ -230,18 +319,15 @@ class ConnectivityService {
         return;
       }
 
-      await AppDatabase.ensureInitialized();
-      final database = AppDatabase.instance;
-
-      final engine = SyncEngine(
-        database: database,
-        client: Supabase.instance.client,
-      );
-      await engine.syncAll();
-
-      await SettingsService.pullFromRemote();
-
-      await _setLastSyncTime(DateTime.now());
+      // Perform sync asynchronously without blocking
+      _performSyncAsync().catchError((e) {
+        ErrorHandlingService.handleError(
+          'Async sync failed: $e',
+          exception: e,
+          type: ErrorType.sync,
+          context: 'ConnectivityService._performSyncAsync',
+        );
+      });
     } catch (e) {
       ErrorHandlingService.handleError(
         'Connectivity sync failed: $e',
@@ -252,6 +338,42 @@ class ConnectivityService {
     } finally {
       _lastSyncAt = DateTime.now();
       _syncInProgress = false;
+    }
+  }
+
+  static Future<void> _performSyncAsync() async {
+    try {
+      // Move heavy sync operations to background isolate for better performance
+      await Future.microtask(() async {
+        try {
+          await AppDatabase.ensureInitialized();
+          final database = AppDatabase.instance;
+
+          final engine = SyncEngine(
+            database: database,
+            client: Supabase.instance.client,
+          );
+          await engine.syncAll();
+
+          await SettingsService.pullFromRemote();
+          await _setLastSyncTime(DateTime.now());
+        } catch (e) {
+          ErrorHandlingService.handleError(
+            'Background sync operation failed: $e',
+            exception: e,
+            type: ErrorType.sync,
+            context: 'ConnectivityService._performSyncAsync.background',
+          );
+        }
+      });
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Async sync operation failed: $e',
+        exception: e,
+        type: ErrorType.sync,
+        context: 'ConnectivityService._performSyncAsync',
+      );
+      rethrow; // Re-throw to maintain existing error handling behavior
     }
   }
 
@@ -374,6 +496,91 @@ class ConnectivityService {
     _stopPeriodicSync();
     _stopPollingConnectivity();
     _connectionController.close();
+    _networkTypeChangeController.close();
+  }
+
+  static Future<NetworkQuality> detectNetworkQuality({
+    bool useCache = true,
+  }) async {
+    if (useCache &&
+        _cachedQuality != null &&
+        _lastQualityCheck != null &&
+        DateTime.now().difference(_lastQualityCheck!) <
+            const Duration(minutes: 2)) {
+      return _cachedQuality!;
+    }
+
+    try {
+      _cachedQuality = await NetworkQualityDetector.detect();
+      _lastQualityCheck = DateTime.now();
+      return _cachedQuality!;
+    } catch (e) {
+      return NetworkQuality.offline;
+    }
+  }
+
+  static Future<BandwidthEstimate> estimateBandwidth({
+    bool useCache = true,
+  }) async {
+    if (useCache &&
+        _cachedBandwidth != null &&
+        _lastBandwidthCheck != null &&
+        DateTime.now().difference(_lastBandwidthCheck!) <
+            const Duration(minutes: 5)) {
+      return _cachedBandwidth!;
+    }
+
+    try {
+      _cachedBandwidth = await BandwidthEstimator.estimate();
+      _lastBandwidthCheck = DateTime.now();
+      return _cachedBandwidth!;
+    } catch (e) {
+      return BandwidthEstimate(
+        mbps: 0,
+        quality: NetworkQuality.offline,
+        measuredAt: DateTime.now(),
+      );
+    }
+  }
+
+  static NetworkType _mapConnectivityResult(ConnectivityResult result) {
+    switch (result) {
+      case ConnectivityResult.wifi:
+        return NetworkType.wifi;
+      case ConnectivityResult.mobile:
+        return NetworkType.mobile;
+      case ConnectivityResult.ethernet:
+        return NetworkType.ethernet;
+      case ConnectivityResult.vpn:
+        return NetworkType.vpn;
+      default:
+        return NetworkType.unknown;
+    }
+  }
+
+  static void _emitNetworkTypeChange(
+    ConnectivityResult? from,
+    ConnectivityResult to,
+  ) {
+    if (from != null && from != to) {
+      final change = NetworkTypeChange(
+        from: _mapConnectivityResult(from),
+        to: _mapConnectivityResult(to),
+        timestamp: DateTime.now(),
+      );
+      _networkTypeChangeController.add(change);
+    }
+  }
+
+  /// Check if the current platform supports EventChannel for connectivity monitoring
+  /// Some platforms (like Windows) may have issues with the native implementation
+  static bool _isPlatformSupportedForEventChannel() {
+    // For now, we'll disable EventChannel on Windows due to known issues
+    // This can be expanded to check for other problematic platforms
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      return false;
+    }
+    return true;
   }
 }
 

@@ -150,50 +150,6 @@ class SyncEngine {
       return;
     }
 
-    PerformanceLogger.startTiming('sync.garmentTypes');
-
-    try {
-      final builtInTypes = GarmentType.builtInValues;
-
-      for (final type in builtInTypes) {
-        try {
-          final payload = {
-            'name': type.name,
-            'slug': type.name,
-            'display_name': type.displayName,
-            'measurement_fields': type.measurementFields,
-            'measurement_labels': type.measurementLabels,
-            'is_built_in': true,
-            'is_active': type.isActive,
-            'sort_order': type.sortOrder,
-            'owner': uid,
-            'created_at': DateTime.now().toUtc().toIso8601String(),
-            'updated_at': DateTime.now().toUtc().toIso8601String(),
-          };
-
-          await _sp
-              .from('garment_types')
-              .upsert(payload, onConflict: 'name,owner')
-              .timeout(const Duration(seconds: 2));
-        } catch (e) {
-          await _log(
-            status: 'garment_type_sync_error',
-            message: 'Failed to sync garment type ${type.name}: $e',
-          );
-        }
-      }
-
-      PerformanceLogger.endTiming(
-        'sync.garmentTypes',
-        context: '${builtInTypes.length} types synced',
-      );
-    } catch (e) {
-      await _log(
-        status: 'garment_types_sync_failed',
-        message: 'Garment types sync failed: $e',
-      );
-    }
-
     await _setCursor(_cursorGarmentTypes, DateTime.now().toUtc());
   }
 
@@ -207,46 +163,52 @@ class SyncEngine {
     PerformanceLogger.endTiming('sync.fetchCursor');
 
     PerformanceLogger.startTiming('sync.fetchRemoteOrders');
-    const int pageSize = 10;
-    int offset = 0;
     final List<dynamic> remoteOrders = <dynamic>[];
-    while (true) {
-      var q = _sp
+
+    try {
+      final results = await _sp
           .from('orders')
           .select(
             'id, local_id, order_number, customer_name, phone, address, order_received_at, delivery_date, status, notes, total, paid, remaining, created_at, updated_at, deleted',
           )
           .eq('owner', uid)
           .eq('deleted', false)
-          .order('delivery_date', ascending: true)
-          .range(offset, offset + pageSize - 1);
-      final chunk = await q.timeout(
-        const Duration(seconds: 2),
-        onTimeout: () {
-          PerformanceLogger.logNetworkOperation(
-            'Orders fetch',
-            const Duration(seconds: 2),
-            endpoint: 'orders',
+          .order('updated_at', ascending: false)
+          .limit(100)
+          .timeout(
+            const Duration(seconds: 3),
+            onTimeout: () {
+              PerformanceLogger.logNetworkOperation(
+                'Orders fetch',
+                const Duration(seconds: 3),
+                endpoint: 'orders',
+              );
+              return [];
+            },
           );
-          return [];
-        },
+
+      if (results.isNotEmpty) {
+        if (since != null) {
+          final filtered = results.where((row) {
+            try {
+              final ts = DateTime.parse(row['updated_at'] as String);
+              return ts.isAfter(since);
+            } catch (_) {
+              return true;
+            }
+          }).toList();
+          remoteOrders.addAll(filtered);
+        } else {
+          remoteOrders.addAll(results);
+        }
+      }
+    } catch (e) {
+      await _log(
+        status: 'remote_fetch_error',
+        message: 'Remote orders fetch failed: $e',
       );
-      final filtered = since == null
-          ? chunk
-          : chunk.where((row) {
-              try {
-                final ts = DateTime.parse(row['updated_at'] as String);
-                return ts.isAfter(since);
-              } catch (_) {
-                return true;
-              }
-            }).toList();
-      if (filtered.isEmpty && chunk.isEmpty) break;
-      remoteOrders.addAll(filtered);
-      offset += pageSize;
-      await _yield();
-      if (chunk.length < pageSize) break;
     }
+
     PerformanceLogger.endTiming(
       'sync.fetchRemoteOrders',
       context: '${remoteOrders.length} orders',
@@ -303,6 +265,10 @@ class SyncEngine {
       );
 
       final Order? local = localById[localId];
+
+      // Only set remoteId if it's a valid UUID to avoid type mismatch errors
+      final bool isValidUuid = _looksLikeUuid(remoteId);
+
       final companion = OrdersCompanion(
         id: Value(localId),
         orderNumber: Value(r['order_number'] as String),
@@ -321,7 +287,7 @@ class SyncEngine {
         createdAt: Value(DateTime.parse(r['created_at'] as String)),
         updatedAt: Value(remoteUpdatedAt),
         syncStatus: const Value('synced'),
-        remoteId: Value(remoteId),
+        remoteId: isValidUuid ? Value(remoteId) : const Value.absent(),
         deleted: Value(r['deleted'] as bool? ?? false),
       );
 

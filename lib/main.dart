@@ -18,6 +18,7 @@ import 'features/orders/data/db/app_database.dart';
 import 'shared/services/core/user_action_logger.dart';
 import 'shared/widgets/splash_screen.dart';
 import 'shared/services/notifications/reminder_notification_service.dart';
+import 'shared/providers/network_operations_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -285,6 +286,26 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
           }),
         );
 
+        initFutures.add(
+          Future(() async {
+            PerformanceLogger.startTiming('Services.networkProcessor');
+            final processor = ref.read(networkProcessorProvider);
+            processor.start();
+            PerformanceLogger.endTiming('Services.networkProcessor');
+          }).catchError((e) {
+            PerformanceLogger.endTiming(
+              'Services.networkProcessor',
+              context: 'failed',
+            );
+            ErrorHandlingService.handleError(
+              'Network operation processor initialization failed: $e',
+              exception: e,
+              type: ErrorType.network,
+              context: 'AuthWrapper._initializeDeferredServices',
+            );
+          }),
+        );
+
         await Future.wait(initFutures, eagerError: false);
         PerformanceLogger.endTiming('Services.initialization');
 
@@ -294,7 +315,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
             PerformanceLogger.logMemoryUsage(
               context: 'Before background data sync',
             );
-            Future.delayed(const Duration(milliseconds: 500), () {
+            Future.delayed(const Duration(seconds: 2), () {
               if (mounted) {
                 AppInitializationService().initialize().catchError((e) {
                   ErrorHandlingService.handleError(

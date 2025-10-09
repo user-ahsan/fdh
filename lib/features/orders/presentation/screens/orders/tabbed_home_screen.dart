@@ -12,6 +12,7 @@ import 'order_detail_screen.dart';
 import '../../../../../shared/widgets/app_drawer.dart';
 import '../../widgets/order_card_widget.dart';
 import '../../widgets/bottom_dock_widget.dart';
+import '../../../../../shared/widgets/skeleton_loader_widget.dart';
 
 class TabbedHomeScreen extends HookConsumerWidget {
   final int initialTabIndex;
@@ -38,16 +39,6 @@ class TabbedHomeScreen extends HookConsumerWidget {
         }
       });
       return null;
-    }, const []);
-
-    useEffect(() {
-      void tabListener() {
-        searchFocusNode.unfocus();
-      }
-
-      final tabController = DefaultTabController.of(context);
-      tabController.addListener(tabListener);
-      return () => tabController.removeListener(tabListener);
     }, const []);
 
     useEffect(() {
@@ -243,8 +234,9 @@ class TabbedHomeScreen extends HookConsumerWidget {
   List<app_db.Order> _filterOrders(
     List<app_db.Order> orders,
     String searchQuery,
-    String filter,
-  ) {
+    String filter, {
+    String? statusFilter,
+  }) {
     var filteredOrders = orders;
 
     if (searchQuery.isNotEmpty) {
@@ -255,6 +247,18 @@ class TabbedHomeScreen extends HookConsumerWidget {
             order.phone.contains(searchQuery) ||
             order.orderNumber.toLowerCase().contains(searchQuery.toLowerCase());
       }).toList();
+    }
+
+    if (statusFilter != null) {
+      if (statusFilter == 'active') {
+        filteredOrders = filteredOrders
+            .where((order) => order.status != 'completed')
+            .toList();
+      } else if (statusFilter == 'completed') {
+        filteredOrders = filteredOrders
+            .where((order) => order.status == 'completed')
+            .toList();
+      }
     }
 
     final now = DateTime.now();
@@ -528,7 +532,7 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final activeOrdersAsync = widget.ref.watch(activeOrdersStreamProvider);
+    final ordersAsync = widget.ref.watch(allOrdersStreamProvider);
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -549,7 +553,7 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
       child: _buildOrdersList(
         context,
         widget.ref,
-        activeOrdersAsync,
+        ordersAsync,
         widget.debouncedSearchQuery,
         widget.selectedFilter,
         false,
@@ -579,6 +583,7 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
           orders,
           debouncedSearchQuery,
           filter,
+          statusFilter: 'active',
         );
         final sortedOrders = parent._sortOrders(
           filteredOrders,
@@ -593,7 +598,7 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
           isCompleted,
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const SkeletonListView(itemCount: 5),
       error: (error, stack) {
         developer.log(
           'Orders stream error: $error',
@@ -724,9 +729,7 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final completedOrdersAsync = widget.ref.watch(
-      completedOrdersStreamProvider,
-    );
+    final ordersAsync = widget.ref.watch(allOrdersStreamProvider);
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -747,7 +750,7 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
       child: _buildOrdersList(
         context,
         widget.ref,
-        completedOrdersAsync,
+        ordersAsync,
         widget.debouncedSearchQuery,
         widget.selectedFilter,
         true,
@@ -777,6 +780,7 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
           orders,
           debouncedSearchQuery,
           filter,
+          statusFilter: 'completed',
         );
         final sortedOrders = parent._sortOrders(
           filteredOrders,
@@ -791,7 +795,7 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
           isCompleted,
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const SkeletonListView(itemCount: 5),
       error: (error, stack) {
         developer.log(
           'Orders stream error: $error',
@@ -1112,7 +1116,7 @@ class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
           },
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const SkeletonListView(itemCount: 5),
       error: (error, stack) => Center(child: Text('Error: $error')),
     );
   }

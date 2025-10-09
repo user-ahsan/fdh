@@ -38,16 +38,13 @@ class AppInitializationService {
       print('🔍 [INIT] Checking authentication status...');
       final session = Supabase.instance.client.auth.currentSession;
       if (session == null) {
-        // User not authenticated, skip sync
         print('🚫 [INIT] User not authenticated, skipping data sync');
         return;
       }
 
-      print('✅ [INIT] User authenticated, starting data sync...');
-      print('👤 [INIT] User ID: ${session.user.id}');
-      print('📧 [INIT] User Email: ${session.user.email}');
+      print('✅ [INIT] User authenticated, deferring sync to background...');
 
-      // 2.5. Defer access diagnostics until after first frame to avoid startup jank
+      // Defer all sync operations to post-frame callbacks
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         try {
           await _diagnoseSupabaseAccess();
@@ -61,19 +58,18 @@ class AppInitializationService {
         }
       });
 
-      // 3-5. Full two-way sync via SyncEngine (defer until after first frame)
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         try {
-          print('🔁 [INIT] Running full data sync via SyncEngine...');
+          print('🔁 [INIT] Running background data sync via SyncEngine...');
           final engine = SyncEngine(
             database: _database,
             client: Supabase.instance.client,
           );
           await engine.syncAll();
-          print('✅ [INIT] Full data sync completed');
+          print('✅ [INIT] Background data sync completed');
         } catch (e) {
           ErrorHandlingService.handleError(
-            'Deferred sync failed: $e',
+            'Background sync failed: $e',
             exception: e,
             type: ErrorType.sync,
             context: 'AppInitializationService.initialize',
@@ -81,10 +77,9 @@ class AppInitializationService {
         }
       });
 
-      print('🎉 [INIT] Data sync completed successfully');
+      print('🎉 [INIT] Initialization completed, sync running in background');
     } catch (e) {
       print('❌ [INIT] App initialization error: $e');
-      // Log error but don't crash the app
       ErrorHandlingService.handleError(
         'App initialization error: $e',
         exception: e,

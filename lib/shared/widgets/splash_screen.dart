@@ -2,10 +2,12 @@ import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
-import '../../shared/services/core/settings_service.dart';
+import '../services/core/settings_service.dart';
 
 class SplashScreen extends StatelessWidget {
-  const SplashScreen({Key? key}) : super(key: key);
+  final String? message;
+
+  const SplashScreen({Key? key, this.message}) : super(key: key);
 
   bool _isSvg(String path) => path.toLowerCase().endsWith('.svg');
 
@@ -69,6 +71,19 @@ class SplashScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
+          if (message != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                message!,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withOpacity(0.6),
+                ),
+              ),
+            ),
           const SizedBox(
             height: 20,
             width: 20,

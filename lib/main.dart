@@ -161,45 +161,124 @@ class AuthWrapper extends ConsumerStatefulWidget {
 
 class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   bool _hasInitialized = false;
+  bool _dbInitialized = false;
+  bool _showContinueOffline = false;
+  bool _isOfflineMode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeDatabase();
+    _startAuthCheckTimer();
+  }
+
+  Future<void> _initializeDatabase() async {
+    try {
+      await AppDatabase.ensureInitialized();
+      if (mounted) {
+        setState(() {
+          _dbInitialized = true;
+        });
+      }
+    } catch (e) {
+      print('❌ [AUTH_WRAPPER] Database initialization error: $e');
+    }
+  }
+
+  void _startAuthCheckTimer() {
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (mounted && !_hasInitialized && !_isOfflineMode) {
+        setState(() {
+          _showContinueOffline = true;
+        });
+      }
+    });
+  }
+
+  void _continueOffline() {
+    setState(() {
+      _isOfflineMode = true;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final isAuthenticated = ref.watch(isAuthenticatedProvider);
     final authState = ref.watch(authStateProvider);
 
-    // Initialize app data when user becomes authenticated (only if not already initialized)
     authState.whenData((authState) async {
-      print('🔄 [AUTH_WRAPPER] Auth state changed');
-      print('📊 [AUTH_WRAPPER] Session exists: ${authState.session != null}');
-      print('🔧 [AUTH_WRAPPER] Already initialized: $_hasInitialized');
-
-      if (authState.session != null && !_hasInitialized) {
-        print('✅ [AUTH_WRAPPER] User authenticated, initializing app data...');
+      if (authState.session != null && !_hasInitialized && !_isOfflineMode) {
         _hasInitialized = true;
-        // User is authenticated, initialize app data
+        if (mounted) {
+          setState(() {});
+        }
         try {
           await AppInitializationService().initialize();
-          print('✅ [AUTH_WRAPPER] App data initialization completed');
         } catch (e) {
-          // Log error but don't crash the app
           print('❌ [AUTH_WRAPPER] App initialization error: $e');
         }
       } else if (authState.session == null && _hasInitialized) {
-        // User logged out, reset initialization flag
-        print(
-          '🚪 [AUTH_WRAPPER] User logged out, resetting initialization flag',
-        );
         _hasInitialized = false;
-      } else if (authState.session != null && _hasInitialized) {
-        print('ℹ️ [AUTH_WRAPPER] User already authenticated and initialized');
-      } else {
-        print('ℹ️ [AUTH_WRAPPER] User not authenticated');
+        if (mounted) {
+          setState(() {});
+        }
       }
     });
 
-    // Show loading while checking authentication
+    if (!_dbInitialized) {
+      return const SplashScreen(message: 'Initializing database...');
+    }
+
+    if (_isOfflineMode) {
+      return const TabbedHomeScreen();
+    }
+
     if (authState.isLoading) {
-      return const SplashScreen();
+      if (_showContinueOffline) {
+        return Scaffold(
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Theme.of(context).colorScheme.surface,
+                      Theme.of(context).colorScheme.surfaceContainerHighest,
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+              ),
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Checking authentication...',
+                      style: TextStyle(fontSize: 16),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      onPressed: _continueOffline,
+                      icon: const Icon(Icons.offline_bolt),
+                      label: const Text('Continue Offline'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 32,
+                          vertical: 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      return const SplashScreen(message: 'Checking authentication...');
     }
 
     return isAuthenticated ? const TabbedHomeScreen() : const LoginScreen();

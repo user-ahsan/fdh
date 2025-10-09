@@ -13,6 +13,7 @@ import 'shared/services/core/connectivity_service.dart';
 import 'shared/services/core/error_handling_service.dart';
 import 'shared/services/core/app_initialization_service.dart';
 import 'shared/services/core/settings_service.dart';
+import 'shared/services/core/performance_logger.dart';
 import 'features/orders/data/db/app_database.dart';
 import 'shared/services/core/user_action_logger.dart';
 import 'shared/widgets/splash_screen.dart';
@@ -131,6 +132,7 @@ class AuthWrapper extends ConsumerStatefulWidget {
 class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   bool _hasInitialized = false;
   bool _dbInitialized = false;
+  bool _dbInitializing = false;
   bool _showContinueOffline = false;
   bool _isOfflineMode = false;
   bool _servicesInitialized = false;
@@ -139,37 +141,62 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   @override
   void initState() {
     super.initState();
-    _initializeDatabase();
-    _startAuthCheckTimer();
-    _initializeDeferredServices();
-    _startSplashTimer();
+    PerformanceLogger.startTiming('UI.initState');
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      PerformanceLogger.endTiming('UI.initState');
+      PerformanceLogger.startTiming('UI.firstFrameRender');
+      _initializeDatabase();
+      _startAuthCheckTimer();
+      _initializeDeferredServices();
+      _startSplashTimer();
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        PerformanceLogger.endTiming('UI.firstFrameRender');
+      });
+    });
   }
 
   void _startSplashTimer() {
-    Future.delayed(const Duration(milliseconds: 150), () {
+    Future.delayed(const Duration(milliseconds: 50), () {
       if (mounted) {
+        PerformanceLogger.startTiming('UI.splashDismiss');
         setState(() {
           _showSplash = false;
         });
+        PerformanceLogger.endTiming('UI.splashDismiss');
       }
     });
   }
 
   Future<void> _initializeDatabase() async {
+    if (_dbInitializing || _dbInitialized) {
+      PerformanceLogger.logMemoryUsage(
+        context: 'DB init skipped (already done)',
+      );
+      return;
+    }
+
+    _dbInitializing = true;
     try {
+      PerformanceLogger.startTiming('UI.databaseInit');
       await AppDatabase.ensureInitialized();
+      PerformanceLogger.endTiming('UI.databaseInit');
       if (mounted) {
         setState(() {
           _dbInitialized = true;
         });
       }
     } catch (e) {
+      PerformanceLogger.endTiming('UI.databaseInit', context: 'failed');
       ErrorHandlingService.handleError(
         'Database initialization error: $e',
         exception: e,
         type: ErrorType.database,
         context: 'AuthWrapper._initializeDatabase',
       );
+    } finally {
+      _dbInitializing = false;
     }
   }
 
@@ -177,11 +204,17 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!_servicesInitialized && mounted) {
         _servicesInitialized = true;
+        PerformanceLogger.startTiming('Services.initialization');
 
         final initFutures = <Future<void>>[];
 
         initFutures.add(
-          SettingsService.initialize().catchError((e) {
+          Future(() async {
+            PerformanceLogger.startTiming('Services.settings');
+            await SettingsService.initialize();
+            PerformanceLogger.endTiming('Services.settings');
+          }).catchError((e) {
+            PerformanceLogger.endTiming('Services.settings', context: 'failed');
             ErrorHandlingService.handleError(
               'Settings service initialization failed: $e',
               exception: e,
@@ -191,10 +224,20 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
           }),
         );
 
+        PerformanceLogger.startTiming('Services.userActionLogger');
         UserActionLogger.init();
+        PerformanceLogger.endTiming('Services.userActionLogger');
 
         initFutures.add(
-          BackgroundSyncService.initialize().catchError((e) {
+          Future(() async {
+            PerformanceLogger.startTiming('Services.backgroundSync');
+            await BackgroundSyncService.initialize();
+            PerformanceLogger.endTiming('Services.backgroundSync');
+          }).catchError((e) {
+            PerformanceLogger.endTiming(
+              'Services.backgroundSync',
+              context: 'failed',
+            );
             ErrorHandlingService.handleError(
               'Background sync service initialization failed: $e',
               exception: e,
@@ -205,7 +248,15 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         );
 
         initFutures.add(
-          ConnectivityService.initialize().catchError((e) {
+          Future(() async {
+            PerformanceLogger.startTiming('Services.connectivity');
+            await ConnectivityService.initialize();
+            PerformanceLogger.endTiming('Services.connectivity');
+          }).catchError((e) {
+            PerformanceLogger.endTiming(
+              'Services.connectivity',
+              context: 'failed',
+            );
             ErrorHandlingService.handleError(
               'Connectivity service initialization failed: $e',
               exception: e,
@@ -216,7 +267,15 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         );
 
         initFutures.add(
-          ReminderNotificationService().initialize().catchError((e) {
+          Future(() async {
+            PerformanceLogger.startTiming('Services.notifications');
+            await ReminderNotificationService().initialize();
+            PerformanceLogger.endTiming('Services.notifications');
+          }).catchError((e) {
+            PerformanceLogger.endTiming(
+              'Services.notifications',
+              context: 'failed',
+            );
             ErrorHandlingService.handleError(
               'Notification service initialization failed: $e',
               exception: e,
@@ -227,17 +286,25 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         );
 
         await Future.wait(initFutures, eagerError: false);
+        PerformanceLogger.endTiming('Services.initialization');
 
         if (mounted) {
           final session = Supabase.instance.client.auth.currentSession;
           if (session != null && !_isOfflineMode) {
-            AppInitializationService().initialize().catchError((e) {
-              ErrorHandlingService.handleError(
-                'App initialization failed: $e',
-                exception: e,
-                type: ErrorType.application,
-                context: 'AuthWrapper._initializeDeferredServices',
-              );
+            PerformanceLogger.logMemoryUsage(
+              context: 'Before background data sync',
+            );
+            Future.delayed(const Duration(milliseconds: 500), () {
+              if (mounted) {
+                AppInitializationService().initialize().catchError((e) {
+                  ErrorHandlingService.handleError(
+                    'App initialization failed: $e',
+                    exception: e,
+                    type: ErrorType.application,
+                    context: 'AuthWrapper._initializeDeferredServices',
+                  );
+                });
+              }
             });
           }
         }

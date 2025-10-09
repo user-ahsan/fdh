@@ -1,4 +1,5 @@
 import 'error_handling_service.dart';
+import 'performance_logger.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../features/orders/data/db/app_database.dart';
@@ -20,18 +21,32 @@ class AppInitializationService {
   /// Initialize the app with proper data synchronization
   Future<void> initialize() async {
     try {
+      PerformanceLogger.startTiming('AppInitialization.total');
+
       _database = AppDatabase.instance;
       _ordersDao = _database!.ordersDao;
 
       final session = Supabase.instance.client.auth.currentSession;
       if (session == null) {
+        PerformanceLogger.endTiming(
+          'AppInitialization.total',
+          context: 'no session',
+        );
         return;
       }
 
       final syncFutures = <Future<void>>[];
 
       syncFutures.add(
-        SettingsService.pullFromRemote().catchError((e) {
+        Future(() async {
+          PerformanceLogger.startTiming('AppInitialization.settingsSync');
+          await SettingsService.pullFromRemote();
+          PerformanceLogger.endTiming('AppInitialization.settingsSync');
+        }).catchError((e) {
+          PerformanceLogger.endTiming(
+            'AppInitialization.settingsSync',
+            context: 'failed',
+          );
           ErrorHandlingService.handleError(
             'Settings sync failed: $e',
             exception: e,
@@ -43,12 +58,18 @@ class AppInitializationService {
 
       syncFutures.add(
         Future(() async {
+          PerformanceLogger.startTiming('AppInitialization.dataSync');
           final engine = SyncEngine(
             database: _database,
             client: Supabase.instance.client,
           );
           await engine.syncAll();
+          PerformanceLogger.endTiming('AppInitialization.dataSync');
         }).catchError((e) {
+          PerformanceLogger.endTiming(
+            'AppInitialization.dataSync',
+            context: 'failed',
+          );
           ErrorHandlingService.handleError(
             'Background sync failed: $e',
             exception: e,
@@ -59,7 +80,12 @@ class AppInitializationService {
       );
 
       await Future.wait(syncFutures, eagerError: false);
+      PerformanceLogger.endTiming(
+        'AppInitialization.total',
+        context: 'completed',
+      );
     } catch (e) {
+      PerformanceLogger.endTiming('AppInitialization.total', context: 'error');
       ErrorHandlingService.handleError(
         'App initialization error: $e',
         exception: e,

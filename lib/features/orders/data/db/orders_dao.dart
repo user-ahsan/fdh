@@ -117,13 +117,24 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   }
 
   Future<List<Order>> getAllOrders() async {
-    return await (select(orders)
-          ..where((o) => o.deleted.equals(false))
-          ..orderBy([
-            (t) =>
-                OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
-          ]))
-        .get();
+    PerformanceLogger.startTiming('getAllOrders');
+    final result =
+        await (select(orders)
+              ..where((o) => o.deleted.equals(false))
+              ..orderBy([
+                (t) => OrderingTerm(
+                  expression: t.updatedAt,
+                  mode: OrderingMode.desc,
+                ),
+              ]))
+            .get();
+    PerformanceLogger.logDatabaseOperation(
+      'getAllOrders',
+      PerformanceLogger.endTiming('getAllOrders'),
+      table: 'orders',
+      rowCount: result.length,
+    );
+    return result;
   }
 
   Future<List<Garment>> getGarmentsByType(String garmentTypeId) async {

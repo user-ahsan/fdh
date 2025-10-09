@@ -99,16 +99,30 @@ class SyncEngine {
 
     final DateTime batchStart = DateTime.now().toUtc();
 
+    PerformanceLogger.startTiming('syncAll.garmentTypes');
+    PerformanceLogger.startTiming('syncAll.ordersAndGarments');
+
     await Future.wait([
-      _syncGarmentTypes().catchError((e) {
-        _log(
-          status: 'garment_types_sync_failed',
-          message: 'Garment types sync failed: $e',
-        );
-      }),
-      _syncOrdersAndGarments().catchError((e) {
-        _log(status: 'orders_sync_failed', message: 'Orders sync failed: $e');
-      }),
+      _syncGarmentTypes()
+          .catchError((e) {
+            _log(
+              status: 'garment_types_sync_failed',
+              message: 'Garment types sync failed: $e',
+            );
+          })
+          .whenComplete(() {
+            PerformanceLogger.endTiming('syncAll.garmentTypes');
+          }),
+      _syncOrdersAndGarments()
+          .catchError((e) {
+            _log(
+              status: 'orders_sync_failed',
+              message: 'Orders sync failed: $e',
+            );
+          })
+          .whenComplete(() {
+            PerformanceLogger.endTiming('syncAll.ordersAndGarments');
+          }),
     ], eagerError: false);
 
     await _setCursor('sync_cursor_last_batch', batchStart);
@@ -134,8 +148,11 @@ class SyncEngine {
     final uid = _sp.auth.currentUser?.id;
     if (uid == null) return;
 
+    PerformanceLogger.startTiming('sync.fetchCursor');
     final since = await _getCursor(_cursorOrders);
+    PerformanceLogger.endTiming('sync.fetchCursor');
 
+    PerformanceLogger.startTiming('sync.fetchRemoteOrders');
     const int pageSize = 10;
     int offset = 0;
     final List<dynamic> remoteOrders = <dynamic>[];
@@ -147,11 +164,19 @@ class SyncEngine {
           )
           .eq('owner', uid)
           .eq('deleted', false)
-          // Prefer single-column ORDER BY that aligns with index idx_orders_delivery_date
           .order('delivery_date', ascending: true)
           .range(offset, offset + pageSize - 1);
-      // Postgrest doesn't support chaining gt on ranged selects in some types; filter client-side
-      final chunk = await q.timeout(const Duration(seconds: 8));
+      final chunk = await q.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {
+          PerformanceLogger.logNetworkOperation(
+            'Orders fetch',
+            const Duration(seconds: 2),
+            endpoint: 'orders',
+          );
+          return [];
+        },
+      );
       final filtered = since == null
           ? chunk
           : chunk.where((row) {
@@ -168,14 +193,22 @@ class SyncEngine {
       await _yield();
       if (chunk.length < pageSize) break;
     }
+    PerformanceLogger.endTiming(
+      'sync.fetchRemoteOrders',
+      context: '${remoteOrders.length} orders',
+    );
 
-    // Local orders (filter since cursor or unsynced)
+    PerformanceLogger.startTiming('sync.fetchLocalOrders');
     final List<Order> localAll = await _ordersDao.getAllOrders();
     final List<Order> localChanged = localAll.where((o) {
       final changedSince = since == null || o.updatedAt.isAfter(since);
       final pending = o.syncStatus != 'synced';
       return changedSince || pending;
     }).toList();
+    PerformanceLogger.endTiming(
+      'sync.fetchLocalOrders',
+      context: '${localAll.length} total, ${localChanged.length} changed',
+    );
 
     // Index local by id and remoteId
     final Map<String, Order> localById = {for (final o in localAll) o.id: o};
@@ -253,11 +286,18 @@ class SyncEngine {
     // Apply all inserts and updates in a single transaction
     if (ordersToInsert.isNotEmpty || ordersToUpdate.isNotEmpty) {
       await _yield();
+      PerformanceLogger.startTiming('sync.batchUpsertOrders');
       await _ordersDao.batchUpsertOrders(ordersToInsert, ordersToUpdate);
+      PerformanceLogger.endTiming(
+        'sync.batchUpsertOrders',
+        context:
+            '${ordersToInsert.length} inserts, ${ordersToUpdate.length} updates',
+      );
       await _yield();
     }
 
     // 2) Push local → remote
+    PerformanceLogger.startTiming('sync.pushLocalToRemote');
     int pushed = 0;
     for (final o in localChanged) {
       try {
@@ -306,7 +346,7 @@ class SyncEngine {
                 .upsert(payload, onConflict: 'local_id')
                 .select('id')
                 .maybeSingle()
-                .timeout(const Duration(seconds: 5));
+                .timeout(const Duration(seconds: 2));
             remoteId = row?['id']?.toString();
           } catch (e) {
             await _log(
@@ -323,7 +363,7 @@ class SyncEngine {
                 .upsert(payload, onConflict: 'order_number,owner')
                 .select('id')
                 .maybeSingle()
-                .timeout(const Duration(seconds: 5));
+                .timeout(const Duration(seconds: 2));
             remoteId = row?['id']?.toString();
           } catch (e) {
             await _log(
@@ -346,7 +386,7 @@ class SyncEngine {
                   .order('updated_at', ascending: false)
                   .limit(1)
                   .maybeSingle()
-                  .timeout(const Duration(seconds: 5));
+                  .timeout(const Duration(seconds: 2));
               remoteId = fetched?['id']?.toString();
             } catch (_) {}
           }
@@ -392,6 +432,10 @@ class SyncEngine {
         );
       }
     }
+    PerformanceLogger.endTiming(
+      'sync.pushLocalToRemote',
+      context: '$pushed orders pushed',
+    );
 
     await _setCursor(_cursorOrders, DateTime.now().toUtc());
   }
@@ -482,7 +526,7 @@ class SyncEngine {
         .eq('owner', uid)
         .select('id')
         .maybeSingle()
-        .timeout(const Duration(seconds: 5));
+        .timeout(const Duration(seconds: 2));
   }
 
   // Garments sync removed - garments are stored as JSON in orders table

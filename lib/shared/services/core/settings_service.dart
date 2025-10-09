@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'error_handling_service.dart';
+import 'performance_logger.dart';
 import '../../models/garment_type.dart';
 import 'connectivity_service.dart';
 
@@ -160,26 +162,60 @@ class SettingsService {
     await _pushAllToRemote();
   }
 
-  static Future<void> pullFromRemote() async {
-    if (_pullInFlight) return;
+  static Future<void> pullFromRemote({bool forceSync = false}) async {
+    if (_pullInFlight && !forceSync) {
+      PerformanceLogger.logMemoryUsage(
+        context: 'Settings sync already in progress',
+      );
+      return;
+    }
 
     final now = DateTime.now();
-    if (_lastPullTime != null &&
+    if (!forceSync &&
+        _lastPullTime != null &&
         now.difference(_lastPullTime!) < _pullCooldown) {
+      PerformanceLogger.logMemoryUsage(
+        context: 'Settings sync skipped (cooldown)',
+      );
       return;
     }
 
     try {
       _pullInFlight = true;
+      PerformanceLogger.startTiming('Settings.pullFromRemote');
+      PerformanceLogger.startTiming('Settings.networkFetch');
+
       final user = _sp.auth.currentUser;
-      if (user == null) return;
+      if (user == null) {
+        PerformanceLogger.endTiming(
+          'Settings.networkFetch',
+          context: 'no user',
+        );
+        PerformanceLogger.endTiming(
+          'Settings.pullFromRemote',
+          context: 'no user',
+        );
+        return;
+      }
 
       final response = await _sp
           .from('user_settings')
           .select()
           .eq('user_id', user.id)
           .maybeSingle()
-          .timeout(const Duration(seconds: 3));
+          .timeout(
+            const Duration(seconds: 2),
+            onTimeout: () {
+              PerformanceLogger.logNetworkOperation(
+                'Settings fetch',
+                const Duration(seconds: 2),
+                endpoint: 'user_settings',
+              );
+              throw TimeoutException('Settings fetch timed out after 2s');
+            },
+          );
+
+      PerformanceLogger.endTiming('Settings.networkFetch', context: 'success');
 
       if (response == null) return;
 
@@ -361,7 +397,21 @@ class SettingsService {
 
       suppressRemotePush(false);
       _lastPullTime = DateTime.now();
+      PerformanceLogger.endTiming(
+        'Settings.pullFromRemote',
+        context: 'completed',
+      );
     } catch (e) {
+      final isTimeout = e is TimeoutException;
+      PerformanceLogger.endTiming(
+        'Settings.pullFromRemote',
+        context: isTimeout ? 'timeout' : 'network error',
+      );
+      if (isTimeout) {
+        PerformanceLogger.logMemoryUsage(
+          context: 'Settings sync timed out, using cache',
+        );
+      }
       ErrorHandlingService.handleError(
         'Failed to pull settings from remote: $e',
         exception: e,

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../features/orders/data/db/app_database.dart';
 import 'sync_engine.dart';
 import 'error_handling_service.dart';
+import 'performance_logger.dart';
 import 'settings_service.dart';
 
 class ConnectivityService {
@@ -26,11 +27,22 @@ class ConnectivityService {
 
   static Future<void> initialize() async {
     try {
+      PerformanceLogger.startTiming('Connectivity.initialize');
+      PerformanceLogger.startTiming('Connectivity.checkInitial');
       final initialResult = await Connectivity().checkConnectivity();
       _isConnected = initialResult != ConnectivityResult.none;
+      PerformanceLogger.endTiming(
+        'Connectivity.checkInitial',
+        context: _isConnected ? 'connected' : 'disconnected',
+      );
 
       if (!_isConnected) {
+        PerformanceLogger.startTiming('Connectivity.probeReachability');
         _reachabilityOk = await _probeReachability();
+        PerformanceLogger.endTiming(
+          'Connectivity.probeReachability',
+          context: _reachabilityOk ? 'reachable' : 'unreachable',
+        );
         if (_reachabilityOk) {
           _isConnected = true;
         }
@@ -38,6 +50,9 @@ class ConnectivityService {
 
       _lastConnectionTime = _isConnected ? DateTime.now() : null;
       _connectionController.add(_isConnected);
+      PerformanceLogger.logMemoryUsage(
+        context: 'Connectivity: ${_isConnected ? "online" : "offline"}',
+      );
 
       try {
         final stream = Connectivity().onConnectivityChanged;
@@ -72,10 +87,18 @@ class ConnectivityService {
       }
 
       _startPeriodicSync();
+      PerformanceLogger.endTiming(
+        'Connectivity.initialize',
+        context: 'completed',
+      );
     } catch (e) {
       _isConnected = true;
       _lastConnectionTime = DateTime.now();
       _startPeriodicSync();
+      PerformanceLogger.endTiming(
+        'Connectivity.initialize',
+        context: 'error fallback',
+      );
     }
   }
 

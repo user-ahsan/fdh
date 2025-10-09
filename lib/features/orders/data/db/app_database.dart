@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'drift_tables.dart';
 import 'orders_dao.dart';
 import 'header_dao.dart';
+import '../../../../shared/services/core/performance_logger.dart';
 
 part 'app_database.g.dart';
 
@@ -190,17 +191,25 @@ class AppDatabase extends _$AppDatabase {
   static AppDatabase get instance => _instance ??= AppDatabase._internal();
 
   static Future<void> ensureInitialized() async {
+    PerformanceLogger.startTiming('Database.initialize');
     _instance ??= AppDatabase._internal();
 
     Future.microtask(() async {
       try {
+        PerformanceLogger.startTiming('Database.selfHealMigrations');
         await _instance!._runSelfHealMigrations();
+        PerformanceLogger.endTiming('Database.selfHealMigrations');
       } catch (e) {
+        PerformanceLogger.endTiming(
+          'Database.selfHealMigrations',
+          context: 'deferred',
+        );
         if (kDebugMode) {
           print('Self-heal migrations deferred: $e');
         }
       }
     });
+    PerformanceLogger.endTiming('Database.initialize');
   }
 
   // Safe execute wrapper for error handling

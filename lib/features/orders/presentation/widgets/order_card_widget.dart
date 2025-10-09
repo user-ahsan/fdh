@@ -20,19 +20,6 @@ class OrderCardWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Only log in debug mode to reduce noise
-    if (kDebugMode) {
-      DetailedLogger.ui(
-        'OrderCardWidget built',
-        metadata: {
-          'orderId': order.id,
-          'orderNumber': order.orderNumber,
-          'customerName': order.customerName,
-        },
-      );
-    }
-
-    // Memoize expensive calculations
     final now = DateTime.now();
     final isOverdue = order.deliveryDate.isBefore(now);
     final daysUntilDelivery = order.deliveryDate.difference(now).inDays;
@@ -119,6 +106,7 @@ class OrderCardWidget extends ConsumerWidget {
           onTap:
               onTap ??
               () {
+                FocusScope.of(context).unfocus();
                 DetailedLogger.ui(
                   'Order card tapped',
                   metadata: {
@@ -160,6 +148,7 @@ class OrderCardWidget extends ConsumerWidget {
   }
 
   void _navigateToOrderDetail(BuildContext context) {
+    FocusScope.of(context).unfocus();
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => OrderDetailScreen(orderId: order.id),
@@ -491,6 +480,7 @@ class OrderCardWidget extends ConsumerWidget {
   }
 
   Future<void> _handleCall(BuildContext context) async {
+    FocusScope.of(context).unfocus();
     final Uri phoneUri = Uri(scheme: 'tel', path: order.phone);
     try {
       if (await canLaunchUrl(phoneUri)) {
@@ -522,6 +512,7 @@ class OrderCardWidget extends ConsumerWidget {
     WidgetRef ref,
     String printType,
   ) async {
+    FocusScope.of(context).unfocus();
     try {
       showDialog(
         context: context,

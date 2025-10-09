@@ -24,6 +24,18 @@ import '../../features/printing/domain/printers/pdf_printer.dart';
 import '../../features/printing/domain/printers/printer_interface.dart';
 import '../services/notifications/reminder_notification_service.dart';
 
+bool _ordersListsEqual(List<app_db.Order> a, List<app_db.Order> b) {
+  if (a.length != b.length) return false;
+  for (int i = 0; i < a.length; i++) {
+    if (a[i].id != b[i].id ||
+        a[i].updatedAt != b[i].updatedAt ||
+        a[i].status != b[i].status) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // Filter class for order history
 class OrderHistoryFilters {
   final String query;
@@ -235,28 +247,28 @@ final isAuthenticatedProvider = Provider<bool>((ref) {
   return user != null;
 });
 
-// Order data providers with debouncing to reduce excessive rebuilds
+// Order data providers with distinct to prevent duplicate emissions
 final activeOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
   ref,
 ) async* {
   try {
-    // Wait for database to be initialized
     final dbInitialized = await ref.watch(databaseInitializedProvider.future);
     if (!dbInitialized) {
-      yield <app_db.Order>[]; // Return empty list if database not ready
+      yield <app_db.Order>[];
       return;
     }
 
     final ordersDao = ref.read(ordersDaoProvider);
+    List<app_db.Order>? previousOrders;
 
-    // Add debouncing to reduce excessive rebuilds
     await for (final orders in ordersDao.watchActiveOrders()) {
+      if (previousOrders != null && _ordersListsEqual(previousOrders, orders)) {
+        continue;
+      }
+      previousOrders = List.from(orders);
       yield orders;
-      // Small delay to prevent rapid-fire updates
-      await Future.delayed(const Duration(milliseconds: 100));
     }
   } catch (e) {
-    // If there's an error, yield empty list
     yield <app_db.Order>[];
   }
 });
@@ -265,23 +277,23 @@ final completedOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
   ref,
 ) async* {
   try {
-    // Wait for database to be initialized
     final dbInitialized = await ref.watch(databaseInitializedProvider.future);
     if (!dbInitialized) {
-      yield <app_db.Order>[]; // Return empty list if database not ready
+      yield <app_db.Order>[];
       return;
     }
 
     final ordersDao = ref.read(ordersDaoProvider);
+    List<app_db.Order>? previousOrders;
 
-    // Add debouncing to reduce excessive rebuilds
     await for (final orders in ordersDao.watchCompletedOrders()) {
+      if (previousOrders != null && _ordersListsEqual(previousOrders, orders)) {
+        continue;
+      }
+      previousOrders = List.from(orders);
       yield orders;
-      // Small delay to prevent rapid-fire updates
-      await Future.delayed(const Duration(milliseconds: 100));
     }
   } catch (e) {
-    // If there's an error, yield empty list
     yield <app_db.Order>[];
   }
 });
@@ -290,23 +302,23 @@ final allOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
   ref,
 ) async* {
   try {
-    // Wait for database to be initialized
     final dbInitialized = await ref.watch(databaseInitializedProvider.future);
     if (!dbInitialized) {
-      yield <app_db.Order>[]; // Return empty list if database not ready
+      yield <app_db.Order>[];
       return;
     }
 
     final ordersDao = ref.read(ordersDaoProvider);
+    List<app_db.Order>? previousOrders;
 
-    // Add debouncing to reduce excessive rebuilds
     await for (final orders in ordersDao.watchAllOrders()) {
+      if (previousOrders != null && _ordersListsEqual(previousOrders, orders)) {
+        continue;
+      }
+      previousOrders = List.from(orders);
       yield orders;
-      // Small delay to prevent rapid-fire updates
-      await Future.delayed(const Duration(milliseconds: 100));
     }
   } catch (e) {
-    // If there's an error, yield empty list
     yield <app_db.Order>[];
   }
 });

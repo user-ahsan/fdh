@@ -26,9 +26,30 @@ class TabbedHomeScreen extends HookConsumerWidget {
     final selectedFilter = useState('all');
     final currentSortField = useState(SettingsService.defaultSortField);
     final currentSortOrder = useState(SettingsService.defaultSortOrder);
-    // final printService = ref.read(printServiceProvider);
 
-    // Debounce search query
+    final searchFocusNode = useFocusNode();
+    final searchController = useTextEditingController(text: '');
+    final allowFocus = useState(false);
+
+    useEffect(() {
+      Future.delayed(const Duration(milliseconds: 100), () {
+        if (context.mounted) {
+          allowFocus.value = true;
+        }
+      });
+      return null;
+    }, const []);
+
+    useEffect(() {
+      void tabListener() {
+        searchFocusNode.unfocus();
+      }
+
+      final tabController = DefaultTabController.of(context);
+      tabController.addListener(tabListener);
+      return () => tabController.removeListener(tabListener);
+    }, const []);
+
     useEffect(() {
       final timer = Timer(const Duration(milliseconds: 300), () {
         debouncedSearchQuery.value = searchQuery.value;
@@ -36,8 +57,6 @@ class TabbedHomeScreen extends HookConsumerWidget {
       return timer.cancel;
     }, [searchQuery.value]);
 
-    // Persistent controller to avoid rebuilding TextEditingController each frame
-    final searchController = useTextEditingController(text: '');
     useEffect(() {
       if (searchController.text != searchQuery.value) {
         searchController.value = TextEditingValue(
@@ -49,17 +68,12 @@ class TabbedHomeScreen extends HookConsumerWidget {
     }, [searchQuery.value]);
 
     final activeOrdersAsync = ref.watch(activeOrdersStreamProvider);
-    // Completed tab watched lazily only inside its tab builder to reduce initial work
-    // Keep previous data to avoid flicker when providers briefly report loading
     final activePrev = useRef<List<app_db.Order>?>(
       activeOrdersAsync.asData?.value,
     );
-    // completedPrev will be filled lazily when Completed tab watches its stream
-    final completedPrev = useRef<List<app_db.Order>?>(null);
     if (activeOrdersAsync.hasValue) {
       activePrev.value = activeOrdersAsync.value;
     }
-    // completedPrev updated inside the Completed tab builder
     // Defer sync-status watch until after first frame to speed up initial paint
     final watchSync = useState(false);
     useEffect(() {
@@ -172,123 +186,53 @@ class TabbedHomeScreen extends HookConsumerWidget {
             ],
           ),
           body: Builder(
-            builder: (tabContext) => Column(
-              children: [
-                RepaintBoundary(
-                  child: _buildSearchBar(
-                    context,
-                    searchController,
-                    searchQuery,
+            builder: (tabContext) => GestureDetector(
+              onTap: () {
+                searchFocusNode.unfocus();
+                FocusScope.of(context).unfocus();
+              },
+              behavior: HitTestBehavior.translucent,
+              child: Column(
+                children: [
+                  RepaintBoundary(
+                    child: _SearchBarWidget(
+                      controller: searchController,
+                      searchQuery: searchQuery,
+                      focusNode: searchFocusNode,
+                      canRequestFocus: allowFocus.value,
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: Stack(
-                    children: [
-                      RepaintBoundary(
-                        child: TabBarView(
-                          children: [
-                            // Active Orders Tab
-                            RefreshIndicator(
-                              onRefresh: () async {
-                                developer.log(
-                                  'Pull-to-refresh Active Orders',
-                                  name: 'UI.Refresh',
-                                );
-                                // Trigger full sync instead of invalidating stream
-                                // Stream will naturally emit only if data changes
-                                try {
-                                  final syncEngine = ref.read(
-                                    syncEngineProvider,
-                                  );
-                                  await syncEngine.syncAll();
-
-                                  final result = await ref
-                                      .read(syncStatusServiceProvider)
-                                      .refreshSyncStatus();
-                                  if (result.lastSyncTime != null) {
-                                    ref
-                                            .read(lastSyncTimeProvider.notifier)
-                                            .state =
-                                        result.lastSyncTime;
-                                  }
-                                } catch (_) {}
-                              },
-                              child: _buildOrdersList(
-                                context,
-                                ref,
-                                activeOrdersAsync,
-                                debouncedSearchQuery.value,
-                                selectedFilter.value,
-                                false, // isCompleted = false
-                                currentSortField.value,
-                                currentSortOrder.value,
-                                debouncedSearchQuery.value,
-                                activePrev.value,
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        RepaintBoundary(
+                          child: TabBarView(
+                            children: [
+                              _ActiveOrdersTab(
+                                ref: ref,
+                                debouncedSearchQuery:
+                                    debouncedSearchQuery.value,
+                                selectedFilter: selectedFilter.value,
+                                currentSortField: currentSortField.value,
+                                currentSortOrder: currentSortOrder.value,
                               ),
-                            ),
-                            // Completed Orders Tab (lazy)
-                            Builder(
-                              builder: (context) {
-                                final completedOrdersAsync = ref.watch(
-                                  completedOrdersStreamProvider,
-                                );
-                                return RefreshIndicator(
-                                  onRefresh: () async {
-                                    developer.log(
-                                      'Pull-to-refresh Completed Orders',
-                                      name: 'UI.Refresh',
-                                    );
-                                    // Trigger full sync instead of invalidating stream
-                                    // Stream will naturally emit only if data changes
-                                    try {
-                                      final syncEngine = ref.read(
-                                        syncEngineProvider,
-                                      );
-                                      await syncEngine.syncAll();
-
-                                      final result = await ref
-                                          .read(syncStatusServiceProvider)
-                                          .refreshSyncStatus();
-                                      if (result.lastSyncTime != null) {
-                                        ref
-                                            .read(lastSyncTimeProvider.notifier)
-                                            .state = result
-                                            .lastSyncTime;
-                                      }
-                                    } catch (_) {}
-                                  },
-                                  child: _buildOrdersList(
-                                    context,
-                                    ref,
-                                    completedOrdersAsync,
+                              _CompletedOrdersTab(
+                                ref: ref,
+                                debouncedSearchQuery:
                                     debouncedSearchQuery.value,
-                                    selectedFilter.value,
-                                    true, // isCompleted = true
-                                    currentSortField.value,
-                                    currentSortOrder.value,
-                                    debouncedSearchQuery.value,
-                                    completedPrev.value,
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
+                                selectedFilter: selectedFilter.value,
+                                currentSortField: currentSortField.value,
+                                currentSortOrder: currentSortOrder.value,
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      AnimatedPositioned(
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeOut,
-                        left: 0,
-                        right: 0,
-                        bottom: MediaQuery.of(context).viewInsets.bottom,
-                        child: RepaintBoundary(
-                          child: _DockTabSelector(tabContext: tabContext),
-                        ),
-                      ),
-                    ],
+                        _KeyboardAwareDock(tabContext: tabContext),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -296,99 +240,104 @@ class TabbedHomeScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildSearchBar(
-    BuildContext context,
-    TextEditingController searchController,
-    ValueNotifier<String> searchQuery,
+  List<app_db.Order> _filterOrders(
+    List<app_db.Order> orders,
+    String searchQuery,
+    String filter,
   ) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
-        UIConstants.spacing,
-        UIConstants.spacingSm,
-        UIConstants.spacing,
-        UIConstants.spacingSm,
-      ),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(UIConstants.radiusMd),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: TextField(
-        controller: searchController,
-        style: TextStyle(
-          fontSize: UIConstants.fontSizeMd,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-        decoration: InputDecoration(
-          hintText: 'Search by customer name or order number',
-          hintStyle: TextStyle(
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurfaceVariant.withOpacity(0.6),
-            fontSize: UIConstants.fontSizeMd,
-          ),
-          prefixIcon: Icon(
-            Icons.search,
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurfaceVariant.withOpacity(0.6),
-            size: UIConstants.iconSize,
-          ),
-          suffixIcon: searchQuery.value.isNotEmpty
-              ? IconButton(
-                  icon: Icon(
-                    Icons.clear,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurfaceVariant.withOpacity(0.6),
-                    size: UIConstants.iconSize,
-                  ),
-                  onPressed: () {
-                    searchQuery.value = '';
-                    searchController.clear();
-                    FocusScope.of(context).unfocus();
-                  },
-                  tooltip: 'Clear search',
-                )
-              : null,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(UIConstants.radiusMd),
-            borderSide: BorderSide(
-              color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
-            ),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(UIConstants.radiusMd),
-            borderSide: BorderSide(
-              color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
-            ),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(UIConstants.radiusMd),
-            borderSide: BorderSide(
-              color: Theme.of(context).colorScheme.primary,
-              width: 2,
-            ),
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: UIConstants.spacing,
-            vertical: UIConstants.spacingMd,
-          ),
-        ),
-        onChanged: (q) => searchQuery.value = q,
-      ),
-    );
+    var filteredOrders = orders;
+
+    if (searchQuery.isNotEmpty) {
+      filteredOrders = filteredOrders.where((order) {
+        return order.customerName.toLowerCase().contains(
+              searchQuery.toLowerCase(),
+            ) ||
+            order.phone.contains(searchQuery) ||
+            order.orderNumber.toLowerCase().contains(searchQuery.toLowerCase());
+      }).toList();
+    }
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final startOfWeek = today.subtract(Duration(days: today.weekday - 1));
+
+    switch (filter) {
+      case 'today':
+        filteredOrders = filteredOrders.where((order) {
+          final orderDate = DateTime(
+            order.createdAt.year,
+            order.createdAt.month,
+            order.createdAt.day,
+          );
+          return orderDate.isAtSameMomentAs(today);
+        }).toList();
+        break;
+      case 'this_week':
+        filteredOrders = filteredOrders.where((order) {
+          final orderDate = DateTime(
+            order.createdAt.year,
+            order.createdAt.month,
+            order.createdAt.day,
+          );
+          return orderDate.isAtSameMomentAs(startOfWeek) ||
+              orderDate.isAfter(startOfWeek);
+        }).toList();
+        break;
+      case 'overdue':
+        filteredOrders = filteredOrders.where((order) {
+          return order.deliveryDate.isBefore(DateTime.now());
+        }).toList();
+        break;
+    }
+
+    return filteredOrders;
+  }
+
+  List<app_db.Order> _sortOrders(
+    List<app_db.Order> orders,
+    String sortField,
+    String sortOrder,
+  ) {
+    final sortedOrders = List<app_db.Order>.from(orders);
+
+    sortedOrders.sort((a, b) {
+      int comparison = 0;
+
+      switch (sortField) {
+        case 'created_at':
+          comparison = a.createdAt.compareTo(b.createdAt);
+          break;
+        case 'updated_at':
+          comparison = a.updatedAt.compareTo(b.updatedAt);
+          break;
+        case 'order_number':
+          comparison = a.orderNumber.compareTo(b.orderNumber);
+          break;
+        case 'customer_name':
+          comparison = a.customerName.compareTo(b.customerName);
+          break;
+        case 'delivery_date':
+          comparison = a.deliveryDate.compareTo(b.deliveryDate);
+          break;
+        case 'total':
+          comparison = a.total.compareTo(b.total);
+          break;
+        case 'status':
+          comparison = a.status.compareTo(b.status);
+          break;
+        default:
+          comparison = a.createdAt.compareTo(b.createdAt);
+      }
+
+      return sortOrder == 'desc' ? -comparison : comparison;
+    });
+
+    return sortedOrders;
+  }
+
+  String _formatDateTime(DateTime dateTime) {
+    final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
+    return '${localTime.day}/${localTime.month}/${localTime.year} ${localTime.hour}:${localTime.minute.toString().padLeft(2, '0')}';
   }
 
   IconData _cloudIconForStatus(String status) {
@@ -438,248 +387,6 @@ class TabbedHomeScreen extends HookConsumerWidget {
       default:
         return 'Checking database connection...';
     }
-  }
-
-  // _buildThumb migrated into _Thumb widget below
-
-  Widget _buildOrdersList(
-    BuildContext context,
-    WidgetRef ref,
-    AsyncValue<List<app_db.Order>> ordersAsync,
-    String searchQuery,
-    String filter,
-    bool isCompleted,
-    String sortField,
-    String sortOrder,
-    String debouncedSearchQuery,
-    List<app_db.Order>? previousData,
-  ) {
-    // If loading but we have previous data, render from cache to avoid flicker
-    if (ordersAsync.isLoading && previousData != null) {
-      developer.log(
-        'Orders loading; using cached data (len=${previousData.length})',
-        name: 'UI.Orders',
-      );
-      final filteredOrders = _filterOrders(previousData, searchQuery, filter);
-      final sortedOrders = _sortOrders(filteredOrders, sortField, sortOrder);
-      return _buildOrdersListBody(
-        context,
-        ref,
-        sortedOrders,
-        searchQuery,
-        debouncedSearchQuery,
-        isCompleted,
-      );
-    }
-
-    return ordersAsync.when(
-      data: (orders) {
-        developer.log(
-          'Orders data received (len=${orders.length}) isCompleted=$isCompleted',
-          name: 'UI.Orders',
-        );
-        final filteredOrders = _filterOrders(orders, searchQuery, filter);
-        final sortedOrders = _sortOrders(filteredOrders, sortField, sortOrder);
-        return _buildOrdersListBody(
-          context,
-          ref,
-          sortedOrders,
-          searchQuery,
-          debouncedSearchQuery,
-          isCompleted,
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) {
-        developer.log(
-          'Orders stream error: $error',
-          name: 'UI.Orders',
-          error: error,
-          stackTrace: stack,
-        );
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: const [
-            Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.error_outline, size: 64, color: Colors.red),
-                  SizedBox(height: 16),
-                  Text(
-                    'Error loading orders',
-                    style: TextStyle(color: Colors.red),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildOrdersListBody(
-    BuildContext context,
-    WidgetRef ref,
-    List<app_db.Order> sortedOrders,
-    String searchQuery,
-    String debouncedSearchQuery,
-    bool isCompleted,
-  ) {
-    // Always return a scrollable to keep RefreshIndicator happy and avoid layout issues
-    final bool showCounter = searchQuery.isNotEmpty;
-    final int baseCount = sortedOrders.isEmpty ? 1 : sortedOrders.length;
-    final int counterCount = showCounter ? 1 : 0;
-    final int itemCount = baseCount + counterCount;
-
-    return ListView.builder(
-      padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
-      itemCount: itemCount,
-      itemBuilder: (context, index) {
-        // Optional counter header at the top
-        if (showCounter && index == 0) {
-          return Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: Theme.of(context).colorScheme.surfaceVariant,
-            child: Row(
-              children: [
-                if (searchQuery != debouncedSearchQuery)
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else
-                  const Icon(Icons.search, size: 16),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    searchQuery == debouncedSearchQuery
-                        ? '${sortedOrders.length} order${sortedOrders.length == 1 ? '' : 's'} found for "$debouncedSearchQuery"'
-                        : 'Searching...',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        final int dataIndex = index - counterCount;
-        if (sortedOrders.isEmpty) {
-          // Empty state item
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 32),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  isCompleted
-                      ? Icons.check_circle_outline
-                      : Icons.assignment_outlined,
-                  size: 64,
-                  color: Colors.grey[400],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  debouncedSearchQuery.isNotEmpty
-                      ? 'No orders found matching "$debouncedSearchQuery"'
-                      : isCompleted
-                      ? 'No completed orders yet'
-                      : 'No active orders found',
-                  style: TextStyle(fontSize: 18, color: Colors.grey[600]),
-                  textAlign: TextAlign.center,
-                ),
-                if (debouncedSearchQuery.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Try adjusting your search terms',
-                    style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-                  ),
-                ] else if (!isCompleted) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Tap the + button to create your first order',
-                    style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-                  ),
-                ],
-              ],
-            ),
-          );
-        }
-
-        final order = sortedOrders[dataIndex];
-        return OrderCardWidget(order: order);
-      },
-    );
-  }
-
-  List<app_db.Order> _filterOrders(
-    List<app_db.Order> orders,
-    String searchQuery,
-    String filter,
-  ) {
-    var filteredOrders = orders;
-
-    // Apply search filter
-    if (searchQuery.isNotEmpty) {
-      filteredOrders = filteredOrders.where((order) {
-        return order.customerName.toLowerCase().contains(
-              searchQuery.toLowerCase(),
-            ) ||
-            order.phone.contains(searchQuery) ||
-            order.orderNumber.toLowerCase().contains(searchQuery.toLowerCase());
-      }).toList();
-    }
-
-    // Apply date filter
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final startOfWeek = today.subtract(Duration(days: today.weekday - 1));
-
-    switch (filter) {
-      case 'today':
-        filteredOrders = filteredOrders.where((order) {
-          final orderDate = DateTime(
-            order.createdAt.year,
-            order.createdAt.month,
-            order.createdAt.day,
-          );
-          return orderDate.isAtSameMomentAs(today);
-        }).toList();
-        break;
-      case 'this_week':
-        filteredOrders = filteredOrders.where((order) {
-          final orderDate = DateTime(
-            order.createdAt.year,
-            order.createdAt.month,
-            order.createdAt.day,
-          );
-          return orderDate.isAtSameMomentAs(startOfWeek) ||
-              orderDate.isAfter(startOfWeek);
-        }).toList();
-        break;
-      case 'overdue':
-        filteredOrders = filteredOrders.where((order) {
-          return order.deliveryDate.isBefore(DateTime.now());
-        }).toList();
-        break;
-    }
-
-    return filteredOrders;
-  }
-
-  // _formatDate no longer used (date formatting handled inline)
-
-  String _formatDateTime(DateTime dateTime) {
-    final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
-    return '${localTime.day}/${localTime.month}/${localTime.year} ${localTime.hour}:${localTime.minute.toString().padLeft(2, '0')}';
   }
 
   void _showSyncStatusDialog(
@@ -748,28 +455,21 @@ class TabbedHomeScreen extends HookConsumerWidget {
     }
   }
 
-  // Removed unused _showImportResult helper
-
   Future<void> _triggerSync(BuildContext context, WidgetRef ref) async {
     try {
-      // Show loading indicator
       showDialog(
         context: context,
         barrierDismissible: false,
         builder: (context) => const Center(child: CircularProgressIndicator()),
       );
 
-      // Update sync status
       ref.read(syncStatusProvider.notifier).state = 'syncing';
 
-      // Perform sync
       await ref.read(syncServiceProvider).syncPendingOrders();
 
-      // Update sync status and time
       ref.read(syncStatusProvider.notifier).state = 'synced';
       ref.read(lastSyncTimeProvider.notifier).state = DateTime.now();
 
-      // Close loading dialog
       if (context.mounted) {
         Navigator.of(context).pop();
       }
@@ -783,12 +483,10 @@ class TabbedHomeScreen extends HookConsumerWidget {
         );
       }
     } catch (e) {
-      // Close loading dialog if still open
       if (context.mounted) {
         Navigator.of(context).pop();
       }
 
-      // Update sync status to failed
       ref.read(syncStatusProvider.notifier).state = 'failed';
 
       if (context.mounted) {
@@ -801,58 +499,512 @@ class TabbedHomeScreen extends HookConsumerWidget {
       }
     }
   }
+}
 
-  // _getGarmentCount migrated into _OrderListCard
+class _ActiveOrdersTab extends StatefulWidget {
+  final WidgetRef ref;
+  final String debouncedSearchQuery;
+  final String selectedFilter;
+  final String currentSortField;
+  final String currentSortOrder;
 
-  // _markOrderComplete migrated into _OrderListCard
+  const _ActiveOrdersTab({
+    required this.ref,
+    required this.debouncedSearchQuery,
+    required this.selectedFilter,
+    required this.currentSortField,
+    required this.currentSortOrder,
+  });
 
-  // Sort orders based on field and order
-  List<app_db.Order> _sortOrders(
-    List<app_db.Order> orders,
+  @override
+  State<_ActiveOrdersTab> createState() => _ActiveOrdersTabState();
+}
+
+class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final activeOrdersAsync = widget.ref.watch(activeOrdersStreamProvider);
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        developer.log('Pull-to-refresh Active Orders', name: 'UI.Refresh');
+        try {
+          final syncEngine = widget.ref.read(syncEngineProvider);
+          await syncEngine.syncAll();
+
+          final result = await widget.ref
+              .read(syncStatusServiceProvider)
+              .refreshSyncStatus();
+          if (result.lastSyncTime != null) {
+            widget.ref.read(lastSyncTimeProvider.notifier).state =
+                result.lastSyncTime;
+          }
+        } catch (_) {}
+      },
+      child: _buildOrdersList(
+        context,
+        widget.ref,
+        activeOrdersAsync,
+        widget.debouncedSearchQuery,
+        widget.selectedFilter,
+        false,
+        widget.currentSortField,
+        widget.currentSortOrder,
+      ),
+    );
+  }
+
+  Widget _buildOrdersList(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<List<app_db.Order>> ordersAsync,
+    String debouncedSearchQuery,
+    String filter,
+    bool isCompleted,
     String sortField,
     String sortOrder,
   ) {
-    final sortedOrders = List<app_db.Order>.from(orders);
+    return ordersAsync.when(
+      data: (orders) {
+        final parent = context
+            .findAncestorWidgetOfExactType<TabbedHomeScreen>();
+        if (parent == null) return const SizedBox();
 
-    sortedOrders.sort((a, b) {
-      int comparison = 0;
+        final filteredOrders = parent._filterOrders(
+          orders,
+          debouncedSearchQuery,
+          filter,
+        );
+        final sortedOrders = parent._sortOrders(
+          filteredOrders,
+          sortField,
+          sortOrder,
+        );
 
-      switch (sortField) {
-        case 'created_at':
-          comparison = a.createdAt.compareTo(b.createdAt);
-          break;
-        case 'updated_at':
-          comparison = a.updatedAt.compareTo(b.updatedAt);
-          break;
-        case 'order_number':
-          comparison = a.orderNumber.compareTo(b.orderNumber);
-          break;
-        case 'customer_name':
-          comparison = a.customerName.compareTo(b.customerName);
-          break;
-        case 'delivery_date':
-          comparison = a.deliveryDate.compareTo(b.deliveryDate);
-          break;
-        case 'total':
-          comparison = a.total.compareTo(b.total);
-          break;
-        case 'status':
-          comparison = a.status.compareTo(b.status);
-          break;
-        default:
-          comparison = a.createdAt.compareTo(b.createdAt);
-      }
-
-      return sortOrder == 'desc' ? -comparison : comparison;
-    });
-
-    return sortedOrders;
+        return _buildOrdersListBody(
+          context,
+          sortedOrders,
+          debouncedSearchQuery,
+          isCompleted,
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stack) {
+        developer.log(
+          'Orders stream error: $error',
+          name: 'UI.Orders',
+          error: error,
+          stackTrace: stack,
+        );
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: const [
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 64, color: Colors.red),
+                  SizedBox(height: 16),
+                  Text(
+                    'Error loading orders',
+                    style: TextStyle(color: Colors.red),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
-  // Removed unused _showSortDialog (sort is not in drawer; handled elsewhere)
+  Widget _buildOrdersListBody(
+    BuildContext context,
+    List<app_db.Order> sortedOrders,
+    String debouncedSearchQuery,
+    bool isCompleted,
+  ) {
+    if (sortedOrders.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: 120,
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  isCompleted
+                      ? Icons.check_circle_outline
+                      : Icons.assignment_outlined,
+                  size: 64,
+                  color: Colors.grey[400],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  debouncedSearchQuery.isNotEmpty
+                      ? 'No orders found matching "$debouncedSearchQuery"'
+                      : isCompleted
+                      ? 'No completed orders yet'
+                      : 'No active orders found',
+                  style: TextStyle(fontSize: 18, color: Colors.grey[600]),
+                  textAlign: TextAlign.center,
+                ),
+                if (debouncedSearchQuery.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Try adjusting your search terms',
+                    style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                  ),
+                ] else if (!isCompleted) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Tap the + button to create your first order',
+                    style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
+      itemCount: sortedOrders.length,
+      addAutomaticKeepAlives: true,
+      addRepaintBoundaries: true,
+      itemBuilder: (context, index) {
+        final order = sortedOrders[index];
+        return RepaintBoundary(
+          key: ValueKey('order_${order.id}'),
+          child: OrderCardWidget(order: order),
+        );
+      },
+    );
+  }
 }
 
-// Search delegate for orders
+class _CompletedOrdersTab extends StatefulWidget {
+  final WidgetRef ref;
+  final String debouncedSearchQuery;
+  final String selectedFilter;
+  final String currentSortField;
+  final String currentSortOrder;
+
+  const _CompletedOrdersTab({
+    required this.ref,
+    required this.debouncedSearchQuery,
+    required this.selectedFilter,
+    required this.currentSortField,
+    required this.currentSortOrder,
+  });
+
+  @override
+  State<_CompletedOrdersTab> createState() => _CompletedOrdersTabState();
+}
+
+class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final completedOrdersAsync = widget.ref.watch(
+      completedOrdersStreamProvider,
+    );
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        developer.log('Pull-to-refresh Completed Orders', name: 'UI.Refresh');
+        try {
+          final syncEngine = widget.ref.read(syncEngineProvider);
+          await syncEngine.syncAll();
+
+          final result = await widget.ref
+              .read(syncStatusServiceProvider)
+              .refreshSyncStatus();
+          if (result.lastSyncTime != null) {
+            widget.ref.read(lastSyncTimeProvider.notifier).state =
+                result.lastSyncTime;
+          }
+        } catch (_) {}
+      },
+      child: _buildOrdersList(
+        context,
+        widget.ref,
+        completedOrdersAsync,
+        widget.debouncedSearchQuery,
+        widget.selectedFilter,
+        true,
+        widget.currentSortField,
+        widget.currentSortOrder,
+      ),
+    );
+  }
+
+  Widget _buildOrdersList(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<List<app_db.Order>> ordersAsync,
+    String debouncedSearchQuery,
+    String filter,
+    bool isCompleted,
+    String sortField,
+    String sortOrder,
+  ) {
+    return ordersAsync.when(
+      data: (orders) {
+        final parent = context
+            .findAncestorWidgetOfExactType<TabbedHomeScreen>();
+        if (parent == null) return const SizedBox();
+
+        final filteredOrders = parent._filterOrders(
+          orders,
+          debouncedSearchQuery,
+          filter,
+        );
+        final sortedOrders = parent._sortOrders(
+          filteredOrders,
+          sortField,
+          sortOrder,
+        );
+
+        return _buildOrdersListBody(
+          context,
+          sortedOrders,
+          debouncedSearchQuery,
+          isCompleted,
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stack) {
+        developer.log(
+          'Orders stream error: $error',
+          name: 'UI.Orders',
+          error: error,
+          stackTrace: stack,
+        );
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: const [
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 64, color: Colors.red),
+                  SizedBox(height: 16),
+                  Text(
+                    'Error loading orders',
+                    style: TextStyle(color: Colors.red),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildOrdersListBody(
+    BuildContext context,
+    List<app_db.Order> sortedOrders,
+    String debouncedSearchQuery,
+    bool isCompleted,
+  ) {
+    if (sortedOrders.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: 120,
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  isCompleted
+                      ? Icons.check_circle_outline
+                      : Icons.assignment_outlined,
+                  size: 64,
+                  color: Colors.grey[400],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  debouncedSearchQuery.isNotEmpty
+                      ? 'No orders found matching "$debouncedSearchQuery"'
+                      : isCompleted
+                      ? 'No completed orders yet'
+                      : 'No active orders found',
+                  style: TextStyle(fontSize: 18, color: Colors.grey[600]),
+                  textAlign: TextAlign.center,
+                ),
+                if (debouncedSearchQuery.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Try adjusting your search terms',
+                    style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                  ),
+                ] else if (!isCompleted) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Tap the + button to create your first order',
+                    style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
+      itemCount: sortedOrders.length,
+      addAutomaticKeepAlives: true,
+      addRepaintBoundaries: true,
+      itemBuilder: (context, index) {
+        final order = sortedOrders[index];
+        return RepaintBoundary(
+          key: ValueKey('order_${order.id}'),
+          child: OrderCardWidget(order: order),
+        );
+      },
+    );
+  }
+}
+
+class _SearchBarWidget extends StatelessWidget {
+  final TextEditingController controller;
+  final ValueNotifier<String> searchQuery;
+  final FocusNode focusNode;
+  final bool canRequestFocus;
+
+  const _SearchBarWidget({
+    required this.controller,
+    required this.searchQuery,
+    required this.focusNode,
+    required this.canRequestFocus,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        UIConstants.spacing,
+        UIConstants.spacingSm,
+        UIConstants.spacing,
+        UIConstants.spacingSm,
+      ),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(UIConstants.radiusMd),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 2,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        canRequestFocus: canRequestFocus,
+        autofocus: false,
+        enableInteractiveSelection: true,
+        style: TextStyle(
+          fontSize: UIConstants.fontSizeMd,
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Search by customer name or order number',
+          hintStyle: TextStyle(
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurfaceVariant.withOpacity(0.6),
+            fontSize: UIConstants.fontSizeMd,
+          ),
+          prefixIcon: Icon(
+            Icons.search,
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurfaceVariant.withOpacity(0.6),
+            size: UIConstants.iconSize,
+          ),
+          suffixIcon: searchQuery.value.isNotEmpty
+              ? IconButton(
+                  icon: Icon(
+                    Icons.clear,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurfaceVariant.withOpacity(0.6),
+                    size: UIConstants.iconSize,
+                  ),
+                  onPressed: () {
+                    searchQuery.value = '';
+                    controller.clear();
+                    FocusScope.of(context).unfocus();
+                  },
+                  tooltip: 'Clear search',
+                )
+              : null,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(UIConstants.radiusMd),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+            ),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(UIConstants.radiusMd),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(UIConstants.radiusMd),
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.primary,
+              width: 2,
+            ),
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: UIConstants.spacing,
+            vertical: UIConstants.spacingMd,
+          ),
+        ),
+        onChanged: (q) => searchQuery.value = q,
+      ),
+    );
+  }
+}
+
 class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
   final WidgetRef ref;
 
@@ -931,7 +1083,6 @@ class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
               order.orderNumber.toLowerCase().contains(query.toLowerCase());
         }).toList();
 
-        // Apply default sorting to search results
         final sortedOrders = _sortOrders(
           filteredOrders,
           SettingsService.defaultSortField,
@@ -966,7 +1117,6 @@ class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
     );
   }
 
-  // Sort orders based on field and order (for search delegate)
   List<app_db.Order> _sortOrders(
     List<app_db.Order> orders,
     String sortField,
@@ -1010,6 +1160,28 @@ class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
   }
 }
 
+class _KeyboardAwareDock extends StatelessWidget {
+  final BuildContext tabContext;
+
+  const _KeyboardAwareDock({required this.tabContext});
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboardVisible = MediaQuery.of(context).viewInsets.bottom > 0;
+
+    if (keyboardVisible) {
+      return const SizedBox.shrink();
+    }
+
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: RepaintBoundary(child: _DockTabSelector(tabContext: tabContext)),
+    );
+  }
+}
+
 class _DockTabSelector extends StatefulWidget {
   final BuildContext tabContext;
 
@@ -1044,20 +1216,16 @@ class _DockTabSelectorState extends State<_DockTabSelector> {
   @override
   Widget build(BuildContext context) {
     return BottomDockWidget(
-      selectedIndex: _tabController.index == 0
-          ? 0
-          : 2, // Map TabController index to dock index
+      selectedIndex: _tabController.index == 0 ? 0 : 2,
       onTabSelected: (index) {
-        // Map dock indices to TabController indices
-        // Dock: [Active=0, +Center=1, Completed=2]
-        // TabController: [Active=0, Completed=1]
+        FocusScope.of(context).unfocus();
+
         int tabControllerIndex;
         if (index == 0) {
-          tabControllerIndex = 0; // Active
+          tabControllerIndex = 0;
         } else if (index == 2) {
-          tabControllerIndex = 1; // Completed
+          tabControllerIndex = 1;
         } else {
-          // Center button (index 1) - don't animate tab controller
           return;
         }
 
@@ -1068,6 +1236,7 @@ class _DockTabSelectorState extends State<_DockTabSelector> {
         );
       },
       onCenterAction: () {
+        FocusScope.of(context).unfocus();
         Navigator.of(context).push(
           MaterialPageRoute(builder: (context) => const CreateOrderScreen()),
         );

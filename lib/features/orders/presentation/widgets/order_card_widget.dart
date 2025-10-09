@@ -14,9 +14,16 @@ import '../../../printing/presentation/editable_print_preview_screen.dart';
 class OrderCardWidget extends ConsumerWidget {
   final app_db.Order order;
   final VoidCallback? onTap;
+  final VoidCallback? onCustomNavigation;
+  final bool isCurrentTabActive;
 
-  const OrderCardWidget({Key? key, required this.order, this.onTap})
-    : super(key: key);
+  const OrderCardWidget({
+    Key? key,
+    required this.order,
+    this.onTap,
+    this.onCustomNavigation,
+    this.isCurrentTabActive = true,
+  }) : super(key: key);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -149,11 +156,16 @@ class OrderCardWidget extends ConsumerWidget {
 
   void _navigateToOrderDetail(BuildContext context) {
     FocusScope.of(context).unfocus();
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => OrderDetailScreen(orderId: order.id),
-      ),
-    );
+
+    if (onCustomNavigation != null) {
+      onCustomNavigation!();
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => OrderDetailScreen(orderId: order.id),
+        ),
+      );
+    }
   }
 
   Future<bool> _showCompleteConfirmation(
@@ -215,6 +227,8 @@ class OrderCardWidget extends ConsumerWidget {
 
   Widget _buildHeader(BuildContext context, bool isOverdue, bool isUrgent) {
     final isActive = order.status != 'completed';
+    final isCrossTab =
+        (isCurrentTabActive && !isActive) || (!isCurrentTabActive && isActive);
 
     return Row(
       children: [
@@ -227,6 +241,23 @@ class OrderCardWidget extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: 12),
+        if (isCrossTab)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.orange,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              isActive ? 'Active' : 'Completed',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        const SizedBox(width: 8),
         if (isActive)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

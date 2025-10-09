@@ -339,6 +339,38 @@ class TabbedHomeScreen extends HookConsumerWidget {
     return sortedOrders;
   }
 
+  void _handleSmartNavigation(BuildContext context, app_db.Order order) {
+    final tabController = DefaultTabController.of(context);
+    final isOrderCompleted = order.status == 'completed';
+    final currentTabIndex = tabController.index;
+
+    // Determine target tab: 0 = active, 1 = completed
+    final targetTabIndex = isOrderCompleted ? 1 : 0;
+
+    // If we need to switch tabs, do it first
+    if (currentTabIndex != targetTabIndex) {
+      tabController.animateTo(targetTabIndex);
+
+      // Wait for tab animation to complete before navigating to detail screen
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (context.mounted) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => OrderDetailScreen(orderId: order.id),
+            ),
+          );
+        }
+      });
+    } else {
+      // Same tab, navigate directly
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => OrderDetailScreen(orderId: order.id),
+        ),
+      );
+    }
+  }
+
   String _formatDateTime(DateTime dateTime) {
     final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
     return '${localTime.day}/${localTime.month}/${localTime.year} ${localTime.hour}:${localTime.minute.toString().padLeft(2, '0')}';
@@ -583,7 +615,7 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
           orders,
           debouncedSearchQuery,
           filter,
-          statusFilter: 'active',
+          statusFilter: debouncedSearchQuery.isNotEmpty ? null : 'active',
         );
         final sortedOrders = parent._sortOrders(
           filteredOrders,
@@ -695,7 +727,17 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
         final order = sortedOrders[index];
         return RepaintBoundary(
           key: ValueKey('order_${order.id}'),
-          child: OrderCardWidget(order: order),
+          child: OrderCardWidget(
+            order: order,
+            onCustomNavigation: () {
+              final parent = context
+                  .findAncestorWidgetOfExactType<TabbedHomeScreen>();
+              if (parent != null) {
+                parent._handleSmartNavigation(context, order);
+              }
+            },
+            isCurrentTabActive: true,
+          ),
         );
       },
     );
@@ -780,7 +822,7 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
           orders,
           debouncedSearchQuery,
           filter,
-          statusFilter: 'completed',
+          statusFilter: debouncedSearchQuery.isNotEmpty ? null : 'completed',
         );
         final sortedOrders = parent._sortOrders(
           filteredOrders,
@@ -892,7 +934,17 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
         final order = sortedOrders[index];
         return RepaintBoundary(
           key: ValueKey('order_${order.id}'),
-          child: OrderCardWidget(order: order),
+          child: OrderCardWidget(
+            order: order,
+            onCustomNavigation: () {
+              final parent = context
+                  .findAncestorWidgetOfExactType<TabbedHomeScreen>();
+              if (parent != null) {
+                parent._handleSmartNavigation(context, order);
+              }
+            },
+            isCurrentTabActive: false,
+          ),
         );
       },
     );

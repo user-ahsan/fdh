@@ -100,7 +100,14 @@ CREATE TABLE IF NOT EXISTS public.user_settings (
   business_name TEXT,
   business_address TEXT,
   business_phone TEXT,
-  business_email TEXT,
+  business_logo TEXT,
+  print_logo BOOLEAN NOT NULL DEFAULT FALSE,
+  pdf_header_path TEXT,
+  order_start_counters JSONB DEFAULT '{}'::jsonb,
+  currency TEXT DEFAULT 'PKR',
+  date_format TEXT DEFAULT 'dd/MM/yyyy',
+  time_format TEXT DEFAULT '24',
+  print_header TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -330,7 +337,9 @@ BEGIN
     user_id, theme_mode, accent_color, primary_color, default_sort_order,
     default_sort_field, items_per_page, measurement_units, auto_sync_enabled,
     sync_interval_minutes, wifi_only_sync, sync_on_startup, notifications_enabled,
-    business_name, business_address, business_phone, business_email,
+    business_name, business_address, business_phone, business_logo,
+    print_logo, pdf_header_path, order_start_counters, currency,
+    date_format, time_format, print_header,
     created_at, updated_at
   )
   VALUES (
@@ -350,7 +359,14 @@ BEGIN
     payload->>'business_name',
     payload->>'business_address',
     payload->>'business_phone',
-    payload->>'business_email',
+    payload->>'business_logo',
+    COALESCE((payload->>'print_logo')::boolean, false),
+    payload->>'pdf_header_path',
+    COALESCE(payload->'order_start_counters', '{}'::jsonb),
+    COALESCE(payload->>'currency', 'PKR'),
+    COALESCE(payload->>'date_format', 'dd/MM/yyyy'),
+    COALESCE(payload->>'time_format', '24'),
+    payload->>'print_header',
     COALESCE((payload->>'created_at')::timestamptz, NOW()),
     NOW()
   )
@@ -371,7 +387,14 @@ BEGIN
     business_name = EXCLUDED.business_name,
     business_address = EXCLUDED.business_address,
     business_phone = EXCLUDED.business_phone,
-    business_email = EXCLUDED.business_email,
+    business_logo = EXCLUDED.business_logo,
+    print_logo = EXCLUDED.print_logo,
+    pdf_header_path = EXCLUDED.pdf_header_path,
+    order_start_counters = EXCLUDED.order_start_counters,
+    currency = EXCLUDED.currency,
+    date_format = EXCLUDED.date_format,
+    time_format = EXCLUDED.time_format,
+    print_header = EXCLUDED.print_header,
     updated_at = NOW()
   RETURNING user_settings.id, user_settings.updated_at INTO settings_id, updated_at_val;
 

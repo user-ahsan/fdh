@@ -1,13 +1,49 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../services/core/settings_service.dart';
 
-class SplashScreen extends StatelessWidget {
+class SplashScreen extends StatefulWidget {
   final String? message;
+  final VoidCallback? onComplete;
 
-  const SplashScreen({Key? key, this.message}) : super(key: key);
+  const SplashScreen({Key? key, this.message, this.onComplete})
+    : super(key: key);
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  bool _visible = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) {
+        setState(() {
+          _visible = true;
+        });
+      }
+    });
+
+    _timer = Timer(const Duration(milliseconds: 500), () {
+      if (mounted && widget.onComplete != null) {
+        widget.onComplete!();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   bool _isSvg(String path) => path.toLowerCase().endsWith('.svg');
 
@@ -32,7 +68,6 @@ class SplashScreen extends StatelessWidget {
           child: Center(
             child: hasFile
                 ? (isSvg
-                      // UI SVG rendering requires an additional package; show badge instead
                       ? Text(
                           'SVG',
                           style: TextStyle(
@@ -59,37 +94,50 @@ class SplashScreen extends StatelessWidget {
     );
 
     final Widget body = Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          logo,
-          const SizedBox(height: 16),
-          Text(
-            SettingsService.businessName.isEmpty
-                ? 'Order Management'
-                : SettingsService.businessName,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          if (message != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                message!,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withOpacity(0.6),
+      child: AnimatedSlide(
+        offset: _visible ? Offset.zero : const Offset(0, 0.3),
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOutCubic,
+        child: AnimatedOpacity(
+          opacity: _visible ? 1.0 : 0.0,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeOut,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              logo,
+              const SizedBox(height: 16),
+              Text(
+                SettingsService.businessName.isEmpty
+                    ? 'Order Management'
+                    : SettingsService.businessName,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-          const SizedBox(
-            height: 20,
-            width: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
+              const SizedBox(height: 8),
+              if (widget.message != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    widget.message!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withOpacity(0.6),
+                    ),
+                  ),
+                ),
+              const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
 

@@ -1,7 +1,6 @@
 import 'error_handling_service.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:flutter/widgets.dart';
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
 import '../../models/garment_type.dart';
@@ -21,109 +20,45 @@ class AppInitializationService {
   /// Initialize the app with proper data synchronization
   Future<void> initialize() async {
     try {
-      print('🔄 [INIT] Starting app initialization...');
+      _database = AppDatabase.instance;
+      _ordersDao = _database!.ordersDao;
 
-      // 1. Initialize local database (only if not already initialized)
-      if (_database == null) {
-        print('🗄️ [INIT] Initializing local database...');
-        await AppDatabase.ensureInitialized();
-        _database = AppDatabase.instance;
-        _ordersDao = _database!.ordersDao;
-        print('✅ [INIT] Local database initialized');
-      } else {
-        print('ℹ️ [INIT] Database already initialized, skipping...');
-      }
-
-      // 2. Check authentication status
-      print('🔍 [INIT] Checking authentication status...');
       final session = Supabase.instance.client.auth.currentSession;
       if (session == null) {
-        print('🚫 [INIT] User not authenticated, skipping data sync');
         return;
       }
 
-      print('✅ [INIT] User authenticated, deferring sync to background...');
+      try {
+        await SettingsService.pullFromRemote();
+      } catch (e) {
+        ErrorHandlingService.handleError(
+          'Settings sync failed: $e',
+          exception: e,
+          type: ErrorType.sync,
+          context: 'AppInitializationService.initialize.settingsSync',
+        );
+      }
 
-      // Defer all sync operations to post-frame callbacks
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        try {
-          await _diagnoseSupabaseAccess();
-        } catch (e) {
-          ErrorHandlingService.handleError(
-            'Diagnostics failed: $e',
-            exception: e,
-            type: ErrorType.application,
-            context: 'AppInitializationService._diagnoseSupabaseAccess',
-          );
-        }
-      });
-
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        try {
-          print('🔁 [INIT] Running background data sync via SyncEngine...');
-          final engine = SyncEngine(
-            database: _database,
-            client: Supabase.instance.client,
-          );
-          await engine.syncAll();
-          print('✅ [INIT] Background data sync completed');
-        } catch (e) {
-          ErrorHandlingService.handleError(
-            'Background sync failed: $e',
-            exception: e,
-            type: ErrorType.sync,
-            context: 'AppInitializationService.initialize',
-          );
-        }
-      });
-
-      print('🎉 [INIT] Initialization completed, sync running in background');
+      try {
+        final engine = SyncEngine(
+          database: _database,
+          client: Supabase.instance.client,
+        );
+        await engine.syncAll();
+      } catch (e) {
+        ErrorHandlingService.handleError(
+          'Background sync failed: $e',
+          exception: e,
+          type: ErrorType.sync,
+          context: 'AppInitializationService.initialize',
+        );
+      }
     } catch (e) {
-      print('❌ [INIT] App initialization error: $e');
       ErrorHandlingService.handleError(
         'App initialization error: $e',
         exception: e,
         type: ErrorType.application,
         context: 'AppInitializationService.initialize',
-      );
-    }
-  }
-
-  /// Diagnose Supabase access and log precise failures (RLS / schema)
-  Future<void> _diagnoseSupabaseAccess() async {
-    final supabase = Supabase.instance.client;
-    final userId = supabase.auth.currentUser?.id;
-    print('🧪 [DIAG] Starting Supabase access diagnostics…');
-    print('🧪 [DIAG] Authenticated: ${userId != null}  uid: ${userId ?? '-'}');
-
-    Future<void> testQuery(
-      String label,
-      PostgrestFilterBuilder<dynamic> builder,
-    ) async {
-      try {
-        final res = await builder.limit(1);
-        print('✅ [DIAG] $label OK (${res.length} rows)');
-      } on PostgrestException catch (e) {
-        print('❌ [DIAG] $label failed | code=${e.code} message=${e.message}');
-      } catch (e) {
-        print('❌ [DIAG] $label failed | $e');
-      }
-    }
-
-    // Only test tables that exist in your 3-table structure
-    // Orders — owner scoped
-    if (userId != null) {
-      await testQuery(
-        'orders (owner)',
-        supabase.from('orders').select('id').eq('owner', userId),
-      );
-    }
-
-    // user_settings — owner scoped (if table exists)
-    if (userId != null) {
-      await testQuery(
-        'user_settings (owner)',
-        supabase.from('user_settings').select('id').eq('owner', userId),
       );
     }
   }

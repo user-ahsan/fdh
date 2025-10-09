@@ -213,10 +213,6 @@ class HeaderPreviewWidget extends StatelessWidget {
         return SettingsService.businessPhone.isNotEmpty
             ? SettingsService.businessPhone
             : 'Phone Number';
-      case 'businessNtn':
-        return SettingsService.businessNtn.isNotEmpty
-            ? 'NTN: ${SettingsService.businessNtn}'
-            : 'NTN: XXXXXXXXX';
       default:
         return '';
     }

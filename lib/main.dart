@@ -21,8 +21,6 @@ import 'shared/services/notifications/reminder_notification_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Supabase
-  print('🚀 [MAIN] Initializing Supabase...');
   const supabaseUrl = 'https://wvyufvouxqhmzaakvaca.supabase.co';
   const supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind2eXVmdm91eHFobXphYWt2YWNhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc5MjI5NDUsImV4cCI6MjA3MzQ5ODk0NX0.yQ15Eb1L-xy6lSLQbIfLhzDLn1xFwIvjshyR7mpNCio';
@@ -31,36 +29,7 @@ void main() async {
 
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
 
-  print('✅ [MAIN] Supabase initialized successfully');
-
-  // Initialize background sync
-  await BackgroundSyncService.initialize();
-
-  // Initialize connectivity monitoring
-  await ConnectivityService.initialize();
-
-  // Initialize error handling
   await ErrorHandlingService.initialize();
-
-  // Global user action logger (pointer + navigation)
-  UserActionLogger.init();
-
-  // Initialize settings service
-  await SettingsService.initialize();
-
-  // Initialize notification service
-  print('🔔 [MAIN] Initializing notification service...');
-  try {
-    await ReminderNotificationService().initialize();
-    print('✅ [MAIN] Notification service initialized');
-  } catch (e) {
-    print('⚠️ [MAIN] Notification service initialization failed: $e');
-  }
-
-  // Avoid heavy work before first frame; AuthWrapper will initialize app data
-  print(
-    '🔍 [MAIN] Skipping pre-frame app initialization (handled in AuthWrapper)',
-  );
 
   runApp(const ProviderScope(child: DulhaHouseApp()));
 }
@@ -164,12 +133,26 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   bool _dbInitialized = false;
   bool _showContinueOffline = false;
   bool _isOfflineMode = false;
+  bool _servicesInitialized = false;
+  bool _showSplash = true;
 
   @override
   void initState() {
     super.initState();
     _initializeDatabase();
     _startAuthCheckTimer();
+    _initializeDeferredServices();
+    _startSplashTimer();
+  }
+
+  void _startSplashTimer() {
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (mounted) {
+        setState(() {
+          _showSplash = false;
+        });
+      }
+    });
   }
 
   Future<void> _initializeDatabase() async {
@@ -181,12 +164,79 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         });
       }
     } catch (e) {
-      print('❌ [AUTH_WRAPPER] Database initialization error: $e');
+      ErrorHandlingService.handleError(
+        'Database initialization error: $e',
+        exception: e,
+        type: ErrorType.database,
+        context: 'AuthWrapper._initializeDatabase',
+      );
     }
   }
 
+  void _initializeDeferredServices() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!_servicesInitialized && mounted) {
+        _servicesInitialized = true;
+        try {
+          await SettingsService.initialize();
+          UserActionLogger.init();
+          await BackgroundSyncService.initialize();
+
+          Future.delayed(const Duration(milliseconds: 500), () async {
+            try {
+              await ConnectivityService.initialize();
+            } catch (e) {
+              ErrorHandlingService.handleError(
+                'Connectivity service initialization failed: $e',
+                exception: e,
+                type: ErrorType.network,
+                context: 'AuthWrapper._initializeDeferredServices',
+              );
+            }
+          });
+
+          Future.delayed(const Duration(milliseconds: 100), () async {
+            final session = Supabase.instance.client.auth.currentSession;
+            if (session != null && !_isOfflineMode) {
+              try {
+                await AppInitializationService().initialize();
+              } catch (e) {
+                ErrorHandlingService.handleError(
+                  'App initialization failed: $e',
+                  exception: e,
+                  type: ErrorType.application,
+                  context: 'AuthWrapper._initializeDeferredServices',
+                );
+              }
+            }
+          });
+
+          Future.delayed(const Duration(seconds: 5), () async {
+            try {
+              await ReminderNotificationService().initialize();
+            } catch (e) {
+              ErrorHandlingService.handleError(
+                'Notification service initialization failed: $e',
+                exception: e,
+                type: ErrorType.application,
+                context: 'AuthWrapper._initializeDeferredServices',
+              );
+            }
+          });
+        } catch (e) {
+          ErrorHandlingService.handleError(
+            'Deferred services initialization failed: $e',
+            exception: e,
+            type: ErrorType.application,
+            context: 'AuthWrapper._initializeDeferredServices',
+          );
+        }
+      }
+    });
+  }
+
   void _startAuthCheckTimer() {
-    Future.delayed(const Duration(milliseconds: 500), () {
+    Future.delayed(const Duration(seconds: 2), () {
       if (mounted && !_hasInitialized && !_isOfflineMode) {
         setState(() {
           _showContinueOffline = true;
@@ -212,11 +262,6 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         if (mounted) {
           setState(() {});
         }
-        try {
-          await AppInitializationService().initialize();
-        } catch (e) {
-          print('❌ [AUTH_WRAPPER] App initialization error: $e');
-        }
       } else if (authState.session == null && _hasInitialized) {
         _hasInitialized = false;
         if (mounted) {
@@ -225,62 +270,63 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
       }
     });
 
-    if (!_dbInitialized) {
-      return const SplashScreen(message: 'Initializing database...');
+    if (_showSplash || !_dbInitialized) {
+      return const SplashScreen(message: 'Initializing...');
     }
 
-    if (_isOfflineMode) {
+    if (isAuthenticated || _isOfflineMode) {
       return const TabbedHomeScreen();
     }
 
-    if (authState.isLoading) {
-      if (_showContinueOffline) {
-        return Scaffold(
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Theme.of(context).colorScheme.surface,
-                      Theme.of(context).colorScheme.surfaceContainerHighest,
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-              ),
-              Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Checking authentication...',
-                      style: TextStyle(fontSize: 16),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(
-                      onPressed: _continueOffline,
-                      icon: const Icon(Icons.offline_bolt),
-                      label: const Text('Continue Offline'),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 32,
-                          vertical: 16,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-      return const SplashScreen(message: 'Checking authentication...');
+    if (authState.isLoading && !_showContinueOffline) {
+      return const TabbedHomeScreen();
     }
 
-    return isAuthenticated ? const TabbedHomeScreen() : const LoginScreen();
+    if (authState.isLoading && _showContinueOffline) {
+      return Scaffold(
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Theme.of(context).colorScheme.surface,
+                    Theme.of(context).colorScheme.surfaceContainerHighest,
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+            ),
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Checking authentication...',
+                    style: TextStyle(fontSize: 16),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: _continueOffline,
+                    icon: const Icon(Icons.offline_bolt),
+                    label: const Text('Continue Offline'),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 32,
+                        vertical: 16,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return const LoginScreen();
   }
 }

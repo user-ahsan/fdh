@@ -6,7 +6,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
-import '../validation/input_validation_service.dart';
 import 'error_handling_service.dart';
 import 'sync_conflict.dart';
 import '../media/image_attachment_service.dart';
@@ -25,8 +24,9 @@ class SyncEngine {
   final OrdersDao _ordersDao;
   final SyncConflictResolver _conflict = const SyncConflictResolver();
   static bool _globalInProgress = false;
-  static const bool _verboseLogging = false;
   final ImageAttachmentService _imageAttachmentService;
+  static DateTime? _lastSyncTime;
+  static const Duration _syncDebounce = Duration(seconds: 5);
 
   bool _looksLikeUuid(String? value) {
     if (value == null) return false;
@@ -63,88 +63,54 @@ class SyncEngine {
     Map<String, Object?>? metadata,
   }) async {
     final bool isError = status.contains('error') || status.contains('failed');
-    final bool isEssential =
-        isError ||
-        status == 'start' ||
-        status == 'end' ||
-        status == 'order_pull' ||
-        status == 'order_push' ||
-        status == 'garment_pull' ||
-        status == 'garment_push';
 
-    if (isError || _verboseLogging) {
+    if (isError) {
       ErrorHandlingService.handleError(
         message,
-        type: isError ? ErrorType.sync : ErrorType.application,
+        type: ErrorType.sync,
         context: 'SyncEngine:$status',
         metadata: metadata,
       );
-    }
-
-    if (isEssential || _verboseLogging) {
-      try {
-        await _ordersDao.insertSyncLog(
-          SyncLogsCompanion(
-            id: Value(InputValidationService.generateSafeId()),
-            orderId: Value(orderId ?? 'GLOBAL'),
-            status: Value(status),
-            errorMessage: Value(message),
-            attemptCount: const Value(0),
-            createdAt: Value(DateTime.now().toUtc()),
-            lastAttemptAt: const Value.absent(),
-          ),
-        );
-      } catch (_) {}
     }
   }
 
   Future<void> syncAll() async {
     if (_globalInProgress) {
-      await _log(status: 'skip', message: 'Sync already in progress');
       return;
     }
+
+    final now = DateTime.now();
+    if (_lastSyncTime != null &&
+        now.difference(_lastSyncTime!) < _syncDebounce) {
+      return;
+    }
+
     _globalInProgress = true;
+    _lastSyncTime = now;
 
     PerformanceLogger.startTiming('syncAll');
 
-    // Authentication guard
     final session = _sp.auth.currentSession;
     if (session == null) {
-      await _log(status: 'skip', message: 'Not authenticated');
       _globalInProgress = false;
       PerformanceLogger.endTiming('syncAll', context: 'not authenticated');
       return;
     }
 
-    await _log(status: 'start', message: 'Sync batch started');
     final DateTime batchStart = DateTime.now().toUtc();
 
-    // Settings syncing disabled after reducing settings scope
-
     try {
-      PerformanceLogger.startTiming('syncGarmentTypes');
       await _syncGarmentTypes();
-      PerformanceLogger.endTiming('syncGarmentTypes');
-    } catch (e) {
-      await _log(status: 'garment_types_error', message: e.toString());
-      // Continue with other sync operations even if garment types fail
-    }
+    } catch (e) {}
 
     try {
-      PerformanceLogger.startTiming('syncOrdersAndGarments');
       await _syncOrdersAndGarments();
-      PerformanceLogger.endTiming('syncOrdersAndGarments');
-    } catch (e) {
-      await _log(status: 'orders_error', message: e.toString());
-      // Don't rethrow - allow sync to complete partially
-    }
+    } catch (e) {}
 
-    await _log(status: 'end', message: 'Sync batch completed');
-    // Optionally persist a global cursor
     await _setCursor('sync_cursor_last_batch', batchStart);
     _globalInProgress = false;
 
-    PerformanceLogger.endTiming('syncAll', context: 'full sync completed');
+    PerformanceLogger.endTiming('syncAll', context: 'completed');
   }
 
   Future<void> _yield() async {
@@ -166,8 +132,7 @@ class SyncEngine {
 
     final since = await _getCursor(_cursorOrders);
 
-    // Pull remote orders with pagination
-    const int pageSize = 50;
+    const int pageSize = 10;
     int offset = 0;
     final List<dynamic> remoteOrders = <dynamic>[];
     while (true) {
@@ -269,22 +234,12 @@ class SyncEngine {
 
       if (local == null) {
         ordersToInsert.add(companion);
-        await _log(
-          status: 'order_pull',
-          message: 'Pulled ${r['order_number']}',
-          orderId: localId,
-        );
       } else if (_conflict.prefersRemote(remoteUpdatedAt, local.updatedAt)) {
         ordersToUpdate.add(companion);
-        await _log(
-          status: 'order_pull_update',
-          message: 'Updated from server ${local.orderNumber}',
-          orderId: local.id,
-        );
       }
 
       appliedCount++;
-      if (appliedCount % 10 == 0) {
+      if (appliedCount % 5 == 0) {
         await _yield();
       }
     }
@@ -399,13 +354,7 @@ class SyncEngine {
         }
 
         await _ordersDao.markOrderSynced(o.id, remoteId, DateTime.now());
-        await _log(
-          status: 'order_push',
-          message: 'Uploaded ${o.orderNumber}',
-          orderId: o.id,
-        );
-        // Garments are stored as JSON in orders table - no separate garments table needed
-        // Ensure server totals are set (in case RPC omitted them)
+
         try {
           await _ensureServerOrderTotals(
             remoteId: remoteId,
@@ -413,45 +362,18 @@ class SyncEngine {
             paid: cappedPaid.toDouble(),
             remaining: cappedRemaining.toDouble(),
           );
-        } catch (e) {
-          await _log(
-            status: 'amounts_sync_error',
-            message: e.toString(),
-            orderId: o.id,
-          );
-        }
-        // Upload any pending attachments for this order
+        } catch (e) {}
+
         try {
           await _imageAttachmentService.uploadPendingAttachments(o.id);
-          await _log(
-            status: 'attachments_uploaded',
-            message: 'Uploaded pending attachments',
-            orderId: o.id,
-          );
-        } catch (e) {
-          await _log(
-            status: 'attachments_error',
-            message: e.toString(),
-            orderId: o.id,
-          );
-        }
-        // Push updated attachments JSON (includes remote URLs)
+        } catch (e) {}
+
         try {
           await _pushUpdatedAttachmentsJson(o.id);
-          await _log(
-            status: 'attachments_json_push',
-            message: 'Updated attachments JSON on server',
-            orderId: o.id,
-          );
-        } catch (e) {
-          await _log(
-            status: 'attachments_json_error',
-            message: e.toString(),
-            orderId: o.id,
-          );
-        }
+        } catch (e) {}
+
         pushed++;
-        if (pushed % 10 == 0) {
+        if (pushed % 5 == 0) {
           await _yield();
         }
       } catch (e) {

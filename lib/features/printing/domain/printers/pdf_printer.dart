@@ -222,10 +222,21 @@ class PdfPrinter implements PrinterInterface {
   /// Build PDF header from uploaded file (supports PNG, JPG, SVG, PDF)
   pw.Widget _buildPdfHeader(PdfPageFormat pageFormat, String filePath) {
     try {
-      // Check if it's a cloud URL or local path
+      // Cloud URLs should have been downloaded and cached already via pullFromRemote
+      // If filePath is still a cloud URL, throw to trigger fallback to default header
       if (filePath.startsWith('http')) {
-        // For cloud URLs, show placeholder for now
-        // In production, you would download and cache the file
+        throw Exception('PDF header not cached locally yet');
+      }
+
+      final file = File(filePath);
+      if (!file.existsSync()) {
+        throw Exception('Header file not found');
+      }
+
+      final ext = path.extension(filePath).toLowerCase();
+
+      if (ext == '.pdf') {
+        // For PDF files, show placeholder with note
         return pw.Container(
           width: pageFormat.width,
           height: 80,
@@ -234,82 +245,52 @@ class PdfPrinter implements PrinterInterface {
             border: pw.Border.all(color: PdfColors.grey300),
           ),
           child: pw.Center(
-            child: pw.Text(
-              'Custom Header (Cloud)',
-              style: pw.TextStyle(
-                fontSize: 16,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColors.blue800,
-              ),
+            child: pw.Column(
+              mainAxisAlignment: pw.MainAxisAlignment.center,
+              children: [
+                pw.Text(
+                  'Custom PDF Header',
+                  style: pw.TextStyle(
+                    fontSize: 16,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.blue800,
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'PDF conversion not implemented',
+                  style: pw.TextStyle(fontSize: 10, color: PdfColors.grey600),
+                ),
+              ],
             ),
           ),
         );
-      } else {
-        // Local file path
-        final file = File(filePath);
-        if (!file.existsSync()) {
-          throw Exception('Header file not found');
-        }
-
-        final ext = path.extension(filePath).toLowerCase();
-
-        if (ext == '.pdf') {
-          // For PDF files, show placeholder with note
+      } else if (ext == '.svg') {
+        // Handle SVG files
+        try {
+          final svgString = file.readAsStringSync();
           return pw.Container(
             width: pageFormat.width,
             height: 80,
-            decoration: pw.BoxDecoration(
-              color: PdfColors.grey100,
-              border: pw.Border.all(color: PdfColors.grey300),
-            ),
-            child: pw.Center(
-              child: pw.Column(
-                mainAxisAlignment: pw.MainAxisAlignment.center,
-                children: [
-                  pw.Text(
-                    'Custom PDF Header',
-                    style: pw.TextStyle(
-                      fontSize: 16,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.blue800,
-                    ),
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Text(
-                    'PDF conversion not implemented',
-                    style: pw.TextStyle(fontSize: 10, color: PdfColors.grey600),
-                  ),
-                ],
-              ),
-            ),
+            child: pw.SvgImage(svg: svgString, fit: pw.BoxFit.contain),
           );
-        } else if (ext == '.svg') {
-          // Handle SVG files
-          try {
-            final svgString = file.readAsStringSync();
-            return pw.Container(
-              width: pageFormat.width,
-              height: 80,
-              child: pw.SvgImage(svg: svgString, fit: pw.BoxFit.contain),
-            );
-          } catch (e) {
-            throw Exception('Failed to load SVG: $e');
-          }
-        } else if (['.png', '.jpg', '.jpeg'].contains(ext)) {
-          // Handle image files
-          try {
-            final bytes = file.readAsBytesSync();
-            return pw.Container(
-              width: pageFormat.width,
-              height: 80,
-              child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.cover),
-            );
-          } catch (e) {
-            throw Exception('Failed to load image: $e');
-          }
-        } else {
-          throw Exception('Unsupported file format: $ext');
+        } catch (e) {
+          throw Exception('Failed to load SVG: $e');
         }
+      } else if (['.png', '.jpg', '.jpeg'].contains(ext)) {
+        // Handle image files
+        try {
+          final bytes = file.readAsBytesSync();
+          return pw.Container(
+            width: pageFormat.width,
+            height: 80,
+            child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.cover),
+          );
+        } catch (e) {
+          throw Exception('Failed to load image: $e');
+        }
+      } else {
+        throw Exception('Unsupported file format: $ext');
       }
     } catch (e) {
       // Fallback to default header if PDF loading fails
@@ -351,9 +332,6 @@ class PdfPrinter implements PrinterInterface {
         (SettingsService.businessPhone.isNotEmpty
             ? SettingsService.businessPhone
             : null);
-    final ntn = SettingsService.businessNtn.isNotEmpty
-        ? SettingsService.businessNtn
-        : null;
 
     return pw.Container(
       width: double.infinity,
@@ -440,12 +418,6 @@ class PdfPrinter implements PrinterInterface {
                     style: pw.TextStyle(fontSize: 10),
                     textAlign: pw.TextAlign.center,
                   ),
-                  if (ntn != null && ntn.isNotEmpty)
-                    pw.Text(
-                      'NTN: $ntn',
-                      style: pw.TextStyle(fontSize: 10),
-                      textAlign: pw.TextAlign.center,
-                    ),
                 ],
               ],
             ),

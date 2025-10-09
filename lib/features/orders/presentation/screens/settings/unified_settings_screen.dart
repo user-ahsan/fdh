@@ -38,16 +38,12 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
     final syncOnStartup = useState(SettingsService.syncOnStartup);
     final businessName = useState(SettingsService.businessName);
     final businessLogo = useState(SettingsService.businessLogo);
-    final businessNtn = useState(SettingsService.businessNtn);
     final businessAddress = useState(SettingsService.businessAddress);
     final businessPhone = useState(SettingsService.businessPhone);
-    final taxRate = useState(SettingsService.taxRate);
     final currency = useState(SettingsService.currency);
     final dateFormat = useState(SettingsService.dateFormat);
     final timeFormat = useState(SettingsService.timeFormat);
-    final defaultPrintMethod = useState(SettingsService.defaultPrintMethod);
     final printHeader = useState(SettingsService.printHeader);
-    final printFooter = useState(SettingsService.printFooter);
     final printLogo = useState(SettingsService.printLogo);
 
     return Scaffold(
@@ -228,28 +224,17 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(
               children: [
-                _buildDropdownTile('Default Print Method', defaultPrintMethod, [
-                  'pdf',
-                  'thermal',
-                ]),
                 _buildTextInputTile(context, 'Print Header', printHeader),
-                _buildTextInputTile(context, 'Print Footer', printFooter),
                 _buildSwitchTile('Include Logo', printLogo),
                 const Divider(),
                 _buildTextInputTile(context, 'Business Name', businessName),
                 _buildImagePickerTile(context, 'Business Logo', businessLogo),
                 _buildTextInputTile(
                   context,
-                  'NTN Number (if available)',
-                  businessNtn,
-                ),
-                _buildTextInputTile(
-                  context,
                   'Business Address',
                   businessAddress,
                 ),
                 _buildTextInputTile(context, 'Business Phone', businessPhone),
-                _buildSliderTile('Tax Rate (%)', taxRate, 0.0, 25.0),
                 _buildDropdownTile('Currency', currency, [
                   'PKR',
                   'USD',
@@ -624,9 +609,6 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
       case 'Sync on Startup':
         SettingsService.setSyncOnStartup(value);
         break;
-      case 'Tax Rate (%)':
-        SettingsService.setTaxRate(value);
-        break;
       case 'Currency':
         SettingsService.setCurrency(value);
         break;
@@ -635,9 +617,6 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
         break;
       case 'Time Format':
         SettingsService.setTimeFormat(value);
-        break;
-      case 'Default Print Method':
-        SettingsService.setDefaultPrintMethod(value);
         break;
       case 'Include Logo':
         SettingsService.setPrintLogo(value);
@@ -690,9 +669,6 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
       case 'Business Name':
         SettingsService.setBusinessName(value);
         break;
-      case 'NTN Number (if available)':
-        SettingsService.setBusinessNtn(value);
-        break;
       case 'Business Address':
         SettingsService.setBusinessAddress(value);
         break;
@@ -701,9 +677,6 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
         break;
       case 'Print Header':
         SettingsService.setPrintHeader(value);
-        break;
-      case 'Print Footer':
-        SettingsService.setPrintFooter(value);
         break;
     }
   }
@@ -748,17 +721,37 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
           // Copy the selected file to our app directory
           await File(filePath).copy(logoFile.path);
 
-          // Update the value with the new file path
-          value.value = logoFile.path;
-          await SettingsService.setBusinessLogo(logoFile.path);
+          // Upload to cloud storage
+          final cloudUrl = await SettingsService.uploadBusinessLogoToCloud(
+            logoFile.path,
+          );
 
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Logo uploaded successfully'),
-                backgroundColor: Colors.green,
-              ),
-            );
+          if (cloudUrl != null) {
+            // Store cloud URL and keep local as cache
+            value.value = logoFile.path;
+            await SettingsService.setBusinessLogo(cloudUrl);
+
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Logo uploaded and synced successfully'),
+                  backgroundColor: Colors.green,
+                ),
+              );
+            }
+          } else {
+            // Fallback to local storage if cloud upload fails
+            value.value = logoFile.path;
+            await SettingsService.setBusinessLogo(logoFile.path);
+
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Logo uploaded locally (cloud sync failed)'),
+                  backgroundColor: Colors.orange,
+                ),
+              );
+            }
           }
         }
       }
@@ -950,9 +943,6 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
     if (settings.containsKey('businessPhone')) {
       await SettingsService.setBusinessPhone(settings['businessPhone']);
     }
-    if (settings.containsKey('taxRate')) {
-      await SettingsService.setTaxRate(settings['taxRate']);
-    }
     if (settings.containsKey('currency')) {
       await SettingsService.setCurrency(settings['currency']);
     }
@@ -962,16 +952,8 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
     if (settings.containsKey('timeFormat')) {
       await SettingsService.setTimeFormat(settings['timeFormat']);
     }
-    if (settings.containsKey('defaultPrintMethod')) {
-      await SettingsService.setDefaultPrintMethod(
-        settings['defaultPrintMethod'],
-      );
-    }
     if (settings.containsKey('printHeader')) {
       await SettingsService.setPrintHeader(settings['printHeader']);
-    }
-    if (settings.containsKey('printFooter')) {
-      await SettingsService.setPrintFooter(settings['printFooter']);
     }
     if (settings.containsKey('printLogo')) {
       await SettingsService.setPrintLogo(settings['printLogo']);

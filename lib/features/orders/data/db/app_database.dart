@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'open_connection.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'drift_tables.dart';
 import 'orders_dao.dart';
@@ -187,8 +188,15 @@ class AppDatabase extends _$AppDatabase {
 
   static Future<void> ensureInitialized() async {
     _instance ??= AppDatabase._internal();
-    // Run self-healing migrations to add any missing columns for older installs
-    await _instance!._runSelfHealMigrations();
+    Future.microtask(() async {
+      try {
+        await _instance!._runSelfHealMigrations();
+      } catch (e) {
+        if (kDebugMode) {
+          print('Self-heal migrations deferred: $e');
+        }
+      }
+    });
   }
 
   // Safe execute wrapper for error handling
@@ -224,9 +232,16 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  // Best-effort fix for users on older local schemas without bumping versions
   Future<void> _runSelfHealMigrations() async {
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final cachedVersion = prefs.getInt('_db_schema_version_cached');
+      final migrationsDone = prefs.getBool('_db_self_heal_done') ?? false;
+
+      if (cachedVersion == schemaVersion && migrationsDone) {
+        return;
+      }
+
       // Check garments table for created_at / updated_at, add if missing
       final info = await customSelect('PRAGMA table_info(garments)').get();
       final existingColumns = info
@@ -249,8 +264,6 @@ class AppDatabase extends _$AppDatabase {
           "UPDATE garments SET updated_at = (strftime('%s','now') * 1000) WHERE updated_at IS NULL",
         );
       }
-      // Note: rate, measurements, and garment_type columns are handled by version-based migrations
-      // Only add columns that are not handled by version migrations
 
       // Check orders table for measurements column
       final ordersInfoSelfHeal = await customSelect(
@@ -336,9 +349,10 @@ class AppDatabase extends _$AppDatabase {
           "ALTER TABLE orders ADD COLUMN notification_id INTEGER",
         );
       }
-    } catch (_) {
-      // Ignore; regular migrations may handle this
-    }
+
+      await prefs.setInt('_db_schema_version_cached', schemaVersion);
+      await prefs.setBool('_db_self_heal_done', true);
+    } catch (_) {}
   }
 
   // Public wrapper so services can ensure schema before critical writes

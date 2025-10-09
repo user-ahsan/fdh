@@ -252,20 +252,70 @@ class ToolsScreen extends HookConsumerWidget {
                                 'Upload Logo (PNG/JPG/SVG/HEIF)',
                               ),
                               onPressed: () async {
-                                final res = await FilePickerService.pickFiles(
-                                  type: FileType.custom,
-                                  allowedExtensions: [
-                                    'png',
-                                    'jpg',
-                                    'jpeg',
-                                    'svg',
-                                    'heif',
-                                    'heic',
-                                  ],
-                                );
-                                final file = res?.files.first;
-                                if (file?.path != null) {
-                                  logoPath.value = file!.path!;
+                                try {
+                                  final res = await FilePickerService.pickFiles(
+                                    type: FileType.custom,
+                                    allowedExtensions: [
+                                      'png',
+                                      'jpg',
+                                      'jpeg',
+                                      'svg',
+                                      'heif',
+                                      'heic',
+                                    ],
+                                  );
+                                  final file = res?.files.first;
+                                  if (file?.path != null) {
+                                    final localPath = file!.path!;
+
+                                    final cloudUrl =
+                                        await SettingsService.uploadBusinessLogoToCloud(
+                                          localPath,
+                                        );
+
+                                    if (cloudUrl != null) {
+                                      logoPath.value = localPath;
+
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Logo uploaded and synced',
+                                            ),
+                                            backgroundColor: Colors.green,
+                                          ),
+                                        );
+                                      }
+                                    } else {
+                                      logoPath.value = localPath;
+
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Logo uploaded locally (cloud sync failed)',
+                                            ),
+                                            backgroundColor: Colors.orange,
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Error uploading logo: $e',
+                                        ),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
                                 }
                               },
                             ),

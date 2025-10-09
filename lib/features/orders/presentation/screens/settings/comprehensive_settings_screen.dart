@@ -1051,9 +1051,6 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
     if (settings.containsKey('businessPhone')) {
       await SettingsService.setBusinessPhone(settings['businessPhone']);
     }
-    if (settings.containsKey('taxRate')) {
-      await SettingsService.setTaxRate(settings['taxRate']);
-    }
     if (settings.containsKey('currency')) {
       await SettingsService.setCurrency(settings['currency']);
     }
@@ -1063,16 +1060,8 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
     if (settings.containsKey('timeFormat')) {
       await SettingsService.setTimeFormat(settings['timeFormat']);
     }
-    if (settings.containsKey('defaultPrintMethod')) {
-      await SettingsService.setDefaultPrintMethod(
-        settings['defaultPrintMethod'],
-      );
-    }
     if (settings.containsKey('printHeader')) {
       await SettingsService.setPrintHeader(settings['printHeader']);
-    }
-    if (settings.containsKey('printFooter')) {
-      await SettingsService.setPrintFooter(settings['printFooter']);
     }
     if (settings.containsKey('printLogo')) {
       await SettingsService.setPrintLogo(settings['printLogo']);

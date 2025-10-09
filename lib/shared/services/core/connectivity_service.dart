@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
@@ -9,7 +8,6 @@ import '../../../features/orders/data/db/app_database.dart';
 import 'sync_engine.dart';
 import 'error_handling_service.dart';
 import 'settings_service.dart';
-import 'performance_logger.dart';
 
 class ConnectivityService {
   static StreamSubscription<ConnectivityResult>? _connectivitySubscription;
@@ -26,49 +24,25 @@ class ConnectivityService {
       StreamController<bool>.broadcast();
   static Stream<bool> get connectionStream => _connectionController.stream;
 
-  // Initialize connectivity monitoring
   static Future<void> initialize() async {
     try {
-      developer.log(
-        'Initializing connectivity monitoring...',
-        name: 'Connectivity',
-      );
-
-      // Check initial connectivity
       final initialResult = await Connectivity().checkConnectivity();
       _isConnected = initialResult != ConnectivityResult.none;
-      // Validate with reachability probe
-      _reachabilityOk = await _probeReachability();
-      if (!_isConnected && _reachabilityOk) {
-        _isConnected = true;
+
+      if (!_isConnected) {
+        _reachabilityOk = await _probeReachability();
+        if (_reachabilityOk) {
+          _isConnected = true;
+        }
       }
+
       _lastConnectionTime = _isConnected ? DateTime.now() : null;
       _connectionController.add(_isConnected);
 
-      developer.log(
-        'Initial connectivity: ${_isConnected ? 'CONNECTED' : 'DISCONNECTED'}',
-        name: 'Connectivity',
-      );
-      developer.log('Connection result: $initialResult', name: 'Connectivity');
-
-      // Start monitoring connectivity changes (guard platform exceptions)
       try {
         final stream = Connectivity().onConnectivityChanged;
         _connectivitySubscription = stream
-            .handleError((Object err, StackTrace st) async {
-              // Handle platform errors gracefully (e.g., EventChannel activation failure)
-              developer.log(
-                'Connectivity stream error (handleError): $err',
-                name: 'Connectivity',
-                error: err,
-                stackTrace: st,
-              );
-              ErrorHandlingService.handleError(
-                'Connectivity stream error: $err',
-                exception: err,
-                type: ErrorType.network,
-                context: 'ConnectivityService.initialize.handleError',
-              );
+            .handleError((Object err, StackTrace _) async {
               await _connectivitySubscription?.cancel();
               _connectivitySubscription = null;
               _startPollingConnectivity();
@@ -82,81 +56,26 @@ class ConnectivityService {
                   await _handleConnectivityChange(result);
                 });
               },
-              onError: (Object err, StackTrace st) async {
-                // Handle platform errors gracefully (e.g., Windows EventChannel StartListen)
-                developer.log(
-                  'Connectivity listen error: $err',
-                  name: 'Connectivity',
-                  error: err,
-                  stackTrace: st,
-                );
-                ErrorHandlingService.handleError(
-                  'Connectivity listen error: $err',
-                  exception: err,
-                  type: ErrorType.network,
-                  context: 'ConnectivityService.initialize.listen',
-                );
+              onError: (Object err, StackTrace _) async {
                 await _connectivitySubscription?.cancel();
                 _connectivitySubscription = null;
-                // Fall back to assuming connected and keep periodic sync
                 _isConnected = true;
                 _connectionController.add(_isConnected);
-                // Start polling fallback to avoid further EventChannel usage
                 _startPollingConnectivity();
               },
               cancelOnError: true,
             );
-        developer.log(
-          'Started listening to connectivity changes',
-          name: 'Connectivity',
-        );
-      } on PlatformException catch (e, st) {
-        developer.log(
-          'Connectivity listen PlatformException: $e',
-          name: 'Connectivity',
-          error: e,
-          stackTrace: st,
-          level: 1000,
-        );
-        ErrorHandlingService.handleError(
-          'Connectivity listen PlatformException: $e',
-          exception: e,
-          type: ErrorType.network,
-          context: 'ConnectivityService.initialize',
-        );
-        // Assume connected and proceed with periodic sync on desktop
+      } on PlatformException {
         _isConnected = true;
         _connectionController.add(_isConnected);
         _startPollingConnectivity();
       }
 
-      // Start periodic sync when connected
       _startPeriodicSync();
-      developer.log(
-        'Connectivity service initialized successfully',
-        name: 'Connectivity',
-      );
     } catch (e) {
-      developer.log(
-        'Connectivity initialization failed: $e',
-        name: 'Connectivity',
-        level: 1000,
-      );
-      // Handle connectivity initialization errors gracefully
-      ErrorHandlingService.handleError(
-        'Connectivity initialization failed: $e',
-        exception: e,
-        type: ErrorType.network,
-        context: 'ConnectivityService.initialize',
-      );
-      // Assume connected for desktop/web platforms
       _isConnected = true;
       _lastConnectionTime = DateTime.now();
       _startPeriodicSync();
-      developer.log(
-        'Assuming connected for desktop/web platform',
-        name: 'Connectivity',
-      );
     }
   }
 
@@ -186,17 +105,18 @@ class ConnectivityService {
 
   static Future<bool> _probeReachability() async {
     try {
-      // Try a lightweight Supabase ping by calling rpc with a non-existent no-op and catch quickly
       await Supabase.instance.client
           .from('orders')
           .select('id')
           .limit(1)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 2));
       return true;
     } catch (_) {
       try {
-        // As fallback, check Google DNS (won't add http package; rely on Supabase only per project rules)
-        await Supabase.instance.client.auth.getUser();
+        await Supabase.instance.client.auth.getUser().timeout(
+          const Duration(seconds: 2),
+        );
         return true;
       } catch (_) {
         return false;
@@ -228,35 +148,21 @@ class ConnectivityService {
     _stopPeriodicSync();
   }
 
-  // Start periodic sync
   static void _startPeriodicSync() {
-    developer.log('Starting periodic sync timer...', name: 'Connectivity');
-    _stopPeriodicSync(); // Stop existing timer
+    _stopPeriodicSync();
 
-    // Respect user settings
     final bool enabled = SettingsService.autoSyncEnabled;
     final int minutes = SettingsService.syncIntervalMinutes;
     if (!enabled) {
-      developer.log('Auto sync disabled by settings', name: 'Connectivity');
       return;
     }
     final int clamped = minutes < 1 ? 1 : minutes;
 
     _syncTimer = Timer.periodic(Duration(minutes: clamped), (timer) async {
       if (_isConnected) {
-        developer.log('Periodic sync triggered', name: 'Connectivity');
         await _performSync();
-      } else {
-        developer.log(
-          'Skipping periodic sync - not connected',
-          name: 'Connectivity',
-        );
       }
     });
-    developer.log(
-      'Periodic sync timer started ($clamped minute intervals)',
-      name: 'Connectivity',
-    );
   }
 
   // Stop periodic sync
@@ -265,24 +171,13 @@ class ConnectivityService {
     _syncTimer = null;
   }
 
-  // Start polling connectivity as a fallback when EventChannel stream fails
   static void _startPollingConnectivity() {
-    developer.log(
-      'Starting polling fallback for connectivity',
-      name: 'Connectivity',
-    );
     _stopPollingConnectivity();
     _pollTimer = Timer.periodic(const Duration(seconds: 5), (timer) async {
       try {
         final result = await Connectivity().checkConnectivity();
         await _handleConnectivityChange(result);
-      } catch (e, st) {
-        developer.log(
-          'Polling connectivity failed: $e',
-          name: 'Connectivity',
-          stackTrace: st,
-        );
-      }
+      } catch (e) {}
     });
   }
 
@@ -291,107 +186,46 @@ class ConnectivityService {
     _pollTimer = null;
   }
 
-  // Perform sync
   static Future<void> _performSync() async {
-    PerformanceLogger.startTiming('connectivitySync');
-
     try {
-      // Prevent overlapping syncs and add short cooldown
       final now = DateTime.now();
       if (_syncInProgress) {
-        developer.log(
-          'Sync skipped: already in progress',
-          name: 'Connectivity',
-        );
-        PerformanceLogger.endTiming(
-          'connectivitySync',
-          context: 'already in progress',
-        );
         return;
       }
       if (_lastSyncAt != null && now.difference(_lastSyncAt!).inMinutes < 2) {
-        developer.log('Sync skipped: cooldown active', name: 'Connectivity');
-        PerformanceLogger.endTiming(
-          'connectivitySync',
-          context: 'cooldown active',
-        );
         return;
       }
       _syncInProgress = true;
-      developer.log('Starting sync process...', name: 'Connectivity');
 
-      // Check if user is authenticated
       final session = Supabase.instance.client.auth.currentSession;
       if (session == null) {
-        developer.log(
-          'User not authenticated, skipping sync',
-          name: 'Connectivity',
-        );
-        PerformanceLogger.endTiming(
-          'connectivitySync',
-          context: 'not authenticated',
-        );
         return;
       }
 
-      developer.log(
-        'User authenticated, proceeding with sync',
-        name: 'Connectivity',
-      );
-
-      // Check if sync is needed
       final syncNeeded = await _isSyncNeeded();
-      developer.log('Sync needed: $syncNeeded', name: 'Connectivity');
       if (!syncNeeded) {
-        developer.log('No sync needed, skipping', name: 'Connectivity');
-        PerformanceLogger.endTiming('connectivitySync', context: 'not needed');
         return;
       }
 
-      // Initialize database and services
-      PerformanceLogger.startTiming('databaseInit');
-      developer.log(
-        'Initializing database and services...',
-        name: 'Connectivity',
-      );
       await AppDatabase.ensureInitialized();
       final database = AppDatabase.instance;
-      PerformanceLogger.endTiming('databaseInit');
-      developer.log('Database and services initialized', name: 'Connectivity');
 
-      // Perform full two-way sync via SyncEngine (single-flight inside engine)
-      developer.log('Performing sync...', name: 'Connectivity');
       final engine = SyncEngine(
         database: database,
         client: Supabase.instance.client,
       );
       await engine.syncAll();
-      developer.log('Sync completed', name: 'Connectivity');
 
-      // Update last sync time
-      developer.log('Updating last sync time...', name: 'Connectivity');
+      await SettingsService.pullFromRemote();
+
       await _setLastSyncTime(DateTime.now());
-      developer.log('Last sync time updated', name: 'Connectivity');
-
-      // Don't close database - keep connection alive for app usage
-      developer.log(
-        'Sync completed, keeping database connection alive',
-        name: 'Connectivity',
-      );
-
-      PerformanceLogger.endTiming(
-        'connectivitySync',
-        context: 'completed successfully',
-      );
     } catch (e) {
-      developer.log('Sync failed: $e', name: 'Connectivity', level: 1000);
       ErrorHandlingService.handleError(
         'Connectivity sync failed: $e',
         exception: e,
         type: ErrorType.sync,
         context: 'ConnectivityService._performSync',
       );
-      PerformanceLogger.endTiming('connectivitySync', context: 'failed: $e');
     } finally {
       _lastSyncAt = DateTime.now();
       _syncInProgress = false;

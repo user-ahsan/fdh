@@ -34,19 +34,15 @@ class SettingsService {
   static const String _currencyKey = 'currency';
   static const String _businessNameKey = 'business_name';
   static const String _businessLogoKey = 'business_logo';
-  static const String _businessNtnKey = 'business_ntn';
   static const String _businessAddressKey = 'business_address';
   static const String _businessPhoneKey = 'business_phone';
-  static const String _taxRateKey = 'tax_rate';
 
   // Date and time settings
   static const String _dateFormatKey = 'date_format';
   static const String _timeFormatKey = 'time_format';
 
   // Print settings
-  static const String _defaultPrintMethodKey = 'default_print_method';
   static const String _printHeaderKey = 'print_header';
-  static const String _printFooterKey = 'print_footer';
   static const String _printLogoKey = 'print_logo';
   static const String _pdfHeaderPathKey = 'pdf_header_path';
 
@@ -61,16 +57,54 @@ class SettingsService {
   // Language settings
   static const String _languageKey = 'language';
 
+  // Timestamp tracking for smart merge
+  static const String _settingsTimestampsKey = '_settings_timestamps';
+
   static SharedPreferences? _prefs;
 
   static Future<void> initialize() async {
     _prefs = await SharedPreferences.getInstance();
   }
 
+  // =============== Timestamp tracking helpers ===============
+  static Map<String, String> _getTimestamps() {
+    final jsonString = _prefs?.getString(_settingsTimestampsKey);
+    if (jsonString == null) return {};
+    try {
+      final decoded = jsonDecode(jsonString);
+      if (decoded is Map<String, dynamic>) {
+        return decoded.map((k, v) => MapEntry(k, v.toString()));
+      }
+      return {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<void> _updateTimestamp(String key) async {
+    final timestamps = _getTimestamps();
+    timestamps[key] = DateTime.now().toIso8601String();
+    await _prefs?.setString(_settingsTimestampsKey, jsonEncode(timestamps));
+  }
+
+  static DateTime? _getTimestamp(String key) {
+    final timestamps = _getTimestamps();
+    final value = timestamps[key];
+    if (value == null) return null;
+    try {
+      return DateTime.parse(value);
+    } catch (_) {
+      return null;
+    }
+  }
+
   // =============== Remote sync helpers (Supabase user_settings typed) ===============
   static SupabaseClient get _sp => Supabase.instance.client;
   static bool _pushInFlight = false;
   static bool _suppressRemotePush = false;
+  static bool _pullInFlight = false;
+  static DateTime? _lastPullTime;
+  static const Duration _pullCooldown = Duration(minutes: 5);
 
   static void suppressRemotePush(bool suppress) {
     _suppressRemotePush = suppress;
@@ -79,7 +113,7 @@ class SettingsService {
   static Future<void> _pushAllToRemote() async {
     try {
       final user = _sp.auth.currentUser;
-      if (user == null) return; // not authenticated
+      if (user == null) return;
       if (_suppressRemotePush) return;
       if (_pushInFlight) return;
       _pushInFlight = true;
@@ -89,20 +123,24 @@ class SettingsService {
         'default_sort_order': defaultSortOrder,
         'default_sort_field': defaultSortField,
         'items_per_page': itemsPerPage,
-        // Map extended units to schema values
         'measurement_units': measurementUnits == 'centimeters'
             ? 'cm'
             : measurementUnits,
-        // Optional fields (may not exist remotely)
         'auto_sync_enabled': autoSyncEnabled,
         'sync_interval_minutes': syncIntervalMinutes,
         'sync_on_startup': syncOnStartup,
         'notifications_enabled': notificationsEnabled,
         'business_name': businessName,
+        'business_address': businessAddress,
+        'business_phone': businessPhone,
         'business_logo': businessLogo,
-        'tax_rate': taxRate,
-        'currency': currency,
+        'print_logo': printLogo,
         'pdf_header_path': pdfHeaderPath,
+        'order_start_counters': orderStartCounters,
+        'currency': currency,
+        'date_format': dateFormat,
+        'time_format': timeFormat,
+        'print_header': printHeader,
       };
       await _upsertUserSettingsRemote(payload);
     } catch (e) {
@@ -120,6 +158,305 @@ class SettingsService {
   // Public sync entrypoint for UI
   static Future<void> syncToRemote() async {
     await _pushAllToRemote();
+  }
+
+  static Future<void> pullFromRemote() async {
+    if (_pullInFlight) return;
+
+    final now = DateTime.now();
+    if (_lastPullTime != null &&
+        now.difference(_lastPullTime!) < _pullCooldown) {
+      return;
+    }
+
+    try {
+      _pullInFlight = true;
+      final user = _sp.auth.currentUser;
+      if (user == null) return;
+
+      final response = await _sp
+          .from('user_settings')
+          .select()
+          .eq('user_id', user.id)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 3));
+
+      if (response == null) return;
+
+      suppressRemotePush(true);
+
+      final remoteUpdatedAt = response['updated_at'] != null
+          ? DateTime.tryParse(response['updated_at'].toString())
+          : null;
+
+      Future<void> mergeField<T>(
+        String key,
+        T? remoteValue,
+        T Function() localGetter,
+        Future<void> Function(T) localSetter,
+      ) async {
+        if (remoteValue == null) return;
+        final localTimestamp = _getTimestamp(key);
+        if (localTimestamp == null ||
+            (remoteUpdatedAt != null &&
+                remoteUpdatedAt.isAfter(localTimestamp))) {
+          await localSetter(remoteValue);
+          await _updateTimestamp(key);
+        }
+      }
+
+      await mergeField<String>(
+        'theme_mode',
+        response['theme_mode'],
+        () => themeMode,
+        setThemeMode,
+      );
+      await mergeField<String>(
+        'default_sort_order',
+        response['default_sort_order'],
+        () => defaultSortOrder,
+        setDefaultSortOrder,
+      );
+      await mergeField<String>(
+        'default_sort_field',
+        response['default_sort_field'],
+        () => defaultSortField,
+        setDefaultSortField,
+      );
+      await mergeField<int>(
+        'items_per_page',
+        response['items_per_page'],
+        () => itemsPerPage,
+        setItemsPerPage,
+      );
+      await mergeField<String>(
+        'measurement_units',
+        response['measurement_units'],
+        () => measurementUnits,
+        setMeasurementUnits,
+      );
+      await mergeField<bool>(
+        'auto_sync_enabled',
+        response['auto_sync_enabled'],
+        () => autoSyncEnabled,
+        setAutoSyncEnabled,
+      );
+      await mergeField<int>(
+        'sync_interval_minutes',
+        response['sync_interval_minutes'],
+        () => syncIntervalMinutes,
+        setSyncIntervalMinutes,
+      );
+      await mergeField<bool>(
+        'sync_on_startup',
+        response['sync_on_startup'],
+        () => syncOnStartup,
+        setSyncOnStartup,
+      );
+      await mergeField<bool>(
+        'notifications_enabled',
+        response['notifications_enabled'],
+        () => notificationsEnabled,
+        setNotificationsEnabled,
+      );
+      await mergeField<String>(
+        'business_name',
+        response['business_name'],
+        () => businessName,
+        setBusinessName,
+      );
+      await mergeField<String>(
+        'business_address',
+        response['business_address'],
+        () => businessAddress,
+        setBusinessAddress,
+      );
+      await mergeField<String>(
+        'business_phone',
+        response['business_phone'],
+        () => businessPhone,
+        setBusinessPhone,
+      );
+      await mergeField<bool>(
+        'print_logo',
+        response['print_logo'],
+        () => printLogo,
+        setPrintLogo,
+      );
+      await mergeField<String>(
+        'currency',
+        response['currency'],
+        () => currency,
+        setCurrency,
+      );
+      await mergeField<String>(
+        'date_format',
+        response['date_format'],
+        () => dateFormat,
+        setDateFormat,
+      );
+      await mergeField<String>(
+        'time_format',
+        response['time_format'],
+        () => timeFormat,
+        setTimeFormat,
+      );
+      await mergeField<String>(
+        'print_header',
+        response['print_header'],
+        () => printHeader,
+        setPrintHeader,
+      );
+
+      if (response['business_logo'] != null &&
+          response['business_logo'].toString().isNotEmpty) {
+        final cloudUrl = response['business_logo'].toString();
+        if (cloudUrl.startsWith('http')) {
+          final localPath = await downloadBusinessLogoFromCloud(cloudUrl);
+          if (localPath != null) {
+            await _prefs?.setString(_businessLogoKey, localPath);
+            await _updateTimestamp('business_logo');
+          }
+        } else {
+          await mergeField(
+            'business_logo',
+            cloudUrl,
+            () => businessLogo,
+            (v) async => await _prefs?.setString(_businessLogoKey, v),
+          );
+        }
+      }
+
+      if (response['pdf_header_path'] != null &&
+          response['pdf_header_path'].toString().isNotEmpty) {
+        final cloudUrl = response['pdf_header_path'].toString();
+        if (cloudUrl.startsWith('http')) {
+          final localPath = await downloadPdfHeaderFromCloud(cloudUrl);
+          if (localPath != null) {
+            await _prefs?.setString(_pdfHeaderPathKey, localPath);
+            await _updateTimestamp('pdf_header_path');
+          }
+        } else {
+          await mergeField(
+            'pdf_header_path',
+            cloudUrl,
+            () => pdfHeaderPath,
+            (v) async => await _prefs?.setString(_pdfHeaderPathKey, v),
+          );
+        }
+      }
+
+      if (response['order_start_counters'] != null) {
+        try {
+          final countersJson = response['order_start_counters'];
+          if (countersJson is Map) {
+            final counters = countersJson.map(
+              (k, v) => MapEntry(k.toString(), (v as num).toInt()),
+            );
+            await setOrderStartCounters(Map<String, int>.from(counters));
+            await _updateTimestamp('order_start_counters');
+          }
+        } catch (_) {}
+      }
+
+      suppressRemotePush(false);
+      _lastPullTime = DateTime.now();
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Failed to pull settings from remote: $e',
+        exception: e,
+        type: ErrorType.sync,
+        context: 'SettingsService.pullFromRemote',
+      );
+    } finally {
+      _pullInFlight = false;
+      suppressRemotePush(false);
+    }
+  }
+
+  // Upload business logo to Supabase Storage and return cloud URL
+  static Future<String?> uploadBusinessLogoToCloud(String localPath) async {
+    try {
+      final user = _sp.auth.currentUser;
+      if (user == null) return null;
+
+      final file = File(localPath);
+      if (!await file.exists()) return null;
+
+      final ext = localPath.split('.').last;
+      final fileName =
+          'business_logo_${user.id}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      final bytes = await file.readAsBytes();
+
+      await _sp.storage.from('user_files').uploadBinary(fileName, bytes);
+      final publicUrl = _sp.storage.from('user_files').getPublicUrl(fileName);
+
+      return publicUrl;
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Failed to upload business logo: $e',
+        exception: e,
+        type: ErrorType.sync,
+        context: 'SettingsService.uploadBusinessLogoToCloud',
+      );
+      return null;
+    }
+  }
+
+  // Download business logo from cloud URL and cache locally
+  static Future<String?> downloadBusinessLogoFromCloud(String cloudUrl) async {
+    try {
+      if (!cloudUrl.startsWith('http')) return cloudUrl;
+
+      final fileName = cloudUrl.split('/').last;
+      final directory = Directory.systemTemp;
+      final localFile = File('${directory.path}/$fileName');
+
+      if (await localFile.exists()) {
+        return localFile.path;
+      }
+
+      final bytes = await _sp.storage.from('user_files').download(fileName);
+      await localFile.writeAsBytes(bytes);
+
+      return localFile.path;
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Failed to download business logo: $e',
+        exception: e,
+        type: ErrorType.sync,
+        context: 'SettingsService.downloadBusinessLogoFromCloud',
+      );
+      return null;
+    }
+  }
+
+  // Download PDF header from cloud URL and cache locally
+  static Future<String?> downloadPdfHeaderFromCloud(String cloudUrl) async {
+    try {
+      if (!cloudUrl.startsWith('http')) return cloudUrl;
+
+      final fileName = cloudUrl.split('/').last;
+      final directory = Directory.systemTemp;
+      final localFile = File('${directory.path}/$fileName');
+
+      if (await localFile.exists()) {
+        return localFile.path;
+      }
+
+      final bytes = await _sp.storage.from('user_files').download(fileName);
+      await localFile.writeAsBytes(bytes);
+
+      return localFile.path;
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Failed to download PDF header: $e',
+        exception: e,
+        type: ErrorType.sync,
+        context: 'SettingsService.downloadPdfHeaderFromCloud',
+      );
+      return null;
+    }
   }
 
   // =============== Formatting helpers ==================
@@ -482,6 +819,7 @@ class SettingsService {
       _prefs?.getString(_businessNameKey) ?? 'DulhaHouse';
   static Future<void> setBusinessName(String name) async {
     await _prefs?.setString(_businessNameKey, name);
+    await _updateTimestamp('business_name');
     await _pushAllToRemote();
   }
 
@@ -489,36 +827,28 @@ class SettingsService {
       _prefs?.getString(_businessAddressKey) ?? '';
   static Future<void> setBusinessAddress(String address) async {
     await _prefs?.setString(_businessAddressKey, address);
+    await _updateTimestamp('business_address');
     await _pushAllToRemote();
   }
 
   static String get businessPhone => _prefs?.getString(_businessPhoneKey) ?? '';
   static Future<void> setBusinessPhone(String phone) async {
     await _prefs?.setString(_businessPhoneKey, phone);
+    await _updateTimestamp('business_phone');
     await _pushAllToRemote();
   }
 
   static String get businessLogo => _prefs?.getString(_businessLogoKey) ?? '';
   static Future<void> setBusinessLogo(String logoPath) async {
     await _prefs?.setString(_businessLogoKey, logoPath);
-    await _pushAllToRemote();
-  }
-
-  static String get businessNtn => _prefs?.getString(_businessNtnKey) ?? '';
-  static Future<void> setBusinessNtn(String ntn) async {
-    await _prefs?.setString(_businessNtnKey, ntn);
-    await _pushAllToRemote();
-  }
-
-  static double get taxRate => _prefs?.getDouble(_taxRateKey) ?? 0.0;
-  static Future<void> setTaxRate(double rate) async {
-    await _prefs?.setDouble(_taxRateKey, rate);
+    await _updateTimestamp('business_logo');
     await _pushAllToRemote();
   }
 
   static String get currency => _prefs?.getString(_currencyKey) ?? 'PKR';
   static Future<void> setCurrency(String currency) async {
     await _prefs?.setString(_currencyKey, currency);
+    await _updateTimestamp('currency');
     await _pushAllToRemote();
   }
 
@@ -526,40 +856,37 @@ class SettingsService {
       _prefs?.getString(_dateFormatKey) ?? 'dd/MM/yyyy';
   static Future<void> setDateFormat(String format) async {
     await _prefs?.setString(_dateFormatKey, format);
+    await _updateTimestamp('date_format');
+    await _pushAllToRemote();
   }
 
   static String get timeFormat => _prefs?.getString(_timeFormatKey) ?? '24';
   static Future<void> setTimeFormat(String format) async {
     await _prefs?.setString(_timeFormatKey, format);
+    await _updateTimestamp('time_format');
+    await _pushAllToRemote();
   }
 
   // Print settings
-  static String get defaultPrintMethod =>
-      _prefs?.getString(_defaultPrintMethodKey) ?? 'pdf';
-  static Future<void> setDefaultPrintMethod(String method) async {
-    await _prefs?.setString(_defaultPrintMethodKey, method);
-  }
-
   static String get printHeader =>
       _prefs?.getString(_printHeaderKey) ?? 'DulhaHouse Order Management';
   static Future<void> setPrintHeader(String header) async {
     await _prefs?.setString(_printHeaderKey, header);
-  }
-
-  static String get printFooter =>
-      _prefs?.getString(_printFooterKey) ?? 'Thank you for your business!';
-  static Future<void> setPrintFooter(String footer) async {
-    await _prefs?.setString(_printFooterKey, footer);
+    await _updateTimestamp('print_header');
+    await _pushAllToRemote();
   }
 
   static bool get printLogo => _prefs?.getBool(_printLogoKey) ?? false;
   static Future<void> setPrintLogo(bool enabled) async {
     await _prefs?.setBool(_printLogoKey, enabled);
+    await _updateTimestamp('print_logo');
+    await _pushAllToRemote();
   }
 
   static String get pdfHeaderPath => _prefs?.getString(_pdfHeaderPathKey) ?? '';
   static Future<void> setPdfHeaderPath(String path) async {
     await _prefs?.setString(_pdfHeaderPathKey, path);
+    await _updateTimestamp('pdf_header_path');
     await _pushAllToRemote();
   }
 
@@ -576,56 +903,16 @@ class SettingsService {
           'pdf_header_${user.id}_${DateTime.now().millisecondsSinceEpoch}.pdf';
       final bytes = await file.readAsBytes();
 
-      // Upload to Supabase storage
-      final response = await _sp.storage
-          .from('user_files')
-          .uploadBinary(fileName, bytes);
+      await _sp.storage.from('user_files').uploadBinary(fileName, bytes);
+      final publicUrl = _sp.storage.from('user_files').getPublicUrl(fileName);
 
-      if (response.isNotEmpty) {
-        // Get the public URL
-        final publicUrl = _sp.storage.from('user_files').getPublicUrl(fileName);
-
-        return publicUrl;
-      }
-      return null;
+      return publicUrl;
     } catch (e) {
       ErrorHandlingService.handleError(
         'Failed to upload PDF header: $e',
         exception: e,
         type: ErrorType.sync,
         context: 'SettingsService.uploadPdfHeaderToCloud',
-      );
-      return null;
-    }
-  }
-
-  /// Download PDF header file from Supabase storage
-  static Future<String?> downloadPdfHeaderFromCloud(String cloudPath) async {
-    try {
-      final user = _sp.auth.currentUser;
-      if (user == null) return null;
-
-      // Extract filename from URL
-      final uri = Uri.parse(cloudPath);
-      final fileName = uri.pathSegments.last;
-
-      // Download from Supabase storage
-      final bytes = await _sp.storage.from('user_files').download(fileName);
-
-      // Save to local temp directory
-      final appDir = Directory.systemTemp;
-      final localFileName =
-          'header_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final localFile = File('${appDir.path}/$localFileName');
-
-      await localFile.writeAsBytes(bytes);
-      return localFile.path;
-    } catch (e) {
-      ErrorHandlingService.handleError(
-        'Failed to download PDF header: $e',
-        exception: e,
-        type: ErrorType.sync,
-        context: 'SettingsService.downloadPdfHeaderFromCloud',
       );
       return null;
     }
@@ -648,6 +935,8 @@ class SettingsService {
 
   static Future<void> setOrderStartCounters(Map<String, int> data) async {
     await _prefs?.setString(_orderStartCountersKey, jsonEncode(data));
+    await _updateTimestamp('order_start_counters');
+    await _pushAllToRemote();
   }
 
   static int getOrderStartCounterForYear(int year) {
@@ -724,17 +1013,14 @@ class SettingsService {
       'syncOnStartup': syncOnStartup,
       'businessName': businessName,
       'businessLogo': businessLogo,
-      'businessNtn': businessNtn,
       'businessAddress': businessAddress,
       'businessPhone': businessPhone,
-      'taxRate': taxRate,
       'currency': currency,
       'dateFormat': dateFormat,
       'timeFormat': timeFormat,
-      'defaultPrintMethod': defaultPrintMethod,
       'printHeader': printHeader,
-      'printFooter': printFooter,
       'printLogo': printLogo,
+      'pdfHeaderPath': pdfHeaderPath,
       'orderStartCounters': orderStartCounters,
     };
   }
@@ -802,17 +1088,11 @@ class SettingsService {
     if (settings.containsKey('businessLogo')) {
       await setBusinessLogo(settings['businessLogo']);
     }
-    if (settings.containsKey('businessNtn')) {
-      await setBusinessNtn(settings['businessNtn']);
-    }
     if (settings.containsKey('businessAddress')) {
       await setBusinessAddress(settings['businessAddress']);
     }
     if (settings.containsKey('businessPhone')) {
       await setBusinessPhone(settings['businessPhone']);
-    }
-    if (settings.containsKey('taxRate')) {
-      await setTaxRate(settings['taxRate']);
     }
     if (settings.containsKey('currency')) {
       await setCurrency(settings['currency']);
@@ -827,17 +1107,14 @@ class SettingsService {
     }
 
     // Print settings
-    if (settings.containsKey('defaultPrintMethod')) {
-      await setDefaultPrintMethod(settings['defaultPrintMethod']);
-    }
     if (settings.containsKey('printHeader')) {
       await setPrintHeader(settings['printHeader']);
     }
-    if (settings.containsKey('printFooter')) {
-      await setPrintFooter(settings['printFooter']);
-    }
     if (settings.containsKey('printLogo')) {
       await setPrintLogo(settings['printLogo']);
+    }
+    if (settings.containsKey('pdfHeaderPath')) {
+      await setPdfHeaderPath(settings['pdfHeaderPath']);
     }
     if (settings.containsKey('orderStartCounters')) {
       final raw = settings['orderStartCounters'];

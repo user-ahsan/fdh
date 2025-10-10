@@ -59,6 +59,7 @@ dependencies:
   # PDF and Printing
   pdf: ^3.9.0
   printing: ^5.11.0
+  pdf_render: ^1.4.12
 
   # Thermal Printer Support (temporarily disabled for build compatibility)
   # esc_pos_utils: ^1.0.0
@@ -69,6 +70,7 @@ dependencies:
 
   # Utilities
   uuid: ^4.3.3
+  crypto: ^3.0.3
 
   # File handling
   image_picker: ^1.0.7

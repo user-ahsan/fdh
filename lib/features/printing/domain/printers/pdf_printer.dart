@@ -5,9 +5,11 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
+import 'package:image/image.dart' as img;
 import '../../../../shared/models/order_detail.dart';
 import '../../../../shared/models/garment_type.dart';
 import '../../../../shared/services/core/settings_service.dart';
+import '../../../../shared/services/core/error_handling_service.dart';
 import 'printer_interface.dart';
 import '../../../../shared/assets/fdh_svg.dart' as assets;
 
@@ -220,80 +222,143 @@ class PdfPrinter implements PrinterInterface {
   }
 
   /// Build PDF header from uploaded file (supports PNG, JPG, SVG, PDF)
+  /// Renders edge-to-edge (full width, no margins)
   pw.Widget _buildPdfHeader(PdfPageFormat pageFormat, String filePath) {
+    print('[PdfPrinter] Building PDF header from: $filePath');
+
     try {
       // Cloud URLs should have been downloaded and cached already via pullFromRemote
       // If filePath is still a cloud URL, throw to trigger fallback to default header
       if (filePath.startsWith('http')) {
+        print('[PdfPrinter] WARNING: Cloud URL not yet cached locally');
         throw Exception('PDF header not cached locally yet');
       }
 
       final file = File(filePath);
       if (!file.existsSync()) {
+        print('[PdfPrinter] ERROR: Header file not found');
         throw Exception('Header file not found');
       }
 
       final ext = path.extension(filePath).toLowerCase();
+      print('[PdfPrinter] Header file extension: $ext');
 
       if (ext == '.pdf') {
-        // For PDF files, show placeholder with note
-        return pw.Container(
-          width: pageFormat.width,
-          height: 80,
-          decoration: pw.BoxDecoration(
-            color: PdfColors.grey100,
-            border: pw.Border.all(color: PdfColors.grey300),
-          ),
-          child: pw.Center(
-            child: pw.Column(
-              mainAxisAlignment: pw.MainAxisAlignment.center,
-              children: [
-                pw.Text(
-                  'Custom PDF Header',
-                  style: pw.TextStyle(
-                    fontSize: 16,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColors.blue800,
-                  ),
-                ),
-                pw.SizedBox(height: 4),
-                pw.Text(
-                  'PDF conversion not implemented',
-                  style: pw.TextStyle(fontSize: 10, color: PdfColors.grey600),
-                ),
-              ],
-            ),
-          ),
+        print('[PdfPrinter] PDF detected, looking for converted image');
+
+        final appDocDir = file.parent;
+        final cacheDir = Directory(
+          path.join(appDocDir.path, 'pdf_header_cache'),
+        );
+        final pdfName = path.basenameWithoutExtension(filePath);
+
+        if (cacheDir.existsSync()) {
+          final cachedFiles = cacheDir.listSync();
+          for (final cachedFile in cachedFiles) {
+            if (cachedFile is File &&
+                cachedFile.path.endsWith('.png') &&
+                cachedFile.path.contains(pdfName.hashCode.toString())) {
+              print(
+                '[PdfPrinter] Using cached converted image: ${cachedFile.path}',
+              );
+
+              try {
+                final bytes = cachedFile.readAsBytesSync();
+                return pw.Container(
+                  width: pageFormat.width,
+                  margin: pw.EdgeInsets.zero,
+                  child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.cover),
+                );
+              } catch (e) {
+                print('[PdfPrinter] Error loading converted image: $e');
+              }
+            }
+          }
+        }
+
+        print(
+          '[PdfPrinter] PDF conversion not available, using default header',
+        );
+
+        throw Exception(
+          'PDF headers require conversion - using default header',
         );
       } else if (ext == '.svg') {
-        // Handle SVG files
+        print('[PdfPrinter] Rendering SVG header');
+
         try {
           final svgString = file.readAsStringSync();
           return pw.Container(
             width: pageFormat.width,
-            height: 80,
-            child: pw.SvgImage(svg: svgString, fit: pw.BoxFit.contain),
+            margin: pw.EdgeInsets.zero,
+            child: pw.SvgImage(svg: svgString, fit: pw.BoxFit.cover),
           );
         } catch (e) {
+          print('[PdfPrinter] SVG load error: $e');
           throw Exception('Failed to load SVG: $e');
         }
       } else if (['.png', '.jpg', '.jpeg'].contains(ext)) {
-        // Handle image files
+        print('[PdfPrinter] Rendering image header');
+
         try {
           final bytes = file.readAsBytesSync();
-          return pw.Container(
-            width: pageFormat.width,
-            height: 80,
-            child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.cover),
-          );
+
+          // Decode image to get dimensions
+          final image = img.decodeImage(bytes);
+          if (image != null) {
+            final imageWidth = image.width;
+            final imageHeight = image.height;
+            final aspectRatio = imageWidth / imageHeight;
+
+            // Calculate optimal height based on aspect ratio
+            final headerHeight = pageFormat.width / aspectRatio;
+
+            print(
+              '[PdfPrinter] Image: ${imageWidth}x${imageHeight}px, aspect: ${aspectRatio.toStringAsFixed(2)}',
+            );
+            print(
+              '[PdfPrinter] Header will render at: ${pageFormat.width.toStringAsFixed(2)}x${headerHeight.toStringAsFixed(2)}pt',
+            );
+
+            return pw.Container(
+              width: pageFormat.width,
+              height: headerHeight,
+              margin: pw.EdgeInsets.zero,
+              child: pw.Image(
+                pw.MemoryImage(bytes),
+                fit: pw.BoxFit.contain,
+                alignment: pw.Alignment.center,
+              ),
+            );
+          } else {
+            // Fallback if image decode fails
+            print('[PdfPrinter] Could not decode image, using default sizing');
+            return pw.Container(
+              width: pageFormat.width,
+              margin: pw.EdgeInsets.zero,
+              child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.contain),
+            );
+          }
         } catch (e) {
+          print('[PdfPrinter] Image load error: $e');
           throw Exception('Failed to load image: $e');
         }
       } else {
+        print('[PdfPrinter] Unsupported format: $ext');
         throw Exception('Unsupported file format: $ext');
       }
-    } catch (e) {
-      // Fallback to default header if PDF loading fails
+    } catch (e, stackTrace) {
+      print('[PdfPrinter] Header build error: $e');
+
+      ErrorHandlingService.handleError(
+        'Failed to build PDF header: $e',
+        exception: e is Exception ? e : Exception(e.toString()),
+        stackTrace: stackTrace,
+        type: ErrorType.file,
+        context: 'PdfPrinter._buildPdfHeader',
+      );
+
+      // Fallback to default header
       return _buildShopHeader(
         pageFormat,
         OrderDetail(

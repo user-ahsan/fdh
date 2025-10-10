@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as path_pkg;
 
 import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/services/media/file_picker_service.dart';
+import '../../../../../shared/services/printing/image_header_analyzer.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../../../../shared/providers/providers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -340,33 +343,104 @@ class ToolsScreen extends HookConsumerWidget {
                       ElevatedButton.icon(
                         icon: const Icon(Icons.picture_as_pdf),
                         label: Text(
-                          path.isEmpty ? 'Upload PDF Header' : 'Replace Header',
+                          path.isEmpty ? 'Upload Header' : 'Replace Header',
                         ),
                         onPressed: () async {
                           try {
+                            print(
+                              '[ToolsScreen] Opening file picker for header',
+                            );
+
                             final result = await FilePicker.platform.pickFiles(
                               type: FileType.custom,
-                              allowedExtensions: ['pdf'],
+                              allowedExtensions: ['png', 'jpg', 'jpeg', 'svg'],
                               allowMultiple: false,
                             );
+
                             if (result != null && result.files.isNotEmpty) {
                               final file = result.files.first;
                               if (file.path != null) {
-                                final appDir = Directory.systemTemp;
+                                print(
+                                  '[ToolsScreen] File selected: ${file.path}',
+                                );
+
+                                final appDir =
+                                    await getApplicationDocumentsDirectory();
+                                final filePath = file.path!;
+                                final ext = filePath.substring(
+                                  filePath.lastIndexOf('.'),
+                                );
                                 final fileName =
-                                    'header_${DateTime.now().millisecondsSinceEpoch}.pdf';
+                                    'header_${DateTime.now().millisecondsSinceEpoch}$ext';
                                 final targetFile = File(
-                                  '${appDir.path}/$fileName',
+                                  path_pkg.join(appDir.path, fileName),
+                                );
+
+                                print(
+                                  '[ToolsScreen] Copying to persistent storage: ${targetFile.path}',
                                 );
                                 await File(file.path!).copy(targetFile.path);
+
+                                print(
+                                  '[ToolsScreen] Saving to settings (offline-first)',
+                                );
+                                await SettingsService.setPdfHeaderPath(
+                                  targetFile.path,
+                                );
                                 headerPath.value = targetFile.path;
+
+                                // Analyze image and show recommendations
+                                if (context.mounted) {
+                                  showDialog(
+                                    context: context,
+                                    barrierDismissible: false,
+                                    builder: (context) => const AlertDialog(
+                                      content: Row(
+                                        children: [
+                                          CircularProgressIndicator(),
+                                          SizedBox(width: 16),
+                                          Text('Analyzing image...'),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }
+
+                                final analysis =
+                                    await ImageHeaderAnalyzer.analyzeImage(
+                                      targetFile.path,
+                                    );
+
+                                if (context.mounted) {
+                                  Navigator.of(context).pop();
+
+                                  if (analysis != null) {
+                                    _showImageAnalysisDialog(context, analysis);
+                                  } else {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Header saved successfully!',
+                                        ),
+                                        backgroundColor: Colors.green,
+                                      ),
+                                    );
+                                  }
+                                }
                               }
                             }
                           } catch (e) {
+                            print('[ToolsScreen] Error selecting header: $e');
+
                             if (context.mounted) {
+                              Navigator.of(
+                                context,
+                                rootNavigator: true,
+                              ).popUntil((route) => route.isFirst);
+
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Error selecting PDF: $e'),
+                                  content: Text('Error selecting header: $e'),
                                   backgroundColor: Colors.red,
                                 ),
                               );
@@ -406,7 +480,7 @@ class ToolsScreen extends HookConsumerWidget {
               icon: const Icon(Icons.save),
               label: const Text('Save'),
               onPressed: () async {
-                final isConnected = await _checkConnectivity();
+                print('[ToolsScreen] Saving business profile (offline-first)');
 
                 await SettingsService.setBusinessName(
                   nameController.text.trim(),
@@ -423,60 +497,30 @@ class ToolsScreen extends HookConsumerWidget {
                   );
                 }
 
+                print('[ToolsScreen] Business profile saved locally');
+
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Saved locally'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                }
+
+                final isConnected = await _checkConnectivity();
                 if (isConnected) {
-                  bool logoSuccess = true;
-                  bool headerSuccess = true;
+                  print(
+                    '[ToolsScreen] Network available, starting background sync',
+                  );
 
-                  if (logoPath.value.isNotEmpty &&
-                      !logoPath.value.startsWith('http')) {
-                    final cloudUrl =
-                        await SettingsService.uploadBusinessLogoToCloud(
-                          logoPath.value,
-                        );
-                    logoSuccess = cloudUrl != null;
-                  }
-
-                  if (headerPath.value.isNotEmpty &&
-                      !headerPath.value.startsWith('http')) {
-                    final cloudUrl =
-                        await SettingsService.uploadPdfHeaderToCloud(
-                          headerPath.value,
-                        );
-                    headerSuccess = cloudUrl != null;
-                  }
-
-                  if (context.mounted) {
-                    if (logoSuccess && headerSuccess) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Business profile saved and synced to cloud',
-                          ),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Saved locally, some files failed to sync',
-                          ),
-                          backgroundColor: Colors.orange,
-                        ),
-                      );
-                    }
-                  }
+                  _syncToCloudInBackground(
+                    logoPath.value,
+                    headerPath.value,
+                    context,
+                  );
                 } else {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Saved locally. Will sync when connected.',
-                        ),
-                        backgroundColor: Colors.orange,
-                      ),
-                    );
-                  }
+                  print('[ToolsScreen] Offline mode, sync will happen later');
                 }
               },
             ),
@@ -500,5 +544,147 @@ class ToolsScreen extends HookConsumerWidget {
     } catch (_) {
       return false;
     }
+  }
+
+  void _syncToCloudInBackground(
+    String logoPath,
+    String headerPath,
+    BuildContext context,
+  ) async {
+    bool logoSuccess = true;
+    bool headerSuccess = true;
+
+    if (logoPath.isNotEmpty && !logoPath.startsWith('http')) {
+      print('[ToolsScreen] Uploading logo to cloud in background');
+      final cloudUrl = await SettingsService.uploadBusinessLogoToCloud(
+        logoPath,
+      );
+      logoSuccess = cloudUrl != null;
+      print(
+        '[ToolsScreen] Logo upload result: ${logoSuccess ? "success" : "failed"}',
+      );
+    }
+
+    if (headerPath.isNotEmpty && !headerPath.startsWith('http')) {
+      print('[ToolsScreen] Uploading header to cloud in background');
+      final cloudUrl = await SettingsService.uploadPdfHeaderToCloud(headerPath);
+      headerSuccess = cloudUrl != null;
+      print(
+        '[ToolsScreen] Header upload result: ${headerSuccess ? "success" : "failed"}',
+      );
+    }
+
+    if (context.mounted) {
+      if (logoSuccess && headerSuccess) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Synced to cloud successfully'),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Cloud sync incomplete, will retry automatically'),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
+  void _showImageAnalysisDialog(
+    BuildContext context,
+    ImageAnalysisResult analysis,
+  ) {
+    final qualityColor = analysis.quality == ImageQuality.excellent
+        ? Colors.green
+        : analysis.quality == ImageQuality.good
+        ? Colors.blue
+        : analysis.quality == ImageQuality.acceptable
+        ? Colors.orange
+        : Colors.red;
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              analysis.quality == ImageQuality.excellent ||
+                      analysis.quality == ImageQuality.good
+                  ? Icons.check_circle
+                  : Icons.warning,
+              color: qualityColor,
+            ),
+            const SizedBox(width: 8),
+            const Text('Header Image Analysis'),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: qualityColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: qualityColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Quality: ${analysis.qualityDescription}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: qualityColor,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(analysis.summaryText),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Analysis:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              const SizedBox(height: 8),
+              ...analysis.recommendations.map(
+                (rec) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    rec,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: rec.startsWith('❌')
+                          ? Colors.red
+                          : rec.startsWith('⚠️')
+                          ? Colors.orange
+                          : rec.startsWith('✅')
+                          ? Colors.green
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 }

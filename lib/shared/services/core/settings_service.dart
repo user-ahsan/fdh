@@ -3,10 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as path;
 import 'error_handling_service.dart';
 import 'performance_logger.dart';
 import '../../models/garment_type.dart';
 import 'connectivity_service.dart';
+import '../printing/pdf_header_converter.dart';
+import '../printing/header_integrity_service.dart';
 
 class SettingsService {
   // Theme settings
@@ -481,27 +485,104 @@ class SettingsService {
     }
   }
 
-  // Download PDF header from cloud URL and cache locally
+  // Download PDF header from cloud URL and cache locally (called during sync only)
   static Future<String?> downloadPdfHeaderFromCloud(String cloudUrl) async {
+    PerformanceLogger.startTiming('SettingsService.downloadPdfHeader');
+
     try {
-      if (!cloudUrl.startsWith('http')) return cloudUrl;
+      print('[SettingsService] Starting PDF header download: $cloudUrl');
 
-      final fileName = cloudUrl.split('/').last;
-      final directory = Directory.systemTemp;
-      final localFile = File('${directory.path}/$fileName');
-
-      if (await localFile.exists()) {
-        return localFile.path;
+      if (!cloudUrl.startsWith('http')) {
+        print('[SettingsService] Not a cloud URL, treating as local path');
+        return cloudUrl;
       }
 
-      final bytes = await _sp.storage.from('user_files').download(fileName);
+      final fileName = cloudUrl.split('/').last;
+      final appDir = await getApplicationDocumentsDirectory();
+      final localFile = File(path.join(appDir.path, fileName));
+
+      if (await localFile.exists()) {
+        print('[SettingsService] File already cached locally');
+
+        if (await validatePdfHeader(localFile.path)) {
+          print('[SettingsService] Cached file is valid, using it');
+          PerformanceLogger.endTiming(
+            'SettingsService.downloadPdfHeader',
+            context: 'cache_hit',
+          );
+          return localFile.path;
+        } else {
+          print('[SettingsService] Cached file is corrupted, re-downloading');
+          await localFile.delete();
+        }
+      }
+
+      print('[SettingsService] Downloading from Supabase Storage');
+
+      final bytes = await _sp.storage
+          .from('user_files')
+          .download(fileName)
+          .timeout(const Duration(seconds: 30));
+
+      print(
+        '[SettingsService] Downloaded ${(bytes.length / 1024).toStringAsFixed(2)} KB',
+      );
+
       await localFile.writeAsBytes(bytes);
+      print('[SettingsService] Saved to: ${localFile.path}');
+
+      if (!await validatePdfHeader(localFile.path)) {
+        print('[SettingsService] Downloaded file failed validation');
+        await localFile.delete();
+
+        PerformanceLogger.endTiming(
+          'SettingsService.downloadPdfHeader',
+          context: 'invalid',
+        );
+
+        ErrorHandlingService.handleError(
+          'Downloaded PDF header failed validation',
+          type: ErrorType.validation,
+          context: 'SettingsService.downloadPdfHeaderFromCloud',
+        );
+        return null;
+      }
+
+      await HeaderIntegrityService.createBackup(localFile.path);
+      print('[SettingsService] Backup created for downloaded file');
+
+      if (path.extension(localFile.path).toLowerCase() == '.pdf') {
+        print('[SettingsService] Triggering PDF-to-image conversion');
+        await PdfHeaderConverter.convertPdfToImage(localFile.path);
+      }
+
+      PerformanceLogger.endTiming(
+        'SettingsService.downloadPdfHeader',
+        context: 'success',
+      );
+
+      ErrorHandlingService.logUserAction(
+        'PDF header downloaded',
+        context: 'SettingsService',
+        metadata: {
+          'file_size_kb': bytes.length ~/ 1024,
+          'extension': path.extension(fileName),
+        },
+      );
 
       return localFile.path;
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print('[SettingsService] Download error: $e');
+
+      PerformanceLogger.endTiming(
+        'SettingsService.downloadPdfHeader',
+        context: 'error',
+      );
+
       ErrorHandlingService.handleError(
         'Failed to download PDF header: $e',
-        exception: e,
+        exception: e is Exception ? e : Exception(e.toString()),
+        stackTrace: stackTrace,
         type: ErrorType.sync,
         context: 'SettingsService.downloadPdfHeaderFromCloud',
       );
@@ -937,30 +1018,173 @@ class SettingsService {
   static Future<void> setPdfHeaderPath(String path) async {
     await _prefs?.setString(_pdfHeaderPathKey, path);
     await _updateTimestamp('pdf_header_path');
+
+    if (path.isNotEmpty && path.toLowerCase().endsWith('.pdf')) {
+      try {
+        final converted = await getPdfHeaderImagePath();
+        if (converted == null) {
+          ErrorHandlingService.logUserAction(
+            'PDF header set, conversion pending',
+            context: 'SettingsService.setPdfHeaderPath',
+            metadata: {'path': path},
+          );
+        }
+      } catch (e) {
+        ErrorHandlingService.handleError(
+          'Failed to check PDF header conversion: $e',
+          exception: e is Exception ? e : Exception(e.toString()),
+          type: ErrorType.file,
+          context: 'SettingsService.setPdfHeaderPath',
+        );
+      }
+    }
+
     await _pushAllToRemote();
   }
 
-  /// Upload PDF header file to Supabase storage
-  static Future<String?> uploadPdfHeaderToCloud(String localPath) async {
+  static Future<String?> getPdfHeaderImagePath() async {
     try {
-      final user = _sp.auth.currentUser;
-      if (user == null) return null;
+      final headerPath = pdfHeaderPath;
+      if (headerPath.isEmpty) return null;
 
-      final file = File(localPath);
-      if (!await file.exists()) return null;
+      final ext = path.extension(headerPath).toLowerCase();
 
-      final fileName =
-          'pdf_header_${user.id}_${DateTime.now().millisecondsSinceEpoch}.pdf';
-      final bytes = await file.readAsBytes();
+      if (ext == '.pdf') {
+        return await PdfHeaderConverter.getCachedImageForPdf(headerPath);
+      }
 
-      await _sp.storage.from('user_files').uploadBinary(fileName, bytes);
-      final publicUrl = _sp.storage.from('user_files').getPublicUrl(fileName);
+      return headerPath;
+    } catch (e) {
+      return null;
+    }
+  }
 
-      return publicUrl;
+  static Future<bool> validatePdfHeader(String headerPath) async {
+    try {
+      final file = File(headerPath);
+      if (!await file.exists()) return false;
+
+      final stat = await file.stat();
+      if (stat.size == 0) return false;
+
+      final ext = path.extension(headerPath).toLowerCase();
+      if (!['.pdf', '.png', '.jpg', '.jpeg', '.svg'].contains(ext)) {
+        return false;
+      }
+
+      return await HeaderIntegrityService.validateHeaderIntegrity(headerPath);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  static Future<void> regeneratePdfHeaderImage() async {
+    try {
+      final headerPath = pdfHeaderPath;
+      if (headerPath.isEmpty || !headerPath.toLowerCase().endsWith('.pdf')) {
+        return;
+      }
+
+      ErrorHandlingService.logUserAction(
+        'Regenerating PDF header image',
+        context: 'SettingsService.regeneratePdfHeaderImage',
+      );
+
+      await PdfHeaderConverter.convertPdfToImage(headerPath);
     } catch (e) {
       ErrorHandlingService.handleError(
+        'Failed to regenerate PDF header image: $e',
+        exception: e is Exception ? e : Exception(e.toString()),
+        type: ErrorType.file,
+        context: 'SettingsService.regeneratePdfHeaderImage',
+      );
+    }
+  }
+
+  /// Upload PDF header file to Supabase storage (background, non-blocking)
+  static Future<String?> uploadPdfHeaderToCloud(String localPath) async {
+    PerformanceLogger.startTiming('SettingsService.uploadPdfHeader');
+
+    try {
+      print('[SettingsService] Starting PDF header upload: $localPath');
+
+      final user = _sp.auth.currentUser;
+      if (user == null) {
+        print('[SettingsService] Upload skipped: No authenticated user');
+        PerformanceLogger.endTiming(
+          'SettingsService.uploadPdfHeader',
+          context: 'no_user',
+        );
+        return null;
+      }
+
+      final file = File(localPath);
+      if (!await file.exists()) {
+        print('[SettingsService] Upload failed: File does not exist');
+        PerformanceLogger.endTiming(
+          'SettingsService.uploadPdfHeader',
+          context: 'not_found',
+        );
+        return null;
+      }
+
+      final stat = await file.stat();
+      print(
+        '[SettingsService] File size: ${(stat.size / 1024).toStringAsFixed(2)} KB',
+      );
+
+      if (!await validatePdfHeader(localPath)) {
+        print('[SettingsService] Upload failed: Validation failed');
+        PerformanceLogger.endTiming(
+          'SettingsService.uploadPdfHeader',
+          context: 'invalid',
+        );
+        return null;
+      }
+
+      await HeaderIntegrityService.createBackup(localPath);
+      print('[SettingsService] Backup created before upload');
+
+      final ext = path.extension(localPath);
+      final fileName =
+          'pdf_header_${user.id}_${DateTime.now().millisecondsSinceEpoch}$ext';
+      final bytes = await file.readAsBytes();
+
+      print('[SettingsService] Uploading to Supabase Storage: $fileName');
+
+      await _sp.storage
+          .from('user_files')
+          .uploadBinary(fileName, bytes)
+          .timeout(const Duration(seconds: 30));
+
+      final publicUrl = _sp.storage.from('user_files').getPublicUrl(fileName);
+
+      print('[SettingsService] Upload successful: $publicUrl');
+
+      PerformanceLogger.endTiming(
+        'SettingsService.uploadPdfHeader',
+        context: 'success',
+      );
+
+      ErrorHandlingService.logUserAction(
+        'PDF header uploaded',
+        context: 'SettingsService',
+        metadata: {'file_size_kb': stat.size ~/ 1024, 'extension': ext},
+      );
+
+      return publicUrl;
+    } catch (e, stackTrace) {
+      print('[SettingsService] Upload error: $e');
+
+      PerformanceLogger.endTiming(
+        'SettingsService.uploadPdfHeader',
+        context: 'error',
+      );
+
+      ErrorHandlingService.handleError(
         'Failed to upload PDF header: $e',
-        exception: e,
+        exception: e is Exception ? e : Exception(e.toString()),
+        stackTrace: stackTrace,
         type: ErrorType.sync,
         context: 'SettingsService.uploadPdfHeaderToCloud',
       );

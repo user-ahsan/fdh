@@ -408,15 +408,12 @@ class SyncService {
         payload.remove('local_id');
       }
 
-      // Do NOT send remote_id to RPC - it will be handled by the RPC function itself
-      // The RPC function casts it properly when reading from the payload
-      // Sending it as text causes "column remote_id is of type uuid but expression is of type text" error
+      // CRITICAL FIX: Do NOT send remote_id to RPC
+      // The Supabase RPC function must properly cast remote_id from text to UUID
+      // If the RPC function uses payload->>'remote_id' without casting,
+      // it will cause "column remote_id is of type uuid but expression is of type text" error
+      // Solution: Never send remote_id in payload; let RPC handle it or keep it null
       payload.remove('remote_id');
-
-      // Also remove remote_id from REST payload if it's not a valid UUID
-      if (order.remoteId != null && !_looksLikeUuid(order.remoteId!)) {
-        payload.remove('remote_id');
-      }
 
       // Step 1: Try RPC-based upsert (server-side idempotency) only for uuid local ids
       String? serverOrderId;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../../shared/providers/providers.dart';
 import '../../../data/db/app_database.dart' as app_db;
 import '../../../../../shared/models/garment_type.dart';
@@ -119,33 +120,33 @@ class OrderDetailScreen extends HookConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildOrderHeader(context, order),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           _buildCustomerInfo(context, order),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           _buildDeliveryDateSection(context, order),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           _buildReminderSection(ref, order),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           _buildGarmentsSection(ref, order),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           _buildMeasurementsSection(ref, order, measurements),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           if (order.notes != null && order.notes!.isNotEmpty)
             _buildNotesSection(context, order),
           if (order.notes != null && order.notes!.isNotEmpty)
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
           _buildPaymentSection(context, order),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           _buildAttachmentsSection(ref, order),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
           _buildSyncStatusCard(order),
           const SizedBox(height: 24),
@@ -246,8 +247,8 @@ class OrderDetailScreen extends HookConsumerWidget {
             ),
             const SizedBox(height: UIConstants.spacing),
             _buildReadOnlyField(context, 'Name', order.customerName),
-            const SizedBox(height: 12),
-            _buildReadOnlyField(context, 'Phone', order.phone),
+            const SizedBox(height: 16),
+            _buildPhoneFieldWithActions(context, order.phone),
           ],
         ),
       ),
@@ -266,13 +267,124 @@ class OrderDetailScreen extends HookConsumerWidget {
             fontWeight: FontWeight.w500,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
           value,
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ],
     );
+  }
+
+  Widget _buildPhoneFieldWithActions(BuildContext context, String phone) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Phone',
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                phone,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            InkWell(
+              onTap: () => _handleCall(context, phone),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.phone, size: 20, color: Colors.white),
+              ),
+            ),
+            const SizedBox(width: 8),
+            InkWell(
+              onTap: () => _handleWhatsApp(context, phone),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF25D366),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.chat, size: 20, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _handleCall(BuildContext context, String phone) async {
+    final Uri phoneUri = Uri(scheme: 'tel', path: phone);
+    try {
+      if (await canLaunchUrl(phoneUri)) {
+        await launchUrl(phoneUri);
+      } else {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Cannot make phone calls on this device'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error making call: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleWhatsApp(BuildContext context, String phone) async {
+    final phoneNumber = phone.replaceAll(RegExp(r'[^\d+]'), '');
+    final Uri whatsappUri = Uri.parse('https://wa.me/$phoneNumber');
+    try {
+      if (await canLaunchUrl(whatsappUri)) {
+        await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
+      } else {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Cannot open WhatsApp on this device'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error opening WhatsApp: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   Widget _buildDeliveryDateSection(BuildContext context, app_db.Order order) {
@@ -582,23 +694,30 @@ class OrderDetailScreen extends HookConsumerWidget {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${SettingsService.currency} ${order.total.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceVariant.withOpacity(0.3),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${SettingsService.currency} ${order.total.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                Container(
-                  width: 1,
-                  height: 40,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,12 +730,24 @@ class OrderDetailScreen extends HookConsumerWidget {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${SettingsService.currency} ${order.paid.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceVariant.withOpacity(0.3),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${SettingsService.currency} ${order.paid.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -1092,7 +1223,7 @@ class OrderDetailScreen extends HookConsumerWidget {
         ...measurements.entries.map((entry) {
           final label = measurementLabels[entry.key] ?? entry.key;
           return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 14),
             child: Row(
               children: [
                 Expanded(
@@ -1107,16 +1238,18 @@ class OrderDetailScreen extends HookConsumerWidget {
                 ),
                 const SizedBox(width: 12),
                 Container(
-                  width: 100,
+                  width: 110,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 12,
+                    horizontal: 12,
+                    vertical: 14,
                   ),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface,
+                    color: Theme.of(context).colorScheme.surfaceVariant,
                     borderRadius: BorderRadius.circular(8.0),
                     border: Border.all(
-                      color: Theme.of(context).colorScheme.outline,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.outline.withOpacity(0.2),
                     ),
                   ),
                   child: Text(

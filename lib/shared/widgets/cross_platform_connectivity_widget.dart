@@ -31,7 +31,6 @@ class _CrossPlatformConnectivityWidgetState
   StreamSubscription<ConnectionError?>? _errorSub;
   String? _errorMessage;
   String? _errorCode;
-  String? _errorDetails;
 
   @override
   void initState() {
@@ -49,7 +48,6 @@ class _CrossPlatformConnectivityWidgetState
         if (connected) {
           _errorMessage = null;
           _errorCode = null;
-          _errorDetails = null;
         }
       });
     });
@@ -60,11 +58,9 @@ class _CrossPlatformConnectivityWidgetState
         if (error != null) {
           _errorMessage = error.message;
           _errorCode = error.code;
-          _errorDetails = error.technicalDetails;
         } else {
           _errorMessage = null;
           _errorCode = null;
-          _errorDetails = null;
         }
       });
     });
@@ -95,7 +91,6 @@ class _CrossPlatformConnectivityWidgetState
             _retryMessage = 'Connected successfully!';
             _errorMessage = null;
             _errorCode = null;
-            _errorDetails = null;
             Future.delayed(const Duration(seconds: 2), () {
               if (mounted) {
                 setState(() {
@@ -209,96 +204,17 @@ class _CrossPlatformConnectivityWidgetState
             Icon(Icons.wifi_off, size: 64, color: Colors.grey[400]),
             const SizedBox(height: 16),
             Text(
-              'Connection Failed',
+              'No Internet Connection',
               style: Theme.of(
                 context,
               ).textTheme.headlineSmall?.copyWith(color: Colors.grey[600]),
             ),
             const SizedBox(height: 8),
-            if (_errorMessage != null) ...[
-              Container(
-                padding: const EdgeInsets.all(16),
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.withOpacity(0.3)),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          color: Colors.red,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _errorMessage!,
-                            style: const TextStyle(
-                              color: Colors.red,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_errorCode != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        'Error Code: $_errorCode',
-                        style: TextStyle(
-                          color: Colors.red[700],
-                          fontSize: 12,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ],
-                    if (_errorDetails != null) ...[
-                      const SizedBox(height: 8),
-                      ExpansionTile(
-                        title: const Text(
-                          'Technical Details',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        children: [
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Colors.grey[200],
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              _errorDetails!,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ] else ...[
-              Text(
-                'Unable to connect to the server. Please check your connection.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: Colors.grey[500]),
-                textAlign: TextAlign.center,
-              ),
-            ],
+            Text(
+              'The app will continue to work offline.\nData will sync when connection is restored.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey[600], fontSize: 14),
+            ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: _isRetrying ? null : _retryProbe,
@@ -306,79 +222,43 @@ class _CrossPlatformConnectivityWidgetState
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.refresh),
               label: Text(_isRetrying ? 'Checking...' : 'Retry Connection'),
             ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _isRetrying
-                  ? null
-                  : () {
-                      setState(() {
-                        _overrideOffline = true;
-                      });
-                    },
-              icon: const Icon(Icons.offline_bolt),
-              label: const Text('Continue Offline'),
-            ),
             if (_retryMessage != null) ...[
               const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: _retryMessage!.contains('success')
-                      ? Colors.green.withOpacity(0.1)
-                      : Colors.red.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: _retryMessage!.contains('success')
-                        ? Colors.green
-                        : Colors.red,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _retryMessage!.contains('success')
-                          ? Icons.check_circle
-                          : Icons.error_outline,
-                      color: _retryMessage!.contains('success')
-                          ? Colors.green
-                          : Colors.red,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        _retryMessage!,
-                        style: TextStyle(
-                          color: _retryMessage!.contains('success')
-                              ? Colors.green[800]
-                              : Colors.red[800],
-                          fontSize: 14,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ],
+              Text(
+                _retryMessage!,
+                style: TextStyle(
+                  color: _isConnected ? Colors.green : Colors.orange,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
-            const SizedBox(height: 16),
-            Text(
-              'Note: You can still view and manage orders that were previously synced.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.grey[500],
-                fontStyle: FontStyle.italic,
-              ),
-              textAlign: TextAlign.center,
+            const SizedBox(height: 24),
+            TextButton.icon(
+              onPressed: () {
+                setState(() {
+                  _overrideOffline = true;
+                });
+              },
+              icon: const Icon(Icons.check_circle_outline),
+              label: const Text('Continue Offline'),
             ),
+            if (_errorCode != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Error: $_errorCode',
+                style: TextStyle(
+                  color: Colors.grey[500],
+                  fontSize: 11,
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -130,22 +130,22 @@ class OrderCardWidget extends ConsumerWidget {
               },
           borderRadius: UIConstants.cardBorderRadius,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeader(context, isOverdue, isUrgent),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 _buildOrderInfo(context),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 _buildPhoneRow(context),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 _buildPaymentInfo(context),
                 if (order.notes?.isNotEmpty ?? false) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   _buildNotesSection(context),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 _buildPrintActions(context, ref),
               ],
             ),
@@ -236,18 +236,19 @@ class OrderCardWidget extends ConsumerWidget {
         Expanded(
           child: Text(
             order.customerName,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         if (isCrossTab)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
               color: Colors.orange,
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.orange.shade700, width: 1),
             ),
             child: Text(
               isActive ? 'Active' : 'Completed',
@@ -265,6 +266,12 @@ class OrderCardWidget extends ConsumerWidget {
             decoration: BoxDecoration(
               color: isOverdue ? UIConstants.statusOverdue : Colors.blue,
               borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: isOverdue
+                    ? UIConstants.statusOverdue.withOpacity(0.8)
+                    : Colors.blue.shade700,
+                width: 1,
+              ),
             ),
             child: Text(
               isOverdue ? 'Overdue' : 'Active',
@@ -281,6 +288,7 @@ class OrderCardWidget extends ConsumerWidget {
             decoration: BoxDecoration(
               color: Colors.green,
               borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.green.shade700, width: 1),
             ),
             child: const Text(
               'Completed',
@@ -331,6 +339,12 @@ class OrderCardWidget extends ConsumerWidget {
           ),
         ],
         const Spacer(),
+        Icon(
+          Icons.event,
+          size: 16,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: 4),
         Text(
           SettingsService.formatDate(order.deliveryDate),
           style: TextStyle(
@@ -339,7 +353,16 @@ class OrderCardWidget extends ConsumerWidget {
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 6),
+        Container(
+          width: 4,
+          height: 4,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 6),
         Text(
           isOverdue
               ? 'Overdue'
@@ -357,28 +380,51 @@ class OrderCardWidget extends ConsumerWidget {
   }
 
   Widget _buildPhoneRow(BuildContext context) {
-    return InkWell(
-      onTap: () => _handleCall(context),
-      borderRadius: BorderRadius.circular(UIConstants.radius),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          children: [
-            Icon(
-              Icons.phone,
-              size: 18,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
+        borderRadius: BorderRadius.circular(UIConstants.radius),
+      ),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: () => _handleCall(context),
+            borderRadius: BorderRadius.circular(UIConstants.radius),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Icon(
+                Icons.phone,
+                size: 20,
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
-            const SizedBox(width: 8),
-            Text(
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
               order.phone,
               style: TextStyle(
                 fontSize: 15,
+                fontWeight: FontWeight.w600,
                 color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: () => _handleWhatsApp(context),
+            borderRadius: BorderRadius.circular(UIConstants.radius),
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF25D366),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Icon(Icons.chat, size: 18, color: Colors.white),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -398,7 +444,11 @@ class OrderCardWidget extends ConsumerWidget {
           Theme.of(context).colorScheme.onSurface,
           Icons.credit_card,
         ),
-        const SizedBox(height: 8),
+        Divider(
+          height: 16,
+          thickness: 0.5,
+          color: Theme.of(context).colorScheme.outlineVariant.withOpacity(0.5),
+        ),
         _buildPaymentRow(
           context,
           'Advance',
@@ -406,7 +456,11 @@ class OrderCardWidget extends ConsumerWidget {
           Colors.green,
           Icons.check_circle,
         ),
-        const SizedBox(height: 8),
+        Divider(
+          height: 16,
+          thickness: 0.5,
+          color: Theme.of(context).colorScheme.outlineVariant.withOpacity(0.5),
+        ),
         _buildPaymentRow(
           context,
           'Balance',
@@ -414,15 +468,39 @@ class OrderCardWidget extends ConsumerWidget {
           order.remaining > 0 ? Colors.red : Colors.green,
           Icons.warning_amber_rounded,
         ),
-        const SizedBox(height: 8),
-        Text(
-          '$paymentPercentage% paid',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
             color: paymentPercentage == 100
-                ? Colors.green
-                : Theme.of(context).colorScheme.onSurfaceVariant,
+                ? Colors.green.withOpacity(0.1)
+                : Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                paymentPercentage == 100
+                    ? Icons.check_circle
+                    : Icons.info_outline,
+                size: 14,
+                color: paymentPercentage == 100
+                    ? Colors.green
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '$paymentPercentage% paid',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: paymentPercentage == 100
+                      ? Colors.green
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -436,6 +514,7 @@ class OrderCardWidget extends ConsumerWidget {
     Color color,
     IconData icon,
   ) {
+    final isBalance = label == 'Balance';
     return Row(
       children: [
         Icon(icon, size: 16, color: color.withOpacity(0.7)),
@@ -451,7 +530,7 @@ class OrderCardWidget extends ConsumerWidget {
         Text(
           SettingsService.formatCurrency(amount),
           style: TextStyle(
-            fontSize: 15,
+            fontSize: isBalance ? 16 : 15,
             fontWeight: FontWeight.bold,
             color: color,
           ),
@@ -461,19 +540,30 @@ class OrderCardWidget extends ConsumerWidget {
   }
 
   Widget _buildNotesSection(BuildContext context) {
-    return Row(
-      children: [
-        Icon(
-          Icons.notes,
-          size: 16,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-        const SizedBox(width: 8),
-        const Text(
-          'Notes',
-          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-        ),
-      ],
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.notes,
+            size: 16,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              order.notes ?? '',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -488,12 +578,12 @@ class OrderCardWidget extends ConsumerWidget {
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.lightBlue.shade300,
               foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: 14),
               elevation: 0,
             ),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 16),
         Expanded(
           child: ElevatedButton.icon(
             onPressed: () => _handlePrint(context, ref, 'tailor_sheet'),
@@ -502,7 +592,7 @@ class OrderCardWidget extends ConsumerWidget {
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.blueGrey.shade600,
               foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: 14),
               elevation: 0,
             ),
           ),
@@ -532,6 +622,35 @@ class OrderCardWidget extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error making call: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleWhatsApp(BuildContext context) async {
+    FocusScope.of(context).unfocus();
+    final phoneNumber = order.phone.replaceAll(RegExp(r'[^\d+]'), '');
+    final Uri whatsappUri = Uri.parse('https://wa.me/$phoneNumber');
+    try {
+      if (await canLaunchUrl(whatsappUri)) {
+        await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
+      } else {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Cannot open WhatsApp on this device'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error opening WhatsApp: $e'),
             backgroundColor: Colors.red,
           ),
         );

@@ -14,6 +14,7 @@ import '../../../../../shared/services/notifications/timezone_helper.dart';
 import '../../../../../shared/widgets/measurement_display.dart';
 import '../../../../../shared/widgets/order_reminder_widget.dart';
 import '../../../../../shared/models/order.dart' as models;
+import 'job_sheet_edit_screen.dart';
 
 class OrderDetailScreen extends HookConsumerWidget {
   final String orderId;
@@ -562,14 +563,51 @@ class OrderDetailScreen extends HookConsumerWidget {
     WidgetRef ref,
     app_db.Order? order,
   ) async {
-    app_db.Order? orderToUse = order;
-    if (orderToUse == null) {
+    final app_db.Order orderToUse;
+    if (order == null) {
       final orderData = await ref.read(ordersDaoProvider).getOrderById(orderId);
       if (orderData == null) return;
       orderToUse = orderData;
+    } else {
+      orderToUse = order;
     }
 
-    _showPrintOptions(context, ref, orderToUse.id, 'tailor_sheet');
+    try {
+      final garments = await ref
+          .read(ordersDaoProvider)
+          .getGarmentsForOrder(orderToUse.id);
+
+      final List<GarmentDetail> garmentDetails = garments
+          .map((g) => GarmentDetail.fromDatabaseGarment(g))
+          .toList();
+
+      final orderDetail = OrderDetail.fromDatabaseOrder(
+        orderToUse,
+        garments: garmentDetails,
+        shopName: SettingsService.businessName,
+        shopAddress: SettingsService.businessAddress.isNotEmpty
+            ? SettingsService.businessAddress
+            : null,
+        shopPhone: SettingsService.businessPhone.isNotEmpty
+            ? SettingsService.businessPhone
+            : null,
+      );
+
+      if (context.mounted) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) =>
+                JobSheetEditScreen(order: orderDetail, orderId: orderToUse.id),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error opening job sheet: $e')));
+      }
+    }
   }
 
   Future<void> _markCompleted(

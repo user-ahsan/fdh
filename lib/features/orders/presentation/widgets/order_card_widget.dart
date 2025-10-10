@@ -9,6 +9,7 @@ import '../../../../shared/providers/providers.dart';
 import '../../../../shared/models/order_detail.dart';
 import '../../data/db/app_database.dart' as app_db;
 import '../screens/orders/order_detail_screen.dart';
+import '../screens/orders/job_sheet_edit_screen.dart';
 import '../../../printing/presentation/editable_print_preview_screen.dart';
 
 class OrderCardWidget extends ConsumerWidget {
@@ -559,18 +560,35 @@ class OrderCardWidget extends ConsumerWidget {
       final orderDetail = OrderDetail.fromDatabaseOrder(
         order,
         garments: garmentDetails,
+        shopName: SettingsService.businessName,
+        shopAddress: SettingsService.businessAddress.isNotEmpty
+            ? SettingsService.businessAddress
+            : null,
+        shopPhone: SettingsService.businessPhone.isNotEmpty
+            ? SettingsService.businessPhone
+            : null,
       );
 
       if (context.mounted) {
         Navigator.of(context).pop();
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) => EditablePrintPreviewScreen(
-              order: orderDetail,
-              printType: printType,
+
+        if (printType == 'tailor_sheet') {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) =>
+                  JobSheetEditScreen(order: orderDetail, orderId: order.id),
             ),
-          ),
-        );
+          );
+        } else {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => EditablePrintPreviewScreen(
+                order: orderDetail,
+                printType: printType,
+              ),
+            ),
+          );
+        }
       }
     } catch (e) {
       if (context.mounted) {

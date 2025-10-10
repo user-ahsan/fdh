@@ -64,6 +64,7 @@ class JobSheetEditScreen extends HookConsumerWidget {
               context,
               deliveryDate.value,
               jobSheetNotes.value,
+              orderMeasurementsAsync,
             ),
           ),
         ],
@@ -86,7 +87,7 @@ class JobSheetEditScreen extends HookConsumerWidget {
                   const SizedBox(height: 24),
                   _buildGarmentsSection(),
                   const SizedBox(height: 24),
-                  _buildMeasurementsSection(orderMeasurementsAsync),
+                  _buildMeasurementsSection(orderMeasurementsAsync, context),
                   const SizedBox(height: 24),
                   _buildPaymentSection(),
                   const SizedBox(height: 24),
@@ -99,8 +100,12 @@ class JobSheetEditScreen extends HookConsumerWidget {
         },
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () =>
-            _printJobSheet(context, deliveryDate.value, jobSheetNotes.value),
+        onPressed: () => _printJobSheet(
+          context,
+          deliveryDate.value,
+          jobSheetNotes.value,
+          orderMeasurementsAsync,
+        ),
         icon: const Icon(Icons.print),
         label: const Text('Print'),
       ),
@@ -259,7 +264,10 @@ class JobSheetEditScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildMeasurementsSection(Map<String, String> orderMeasurements) {
+  Widget _buildMeasurementsSection(
+    Map<String, String> orderMeasurements,
+    BuildContext context,
+  ) {
     final allMeasurements = <String, String>{};
 
     allMeasurements.addAll(orderMeasurements);
@@ -296,9 +304,13 @@ class JobSheetEditScreen extends HookConsumerWidget {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
+                      color: Theme.of(context).colorScheme.surfaceVariant,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.grey.shade300),
+                      border: Border.all(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.outline.withOpacity(0.3),
+                      ),
                     ),
                     child: Text(
                       '${entry.key}: $displayValue',
@@ -605,6 +617,7 @@ class JobSheetEditScreen extends HookConsumerWidget {
     BuildContext context,
     DateTime deliveryDate,
     String notes,
+    Map<String, String> orderMeasurements,
   ) async {
     try {
       ScaffoldMessenger.of(
@@ -627,6 +640,7 @@ class JobSheetEditScreen extends HookConsumerWidget {
         shopAddress: order.shopAddress,
         shopPhone: order.shopPhone,
         paid: order.paid,
+        orderMeasurements: orderMeasurements,
       );
 
       final printer = PdfPrinter();

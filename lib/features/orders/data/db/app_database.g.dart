@@ -6323,6 +6323,685 @@ class NetworkOperationsQueueCompanion
   }
 }
 
+class $NotificationLogsTable extends NotificationLogs
+    with TableInfo<$NotificationLogsTable, NotificationLog> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotificationLogsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _orderIdMeta = const VerificationMeta(
+    'orderId',
+  );
+  @override
+  late final GeneratedColumn<String> orderId = GeneratedColumn<String>(
+    'order_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES orders (id)',
+    ),
+  );
+  static const VerificationMeta _notificationIdMeta = const VerificationMeta(
+    'notificationId',
+  );
+  @override
+  late final GeneratedColumn<int> notificationId = GeneratedColumn<int>(
+    'notification_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _scheduledAtMeta = const VerificationMeta(
+    'scheduledAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> scheduledAt = GeneratedColumn<DateTime>(
+    'scheduled_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deliveredAtMeta = const VerificationMeta(
+    'deliveredAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deliveredAt = GeneratedColumn<DateTime>(
+    'delivered_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _wasDeliveredMeta = const VerificationMeta(
+    'wasDelivered',
+  );
+  @override
+  late final GeneratedColumn<bool> wasDelivered = GeneratedColumn<bool>(
+    'was_delivered',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("was_delivered" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _wasTappedMeta = const VerificationMeta(
+    'wasTapped',
+  );
+  @override
+  late final GeneratedColumn<bool> wasTapped = GeneratedColumn<bool>(
+    'was_tapped',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("was_tapped" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _tappedAtMeta = const VerificationMeta(
+    'tappedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> tappedAt = GeneratedColumn<DateTime>(
+    'tapped_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    orderId,
+    notificationId,
+    title,
+    body,
+    scheduledAt,
+    deliveredAt,
+    wasDelivered,
+    wasTapped,
+    tappedAt,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notification_logs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NotificationLog> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('order_id')) {
+      context.handle(
+        _orderIdMeta,
+        orderId.isAcceptableOrUnknown(data['order_id']!, _orderIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_orderIdMeta);
+    }
+    if (data.containsKey('notification_id')) {
+      context.handle(
+        _notificationIdMeta,
+        notificationId.isAcceptableOrUnknown(
+          data['notification_id']!,
+          _notificationIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_notificationIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('scheduled_at')) {
+      context.handle(
+        _scheduledAtMeta,
+        scheduledAt.isAcceptableOrUnknown(
+          data['scheduled_at']!,
+          _scheduledAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_scheduledAtMeta);
+    }
+    if (data.containsKey('delivered_at')) {
+      context.handle(
+        _deliveredAtMeta,
+        deliveredAt.isAcceptableOrUnknown(
+          data['delivered_at']!,
+          _deliveredAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('was_delivered')) {
+      context.handle(
+        _wasDeliveredMeta,
+        wasDelivered.isAcceptableOrUnknown(
+          data['was_delivered']!,
+          _wasDeliveredMeta,
+        ),
+      );
+    }
+    if (data.containsKey('was_tapped')) {
+      context.handle(
+        _wasTappedMeta,
+        wasTapped.isAcceptableOrUnknown(data['was_tapped']!, _wasTappedMeta),
+      );
+    }
+    if (data.containsKey('tapped_at')) {
+      context.handle(
+        _tappedAtMeta,
+        tappedAt.isAcceptableOrUnknown(data['tapped_at']!, _tappedAtMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NotificationLog map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NotificationLog(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      orderId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}order_id'],
+      )!,
+      notificationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}notification_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      scheduledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}scheduled_at'],
+      )!,
+      deliveredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}delivered_at'],
+      ),
+      wasDelivered: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}was_delivered'],
+      )!,
+      wasTapped: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}was_tapped'],
+      )!,
+      tappedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}tapped_at'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $NotificationLogsTable createAlias(String alias) {
+    return $NotificationLogsTable(attachedDatabase, alias);
+  }
+}
+
+class NotificationLog extends DataClass implements Insertable<NotificationLog> {
+  final String id;
+  final String orderId;
+  final int notificationId;
+  final String title;
+  final String body;
+  final DateTime scheduledAt;
+  final DateTime? deliveredAt;
+  final bool wasDelivered;
+  final bool wasTapped;
+  final DateTime? tappedAt;
+  final DateTime createdAt;
+  const NotificationLog({
+    required this.id,
+    required this.orderId,
+    required this.notificationId,
+    required this.title,
+    required this.body,
+    required this.scheduledAt,
+    this.deliveredAt,
+    required this.wasDelivered,
+    required this.wasTapped,
+    this.tappedAt,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['order_id'] = Variable<String>(orderId);
+    map['notification_id'] = Variable<int>(notificationId);
+    map['title'] = Variable<String>(title);
+    map['body'] = Variable<String>(body);
+    map['scheduled_at'] = Variable<DateTime>(scheduledAt);
+    if (!nullToAbsent || deliveredAt != null) {
+      map['delivered_at'] = Variable<DateTime>(deliveredAt);
+    }
+    map['was_delivered'] = Variable<bool>(wasDelivered);
+    map['was_tapped'] = Variable<bool>(wasTapped);
+    if (!nullToAbsent || tappedAt != null) {
+      map['tapped_at'] = Variable<DateTime>(tappedAt);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  NotificationLogsCompanion toCompanion(bool nullToAbsent) {
+    return NotificationLogsCompanion(
+      id: Value(id),
+      orderId: Value(orderId),
+      notificationId: Value(notificationId),
+      title: Value(title),
+      body: Value(body),
+      scheduledAt: Value(scheduledAt),
+      deliveredAt: deliveredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deliveredAt),
+      wasDelivered: Value(wasDelivered),
+      wasTapped: Value(wasTapped),
+      tappedAt: tappedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tappedAt),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory NotificationLog.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NotificationLog(
+      id: serializer.fromJson<String>(json['id']),
+      orderId: serializer.fromJson<String>(json['orderId']),
+      notificationId: serializer.fromJson<int>(json['notificationId']),
+      title: serializer.fromJson<String>(json['title']),
+      body: serializer.fromJson<String>(json['body']),
+      scheduledAt: serializer.fromJson<DateTime>(json['scheduledAt']),
+      deliveredAt: serializer.fromJson<DateTime?>(json['deliveredAt']),
+      wasDelivered: serializer.fromJson<bool>(json['wasDelivered']),
+      wasTapped: serializer.fromJson<bool>(json['wasTapped']),
+      tappedAt: serializer.fromJson<DateTime?>(json['tappedAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'orderId': serializer.toJson<String>(orderId),
+      'notificationId': serializer.toJson<int>(notificationId),
+      'title': serializer.toJson<String>(title),
+      'body': serializer.toJson<String>(body),
+      'scheduledAt': serializer.toJson<DateTime>(scheduledAt),
+      'deliveredAt': serializer.toJson<DateTime?>(deliveredAt),
+      'wasDelivered': serializer.toJson<bool>(wasDelivered),
+      'wasTapped': serializer.toJson<bool>(wasTapped),
+      'tappedAt': serializer.toJson<DateTime?>(tappedAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  NotificationLog copyWith({
+    String? id,
+    String? orderId,
+    int? notificationId,
+    String? title,
+    String? body,
+    DateTime? scheduledAt,
+    Value<DateTime?> deliveredAt = const Value.absent(),
+    bool? wasDelivered,
+    bool? wasTapped,
+    Value<DateTime?> tappedAt = const Value.absent(),
+    DateTime? createdAt,
+  }) => NotificationLog(
+    id: id ?? this.id,
+    orderId: orderId ?? this.orderId,
+    notificationId: notificationId ?? this.notificationId,
+    title: title ?? this.title,
+    body: body ?? this.body,
+    scheduledAt: scheduledAt ?? this.scheduledAt,
+    deliveredAt: deliveredAt.present ? deliveredAt.value : this.deliveredAt,
+    wasDelivered: wasDelivered ?? this.wasDelivered,
+    wasTapped: wasTapped ?? this.wasTapped,
+    tappedAt: tappedAt.present ? tappedAt.value : this.tappedAt,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  NotificationLog copyWithCompanion(NotificationLogsCompanion data) {
+    return NotificationLog(
+      id: data.id.present ? data.id.value : this.id,
+      orderId: data.orderId.present ? data.orderId.value : this.orderId,
+      notificationId: data.notificationId.present
+          ? data.notificationId.value
+          : this.notificationId,
+      title: data.title.present ? data.title.value : this.title,
+      body: data.body.present ? data.body.value : this.body,
+      scheduledAt: data.scheduledAt.present
+          ? data.scheduledAt.value
+          : this.scheduledAt,
+      deliveredAt: data.deliveredAt.present
+          ? data.deliveredAt.value
+          : this.deliveredAt,
+      wasDelivered: data.wasDelivered.present
+          ? data.wasDelivered.value
+          : this.wasDelivered,
+      wasTapped: data.wasTapped.present ? data.wasTapped.value : this.wasTapped,
+      tappedAt: data.tappedAt.present ? data.tappedAt.value : this.tappedAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationLog(')
+          ..write('id: $id, ')
+          ..write('orderId: $orderId, ')
+          ..write('notificationId: $notificationId, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('scheduledAt: $scheduledAt, ')
+          ..write('deliveredAt: $deliveredAt, ')
+          ..write('wasDelivered: $wasDelivered, ')
+          ..write('wasTapped: $wasTapped, ')
+          ..write('tappedAt: $tappedAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    orderId,
+    notificationId,
+    title,
+    body,
+    scheduledAt,
+    deliveredAt,
+    wasDelivered,
+    wasTapped,
+    tappedAt,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotificationLog &&
+          other.id == this.id &&
+          other.orderId == this.orderId &&
+          other.notificationId == this.notificationId &&
+          other.title == this.title &&
+          other.body == this.body &&
+          other.scheduledAt == this.scheduledAt &&
+          other.deliveredAt == this.deliveredAt &&
+          other.wasDelivered == this.wasDelivered &&
+          other.wasTapped == this.wasTapped &&
+          other.tappedAt == this.tappedAt &&
+          other.createdAt == this.createdAt);
+}
+
+class NotificationLogsCompanion extends UpdateCompanion<NotificationLog> {
+  final Value<String> id;
+  final Value<String> orderId;
+  final Value<int> notificationId;
+  final Value<String> title;
+  final Value<String> body;
+  final Value<DateTime> scheduledAt;
+  final Value<DateTime?> deliveredAt;
+  final Value<bool> wasDelivered;
+  final Value<bool> wasTapped;
+  final Value<DateTime?> tappedAt;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const NotificationLogsCompanion({
+    this.id = const Value.absent(),
+    this.orderId = const Value.absent(),
+    this.notificationId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.scheduledAt = const Value.absent(),
+    this.deliveredAt = const Value.absent(),
+    this.wasDelivered = const Value.absent(),
+    this.wasTapped = const Value.absent(),
+    this.tappedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NotificationLogsCompanion.insert({
+    required String id,
+    required String orderId,
+    required int notificationId,
+    required String title,
+    required String body,
+    required DateTime scheduledAt,
+    this.deliveredAt = const Value.absent(),
+    this.wasDelivered = const Value.absent(),
+    this.wasTapped = const Value.absent(),
+    this.tappedAt = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       orderId = Value(orderId),
+       notificationId = Value(notificationId),
+       title = Value(title),
+       body = Value(body),
+       scheduledAt = Value(scheduledAt),
+       createdAt = Value(createdAt);
+  static Insertable<NotificationLog> custom({
+    Expression<String>? id,
+    Expression<String>? orderId,
+    Expression<int>? notificationId,
+    Expression<String>? title,
+    Expression<String>? body,
+    Expression<DateTime>? scheduledAt,
+    Expression<DateTime>? deliveredAt,
+    Expression<bool>? wasDelivered,
+    Expression<bool>? wasTapped,
+    Expression<DateTime>? tappedAt,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (orderId != null) 'order_id': orderId,
+      if (notificationId != null) 'notification_id': notificationId,
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+      if (scheduledAt != null) 'scheduled_at': scheduledAt,
+      if (deliveredAt != null) 'delivered_at': deliveredAt,
+      if (wasDelivered != null) 'was_delivered': wasDelivered,
+      if (wasTapped != null) 'was_tapped': wasTapped,
+      if (tappedAt != null) 'tapped_at': tappedAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NotificationLogsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? orderId,
+    Value<int>? notificationId,
+    Value<String>? title,
+    Value<String>? body,
+    Value<DateTime>? scheduledAt,
+    Value<DateTime?>? deliveredAt,
+    Value<bool>? wasDelivered,
+    Value<bool>? wasTapped,
+    Value<DateTime?>? tappedAt,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return NotificationLogsCompanion(
+      id: id ?? this.id,
+      orderId: orderId ?? this.orderId,
+      notificationId: notificationId ?? this.notificationId,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      scheduledAt: scheduledAt ?? this.scheduledAt,
+      deliveredAt: deliveredAt ?? this.deliveredAt,
+      wasDelivered: wasDelivered ?? this.wasDelivered,
+      wasTapped: wasTapped ?? this.wasTapped,
+      tappedAt: tappedAt ?? this.tappedAt,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (orderId.present) {
+      map['order_id'] = Variable<String>(orderId.value);
+    }
+    if (notificationId.present) {
+      map['notification_id'] = Variable<int>(notificationId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (scheduledAt.present) {
+      map['scheduled_at'] = Variable<DateTime>(scheduledAt.value);
+    }
+    if (deliveredAt.present) {
+      map['delivered_at'] = Variable<DateTime>(deliveredAt.value);
+    }
+    if (wasDelivered.present) {
+      map['was_delivered'] = Variable<bool>(wasDelivered.value);
+    }
+    if (wasTapped.present) {
+      map['was_tapped'] = Variable<bool>(wasTapped.value);
+    }
+    if (tappedAt.present) {
+      map['tapped_at'] = Variable<DateTime>(tappedAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationLogsCompanion(')
+          ..write('id: $id, ')
+          ..write('orderId: $orderId, ')
+          ..write('notificationId: $notificationId, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('scheduledAt: $scheduledAt, ')
+          ..write('deliveredAt: $deliveredAt, ')
+          ..write('wasDelivered: $wasDelivered, ')
+          ..write('wasTapped: $wasTapped, ')
+          ..write('tappedAt: $tappedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6336,8 +7015,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $HeaderCellsTable headerCells = $HeaderCellsTable(this);
   late final $NetworkOperationsQueueTable networkOperationsQueue =
       $NetworkOperationsQueueTable(this);
+  late final $NotificationLogsTable notificationLogs = $NotificationLogsTable(
+    this,
+  );
   late final OrdersDao ordersDao = OrdersDao(this as AppDatabase);
   late final HeaderDao headerDao = HeaderDao(this as AppDatabase);
+  late final NotificationLogsDao notificationLogsDao = NotificationLogsDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6350,6 +7035,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     headerTemplates,
     headerCells,
     networkOperationsQueue,
+    notificationLogs,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -6471,6 +7157,26 @@ final class $$OrdersTableReferences
     ).filter((f) => f.orderId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_syncLogsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$NotificationLogsTable, List<NotificationLog>>
+  _notificationLogsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.notificationLogs,
+    aliasName: $_aliasNameGenerator(db.orders.id, db.notificationLogs.orderId),
+  );
+
+  $$NotificationLogsTableProcessedTableManager get notificationLogsRefs {
+    final manager = $$NotificationLogsTableTableManager(
+      $_db,
+      $_db.notificationLogs,
+    ).filter((f) => f.orderId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _notificationLogsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -6662,6 +7368,31 @@ class $$OrdersTableFilterComposer
           }) => $$SyncLogsTableFilterComposer(
             $db: $db,
             $table: $db.syncLogs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> notificationLogsRefs(
+    Expression<bool> Function($$NotificationLogsTableFilterComposer f) f,
+  ) {
+    final $$NotificationLogsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.notificationLogs,
+      getReferencedColumn: (t) => t.orderId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NotificationLogsTableFilterComposer(
+            $db: $db,
+            $table: $db.notificationLogs,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6961,6 +7692,31 @@ class $$OrdersTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> notificationLogsRefs<T extends Object>(
+    Expression<T> Function($$NotificationLogsTableAnnotationComposer a) f,
+  ) {
+    final $$NotificationLogsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.notificationLogs,
+      getReferencedColumn: (t) => t.orderId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NotificationLogsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.notificationLogs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$OrdersTableTableManager
@@ -6980,6 +7736,7 @@ class $$OrdersTableTableManager
             bool garmentsRefs,
             bool attachmentsRefs,
             bool syncLogsRefs,
+            bool notificationLogsRefs,
           })
         > {
   $$OrdersTableTableManager(_$AppDatabase db, $OrdersTable table)
@@ -7104,6 +7861,7 @@ class $$OrdersTableTableManager
                 garmentsRefs = false,
                 attachmentsRefs = false,
                 syncLogsRefs = false,
+                notificationLogsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -7111,6 +7869,7 @@ class $$OrdersTableTableManager
                     if (garmentsRefs) db.garments,
                     if (attachmentsRefs) db.attachments,
                     if (syncLogsRefs) db.syncLogs,
+                    if (notificationLogsRefs) db.notificationLogs,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -7170,6 +7929,27 @@ class $$OrdersTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (notificationLogsRefs)
+                        await $_getPrefetchedData<
+                          Order,
+                          $OrdersTable,
+                          NotificationLog
+                        >(
+                          currentTable: table,
+                          referencedTable: $$OrdersTableReferences
+                              ._notificationLogsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$OrdersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).notificationLogsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.orderId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -7194,6 +7974,7 @@ typedef $$OrdersTableProcessedTableManager =
         bool garmentsRefs,
         bool attachmentsRefs,
         bool syncLogsRefs,
+        bool notificationLogsRefs,
       })
     >;
 typedef $$GarmentsTableCreateCompanionBuilder =
@@ -10152,6 +10933,455 @@ typedef $$NetworkOperationsQueueTableProcessedTableManager =
       NetworkOperationsQueueData,
       PrefetchHooks Function()
     >;
+typedef $$NotificationLogsTableCreateCompanionBuilder =
+    NotificationLogsCompanion Function({
+      required String id,
+      required String orderId,
+      required int notificationId,
+      required String title,
+      required String body,
+      required DateTime scheduledAt,
+      Value<DateTime?> deliveredAt,
+      Value<bool> wasDelivered,
+      Value<bool> wasTapped,
+      Value<DateTime?> tappedAt,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$NotificationLogsTableUpdateCompanionBuilder =
+    NotificationLogsCompanion Function({
+      Value<String> id,
+      Value<String> orderId,
+      Value<int> notificationId,
+      Value<String> title,
+      Value<String> body,
+      Value<DateTime> scheduledAt,
+      Value<DateTime?> deliveredAt,
+      Value<bool> wasDelivered,
+      Value<bool> wasTapped,
+      Value<DateTime?> tappedAt,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$NotificationLogsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $NotificationLogsTable, NotificationLog> {
+  $$NotificationLogsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $OrdersTable _orderIdTable(_$AppDatabase db) => db.orders.createAlias(
+    $_aliasNameGenerator(db.notificationLogs.orderId, db.orders.id),
+  );
+
+  $$OrdersTableProcessedTableManager get orderId {
+    final $_column = $_itemColumn<String>('order_id')!;
+
+    final manager = $$OrdersTableTableManager(
+      $_db,
+      $_db.orders,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_orderIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$NotificationLogsTableFilterComposer
+    extends Composer<_$AppDatabase, $NotificationLogsTable> {
+  $$NotificationLogsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get notificationId => $composableBuilder(
+    column: $table.notificationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get wasDelivered => $composableBuilder(
+    column: $table.wasDelivered,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get wasTapped => $composableBuilder(
+    column: $table.wasTapped,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get tappedAt => $composableBuilder(
+    column: $table.tappedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$OrdersTableFilterComposer get orderId {
+    final $$OrdersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.orderId,
+      referencedTable: $db.orders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OrdersTableFilterComposer(
+            $db: $db,
+            $table: $db.orders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$NotificationLogsTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotificationLogsTable> {
+  $$NotificationLogsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get notificationId => $composableBuilder(
+    column: $table.notificationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get wasDelivered => $composableBuilder(
+    column: $table.wasDelivered,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get wasTapped => $composableBuilder(
+    column: $table.wasTapped,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get tappedAt => $composableBuilder(
+    column: $table.tappedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$OrdersTableOrderingComposer get orderId {
+    final $$OrdersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.orderId,
+      referencedTable: $db.orders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OrdersTableOrderingComposer(
+            $db: $db,
+            $table: $db.orders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$NotificationLogsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotificationLogsTable> {
+  $$NotificationLogsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get notificationId => $composableBuilder(
+    column: $table.notificationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get scheduledAt => $composableBuilder(
+    column: $table.scheduledAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get wasDelivered => $composableBuilder(
+    column: $table.wasDelivered,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get wasTapped =>
+      $composableBuilder(column: $table.wasTapped, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get tappedAt =>
+      $composableBuilder(column: $table.tappedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$OrdersTableAnnotationComposer get orderId {
+    final $$OrdersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.orderId,
+      referencedTable: $db.orders,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OrdersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.orders,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$NotificationLogsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NotificationLogsTable,
+          NotificationLog,
+          $$NotificationLogsTableFilterComposer,
+          $$NotificationLogsTableOrderingComposer,
+          $$NotificationLogsTableAnnotationComposer,
+          $$NotificationLogsTableCreateCompanionBuilder,
+          $$NotificationLogsTableUpdateCompanionBuilder,
+          (NotificationLog, $$NotificationLogsTableReferences),
+          NotificationLog,
+          PrefetchHooks Function({bool orderId})
+        > {
+  $$NotificationLogsTableTableManager(
+    _$AppDatabase db,
+    $NotificationLogsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotificationLogsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NotificationLogsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NotificationLogsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> orderId = const Value.absent(),
+                Value<int> notificationId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<DateTime> scheduledAt = const Value.absent(),
+                Value<DateTime?> deliveredAt = const Value.absent(),
+                Value<bool> wasDelivered = const Value.absent(),
+                Value<bool> wasTapped = const Value.absent(),
+                Value<DateTime?> tappedAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NotificationLogsCompanion(
+                id: id,
+                orderId: orderId,
+                notificationId: notificationId,
+                title: title,
+                body: body,
+                scheduledAt: scheduledAt,
+                deliveredAt: deliveredAt,
+                wasDelivered: wasDelivered,
+                wasTapped: wasTapped,
+                tappedAt: tappedAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String orderId,
+                required int notificationId,
+                required String title,
+                required String body,
+                required DateTime scheduledAt,
+                Value<DateTime?> deliveredAt = const Value.absent(),
+                Value<bool> wasDelivered = const Value.absent(),
+                Value<bool> wasTapped = const Value.absent(),
+                Value<DateTime?> tappedAt = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => NotificationLogsCompanion.insert(
+                id: id,
+                orderId: orderId,
+                notificationId: notificationId,
+                title: title,
+                body: body,
+                scheduledAt: scheduledAt,
+                deliveredAt: deliveredAt,
+                wasDelivered: wasDelivered,
+                wasTapped: wasTapped,
+                tappedAt: tappedAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$NotificationLogsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({orderId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (orderId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.orderId,
+                                referencedTable:
+                                    $$NotificationLogsTableReferences
+                                        ._orderIdTable(db),
+                                referencedColumn:
+                                    $$NotificationLogsTableReferences
+                                        ._orderIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$NotificationLogsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NotificationLogsTable,
+      NotificationLog,
+      $$NotificationLogsTableFilterComposer,
+      $$NotificationLogsTableOrderingComposer,
+      $$NotificationLogsTableAnnotationComposer,
+      $$NotificationLogsTableCreateCompanionBuilder,
+      $$NotificationLogsTableUpdateCompanionBuilder,
+      (NotificationLog, $$NotificationLogsTableReferences),
+      NotificationLog,
+      PrefetchHooks Function({bool orderId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -10173,4 +11403,6 @@ class $AppDatabaseManager {
         _db,
         _db.networkOperationsQueue,
       );
+  $$NotificationLogsTableTableManager get notificationLogs =>
+      $$NotificationLogsTableTableManager(_db, _db.notificationLogs);
 }

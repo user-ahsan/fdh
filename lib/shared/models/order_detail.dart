@@ -20,6 +20,7 @@ class OrderDetail {
   final String? shopPhone;
   final double total;
   final double paid;
+  final Map<String, String> orderMeasurements;
 
   const OrderDetail({
     required this.id,
@@ -38,6 +39,7 @@ class OrderDetail {
     this.shopPhone,
     this.total = 0.0,
     this.paid = 0.0,
+    this.orderMeasurements = const {},
   });
 
   /// Create OrderDetail from database Order
@@ -47,6 +49,7 @@ class OrderDetail {
     String? shopName,
     String? shopAddress,
     String? shopPhone,
+    Map<String, String>? orderMeasurements,
   }) {
     return OrderDetail(
       id: order.id,
@@ -65,6 +68,7 @@ class OrderDetail {
       shopPhone: shopPhone,
       total: order.total ?? 0.0,
       paid: order.paid ?? 0.0,
+      orderMeasurements: orderMeasurements ?? {},
     );
   }
 }

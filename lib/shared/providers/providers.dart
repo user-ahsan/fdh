@@ -130,7 +130,13 @@ final orderServiceProvider = Provider<OrderService>((ref) {
   final ordersDao = ref.read(ordersDaoProvider);
   final syncService = ref.read(syncServiceProvider);
   final orderNumberingService = ref.read(orderNumberingServiceProvider);
-  return OrderService(ordersDao, syncService, orderNumberingService);
+  final notificationLogsDao = ref.read(databaseProvider).notificationLogsDao;
+  return OrderService(
+    ordersDao,
+    syncService,
+    orderNumberingService,
+    notificationLogsDao: notificationLogsDao,
+  );
 });
 
 final exportImportServiceProvider = Provider<ExportImportService>((ref) {

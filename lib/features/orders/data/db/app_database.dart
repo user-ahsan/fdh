@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'drift_tables.dart';
 import 'orders_dao.dart';
 import 'header_dao.dart';
+import 'notification_logs_dao.dart';
 import '../../../../shared/services/core/performance_logger.dart';
 
 part 'app_database.g.dart';
@@ -19,8 +20,9 @@ part 'app_database.g.dart';
     HeaderTemplates,
     HeaderCells,
     NetworkOperationsQueue,
+    NotificationLogs,
   ],
-  daos: [OrdersDao, HeaderDao],
+  daos: [OrdersDao, HeaderDao, NotificationLogsDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(openConnection());
@@ -28,7 +30,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase._internal() : super(openConnection());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -181,6 +183,10 @@ class AppDatabase extends _$AppDatabase {
         // Add network operations queue table for resilient sync
         // Note: Run 'dart run build_runner build' to generate the code
         await m.createTable($NetworkOperationsQueueTable(attachedDatabase));
+      }
+      if (from < 11) {
+        // Add notification logs table for tracking notification history
+        await m.createTable($NotificationLogsTable(attachedDatabase));
       }
     },
     beforeOpen: (details) async {

@@ -164,3 +164,21 @@ class NetworkOperationsQueue extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+// Notification logs table
+class NotificationLogs extends Table {
+  TextColumn get id => text()();
+  TextColumn get orderId => text().references(Orders, #id)();
+  IntColumn get notificationId => integer()();
+  TextColumn get title => text()();
+  TextColumn get body => text()();
+  DateTimeColumn get scheduledAt => dateTime()();
+  DateTimeColumn get deliveredAt => dateTime().nullable()();
+  BoolColumn get wasDelivered => boolean().withDefault(const Constant(false))();
+  BoolColumn get wasTapped => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get tappedAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

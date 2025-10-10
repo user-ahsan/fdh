@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../../models/order.dart';
+import '../../models/garment_type.dart';
 import 'timezone_helper.dart';
 
 class ReminderNotificationService {
@@ -16,6 +17,15 @@ class ReminderNotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _initialized = false;
+
+  Function({
+    required String orderId,
+    required int notificationId,
+    required String title,
+    required String body,
+    required DateTime scheduledAt,
+  })?
+  logNotificationCallback;
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -80,7 +90,6 @@ class ReminderNotificationService {
     }
 
     try {
-      // Ensure the service is initialized before scheduling
       if (!_initialized) {
         await initialize();
       }
@@ -95,21 +104,66 @@ class ReminderNotificationService {
 
       final notificationId = order.id.hashCode.abs();
 
+      final garmentsText = _buildGarmentsText(order.garments);
+      final title = 'Order Reminder';
+      final body =
+          'Order ${order.orderNumber} for ${order.customerName}${garmentsText.isNotEmpty ? ': $garmentsText' : ''} - Due on ${_formatDate(order.deliveryDate)}';
+
       await _scheduleNotification(
         id: notificationId,
-        title: 'Order Reminder',
-        body:
-            'Order ${order.orderNumber} for ${order.customerName} is due tomorrow (${_formatDate(order.deliveryDate)})',
+        title: title,
+        body: body,
         scheduledDateTime: scheduledDateTime,
         payload: order.id,
       );
 
+      logNotificationCallback?.call(
+        orderId: order.id,
+        notificationId: notificationId,
+        title: title,
+        body: body,
+        scheduledAt: scheduledDateTime,
+      );
+
       return notificationId;
     } catch (e) {
-      // Log the error but don't throw - reminders are not critical
       print('Failed to schedule order reminder: $e');
       return null;
     }
+  }
+
+  String _buildGarmentsText(List<Garment> garments) {
+    if (garments.isEmpty) return '';
+
+    final garmentSummary = <String>[];
+    final garmentCounts = <String, int>{};
+
+    for (final garment in garments) {
+      GarmentType garmentType;
+      try {
+        garmentType = garment.type;
+      } catch (e) {
+        continue;
+      }
+
+      final key = garmentType.displayName;
+      final quantity = garment.quantity;
+      garmentCounts[key] = (garmentCounts[key] ?? 0) + quantity;
+    }
+
+    for (final entry in garmentCounts.entries) {
+      if (entry.value > 1) {
+        garmentSummary.add('${entry.value}x ${entry.key}');
+      } else {
+        garmentSummary.add(entry.key);
+      }
+    }
+
+    if (garmentSummary.length > 3) {
+      return '${garmentSummary.take(3).join(', ')} +${garmentSummary.length - 3} more';
+    }
+
+    return garmentSummary.join(', ');
   }
 
   Future<void> _scheduleNotification({

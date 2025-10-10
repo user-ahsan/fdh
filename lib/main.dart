@@ -18,6 +18,7 @@ import 'features/orders/data/db/app_database.dart';
 import 'shared/services/core/user_action_logger.dart';
 import 'shared/widgets/splash_screen.dart';
 import 'shared/services/notifications/reminder_notification_service.dart';
+import 'shared/services/notifications/notification_providers.dart';
 import 'shared/providers/network_operations_provider.dart';
 
 void main() async {
@@ -267,7 +268,42 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         initFutures.add(
           Future(() async {
             PerformanceLogger.startTiming('Services.notifications');
-            await ReminderNotificationService().initialize();
+            final notificationService = ReminderNotificationService();
+            await notificationService.initialize();
+
+            final notificationLogsDao = ref.read(notificationLogsDaoProvider);
+
+            notificationService.logNotificationCallback =
+                ({
+                  required String orderId,
+                  required int notificationId,
+                  required String title,
+                  required String body,
+                  required DateTime scheduledAt,
+                }) async {
+                  try {
+                    await notificationLogsDao.createLog(
+                      orderId: orderId,
+                      notificationId: notificationId,
+                      title: title,
+                      body: body,
+                      scheduledAt: scheduledAt,
+                    );
+                  } catch (e) {
+                    ErrorHandlingService.handleError(
+                      'Failed to log notification: $e',
+                      exception: e,
+                      type: ErrorType.database,
+                      context:
+                          'AuthWrapper._initializeDeferredServices.logNotification',
+                    );
+                  }
+                };
+
+            notificationService.notificationTapCallback = (String orderId) {
+              // Navigation will be handled by the NotificationsScreen
+            };
+
             PerformanceLogger.endTiming('Services.notifications');
           }).catchError((e) {
             PerformanceLogger.endTiming(

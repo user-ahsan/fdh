@@ -1397,6 +1397,10 @@ class OrderDetailScreen extends HookConsumerWidget {
           .map((g) => GarmentDetail.fromDatabaseGarment(g))
           .toList();
 
+      final orderMeasurements = ref
+          .read(ordersDaoProvider)
+          .decodeOrderMeasurements(orderToUse);
+
       final orderDetail = OrderDetail.fromDatabaseOrder(
         orderToUse,
         garments: garmentDetails,
@@ -1407,6 +1411,7 @@ class OrderDetailScreen extends HookConsumerWidget {
         shopPhone: SettingsService.businessPhone.isNotEmpty
             ? SettingsService.businessPhone
             : null,
+        orderMeasurements: orderMeasurements,
       );
 
       if (context.mounted) {
@@ -1539,6 +1544,10 @@ class OrderDetailScreen extends HookConsumerWidget {
           .toList();
 
       // Create OrderDetail with Business Info from Settings
+      final orderMeasurements = ref
+          .read(ordersDaoProvider)
+          .decodeOrderMeasurements(orderData);
+
       final orderDetail = OrderDetail.fromDatabaseOrder(
         orderData,
         garments: garmentDetails,
@@ -1549,6 +1558,7 @@ class OrderDetailScreen extends HookConsumerWidget {
         shopPhone: SettingsService.businessPhone.isNotEmpty
             ? SettingsService.businessPhone
             : null,
+        orderMeasurements: orderMeasurements,
       );
 
       // Navigate to editable print preview

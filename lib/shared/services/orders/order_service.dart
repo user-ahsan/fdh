@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
 import '../../../features/orders/data/db/app_database.dart';
+import '../../../features/orders/data/db/notification_logs_dao.dart';
 import '../../models/order.dart' as models;
 import '../../../features/sync/data/sync_service.dart';
 import 'order_numbering_service.dart';
@@ -13,8 +14,14 @@ class OrderService {
   final OrdersDao _ordersDao;
   final SyncService _syncService;
   final OrderNumberingService _orderNumberingService;
+  final NotificationLogsDao? _notificationLogsDao;
 
-  OrderService(this._ordersDao, this._syncService, this._orderNumberingService);
+  OrderService(
+    this._ordersDao,
+    this._syncService,
+    this._orderNumberingService, {
+    NotificationLogsDao? notificationLogsDao,
+  }) : _notificationLogsDao = notificationLogsDao;
 
   Future<Order> createOrder({
     required String customerName,
@@ -402,6 +409,18 @@ class OrderService {
 
   Future<void> deleteOrder(String orderId) async {
     await _ordersDao.markOrderDeleted(orderId);
+
+    if (_notificationLogsDao != null) {
+      try {
+        await _notificationLogsDao.deleteLogsForOrder(orderId);
+      } catch (e) {
+        DetailedLogger.error(
+          'Failed to delete notification logs for order: $e',
+          exception: e,
+          metadata: {'orderId': orderId},
+        );
+      }
+    }
 
     // Trigger sync
     await _syncService.syncPendingOrders();

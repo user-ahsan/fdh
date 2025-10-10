@@ -164,40 +164,77 @@ class PdfPrinter implements PrinterInterface {
     doc.addPage(
       pw.MultiPage(
         pageFormat: pageFormat,
+        margin: pw.EdgeInsets.zero,
         build: (pw.Context context) {
           return [
-            // Custom PDF header or default shop header
+            // Custom PDF header or default shop header (max 10% height, full width)
             if (hasCustomPdfHeader)
               _buildPdfHeader(pageFormat, pdfHeaderPath)
             else
               _buildShopHeader(pageFormat, order),
 
-            _buildWatermark(order),
-            pw.SizedBox(height: 16),
+            // Content with margins
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(left: 16, right: 16, top: 8),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  _buildWatermark(order),
+                  pw.SizedBox(height: 8),
 
-            // Order information
-            _buildOrderInfo(order),
-            pw.SizedBox(height: 16),
+                  // Order information
+                  _buildOrderInfo(order),
+                  pw.SizedBox(height: 6),
 
-            // Customer information
-            _buildCustomerInfo(order),
-            pw.SizedBox(height: 16),
+                  // Customer information
+                  _buildCustomerInfo(order),
+                  pw.SizedBox(height: 6),
 
-            // Delivery information
-            _buildDeliveryInfo(order),
-            pw.SizedBox(height: 16),
+                  // Delivery information
+                  _buildDeliveryInfo(order),
+                  pw.SizedBox(height: 8),
 
-            // Garments with measurements
-            _buildGarmentsWithMeasurements(order),
-            pw.SizedBox(height: 16),
+                  // Garments as pills
+                  _buildGarmentsPills(order),
+                  pw.SizedBox(height: 8),
 
-            // Notes
-            if (order.notes != null) ...[
-              _buildNotes(order.notes!),
-              pw.SizedBox(height: 16),
-            ],
+                  // Measurements as pills
+                  _buildMeasurementsPills(order),
+                  pw.SizedBox(height: 12),
 
-            // Signature section removed
+                  // Notes section with flexible height
+                  pw.Container(
+                    constraints: pw.BoxConstraints(minHeight: 100),
+                    width: double.infinity,
+                    padding: const pw.EdgeInsets.all(8),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(color: PdfColors.grey300),
+                      borderRadius: pw.BorderRadius.circular(4),
+                    ),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      mainAxisSize: pw.MainAxisSize.min,
+                      children: [
+                        pw.Text(
+                          'Notes:',
+                          style: pw.TextStyle(
+                            fontSize: 12,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
+                        ),
+                        pw.SizedBox(height: 4),
+                        if (order.notes != null && order.notes!.isNotEmpty)
+                          pw.Text(
+                            order.notes!,
+                            style: pw.TextStyle(fontSize: 10),
+                          ),
+                      ],
+                    ),
+                  ),
+                  pw.SizedBox(height: 16),
+                ],
+              ),
+            ),
           ];
         },
       ),
@@ -264,10 +301,15 @@ class PdfPrinter implements PrinterInterface {
 
               try {
                 final bytes = cachedFile.readAsBytesSync();
+                final maxHeaderHeight = pageFormat.height * 0.1;
                 return pw.Container(
                   width: pageFormat.width,
-                  margin: pw.EdgeInsets.zero,
-                  child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.cover),
+                  height: maxHeaderHeight,
+                  child: pw.Image(
+                    pw.MemoryImage(bytes),
+                    fit: pw.BoxFit.contain,
+                    alignment: pw.Alignment.center,
+                  ),
                 );
               } catch (e) {
                 print('[PdfPrinter] Error loading converted image: $e');
@@ -288,10 +330,11 @@ class PdfPrinter implements PrinterInterface {
 
         try {
           final svgString = file.readAsStringSync();
+          final maxHeaderHeight = pageFormat.height * 0.1;
           return pw.Container(
             width: pageFormat.width,
-            margin: pw.EdgeInsets.zero,
-            child: pw.SvgImage(svg: svgString, fit: pw.BoxFit.cover),
+            height: maxHeaderHeight,
+            child: pw.SvgImage(svg: svgString, fit: pw.BoxFit.contain),
           );
         } catch (e) {
           print('[PdfPrinter] SVG load error: $e');
@@ -310,20 +353,23 @@ class PdfPrinter implements PrinterInterface {
             final imageHeight = image.height;
             final aspectRatio = imageWidth / imageHeight;
 
-            // Calculate optimal height based on aspect ratio
-            final headerHeight = pageFormat.width / aspectRatio;
+            // Calculate optimal height based on aspect ratio with 10% max constraint
+            final maxHeaderHeight = pageFormat.height * 0.1;
+            final calculatedHeight = pageFormat.width / aspectRatio;
+            final headerHeight = calculatedHeight > maxHeaderHeight
+                ? maxHeaderHeight
+                : calculatedHeight;
 
             print(
               '[PdfPrinter] Image: ${imageWidth}x${imageHeight}px, aspect: ${aspectRatio.toStringAsFixed(2)}',
             );
             print(
-              '[PdfPrinter] Header will render at: ${pageFormat.width.toStringAsFixed(2)}x${headerHeight.toStringAsFixed(2)}pt',
+              '[PdfPrinter] Header will render at: ${pageFormat.width.toStringAsFixed(2)}x${headerHeight.toStringAsFixed(2)}pt (max: ${maxHeaderHeight.toStringAsFixed(2)}pt)',
             );
 
             return pw.Container(
               width: pageFormat.width,
               height: headerHeight,
-              margin: pw.EdgeInsets.zero,
               child: pw.Image(
                 pw.MemoryImage(bytes),
                 fit: pw.BoxFit.contain,
@@ -331,12 +377,19 @@ class PdfPrinter implements PrinterInterface {
               ),
             );
           } else {
-            // Fallback if image decode fails
-            print('[PdfPrinter] Could not decode image, using default sizing');
+            // Fallback if image decode fails with 10% max constraint
+            final maxHeaderHeight = pageFormat.height * 0.1;
+            print(
+              '[PdfPrinter] Could not decode image, using default sizing with max height',
+            );
             return pw.Container(
               width: pageFormat.width,
-              margin: pw.EdgeInsets.zero,
-              child: pw.Image(pw.MemoryImage(bytes), fit: pw.BoxFit.contain),
+              height: maxHeaderHeight,
+              child: pw.Image(
+                pw.MemoryImage(bytes),
+                fit: pw.BoxFit.contain,
+                alignment: pw.Alignment.center,
+              ),
             );
           }
         } catch (e) {
@@ -399,7 +452,7 @@ class PdfPrinter implements PrinterInterface {
             : null);
 
     return pw.Container(
-      width: double.infinity,
+      width: pageFormat.width,
       padding: const pw.EdgeInsets.all(8),
       decoration: pw.BoxDecoration(
         border: pw.Border.all(color: PdfColors.black, width: 1),
@@ -801,108 +854,113 @@ class PdfPrinter implements PrinterInterface {
     );
   }
 
-  /// Build garments with measurements (for tailor job sheet)
-  pw.Widget _buildGarmentsWithMeasurements(OrderDetail order) {
+  /// Build garments as compact pills
+  pw.Widget _buildGarmentsPills(OrderDetail order) {
+    if (order.garments.isEmpty) {
+      return pw.SizedBox();
+    }
+
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Text(
-          'Garments & Measurements',
+          'Garments:',
           style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
         ),
-        pw.SizedBox(height: 8),
-        ...order.garments.map((garment) => _buildGarmentCard(garment)),
+        pw.SizedBox(height: 6),
+        pw.Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: order.garments.map((garment) {
+            final display = garment.displayName.isNotEmpty
+                ? garment.displayName
+                : GarmentType.fromString(garment.type).displayName;
+
+            return pw.Container(
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 6,
+              ),
+              decoration: pw.BoxDecoration(
+                color: PdfColors.grey100,
+                borderRadius: pw.BorderRadius.circular(4),
+                border: pw.Border.all(color: PdfColors.grey300),
+              ),
+              child: pw.Text(
+                '${garment.quantity} × $display',
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.normal,
+                ),
+              ),
+            );
+          }).toList(),
+        ),
       ],
     );
   }
 
-  /// Build individual garment card with measurements
-  pw.Widget _buildGarmentCard(GarmentDetail garment) {
-    // Map type to human display if not provided
-    final display = garment.displayName.isNotEmpty
-        ? garment.displayName
-        : GarmentType.fromString(garment.type).displayName;
-    return pw.Container(
-      margin: const pw.EdgeInsets.only(bottom: 12),
-      padding: const pw.EdgeInsets.all(8),
-      decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: PdfColors.grey300),
-        borderRadius: pw.BorderRadius.circular(4),
-      ),
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text(
-                display,
-                style: pw.TextStyle(
-                  fontSize: 11,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-              pw.Text(
-                'Qty: ${garment.quantity}',
-                style: pw.TextStyle(fontSize: 10),
-              ),
-            ],
-          ),
-          if (garment.notes != null) ...[
-            pw.SizedBox(height: 4),
-            pw.Text(
-              'Notes: ${garment.notes}',
-              style: pw.TextStyle(fontSize: 9),
-            ),
-          ],
-          if (garment.measurements.isNotEmpty) ...[
-            pw.SizedBox(height: 6),
-            pw.Text(
-              'Measurements:',
-              style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
-            ),
-            pw.SizedBox(height: 2),
-            pw.Wrap(
-              children: garment.measurements.entries.map((entry) {
-                final value = entry.value;
-                final isNumeric = double.tryParse(value) != null;
-                final displayValue = isNumeric ? '$value"' : value;
+  /// Build measurements as compact pills
+  pw.Widget _buildMeasurementsPills(OrderDetail order) {
+    // Collect all measurements: order-level first, then garment-level
+    final allMeasurements = <String, String>{};
 
-                return pw.Container(
-                  margin: const pw.EdgeInsets.only(right: 8, bottom: 2),
-                  padding: const pw.EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: pw.BoxDecoration(
-                    color: PdfColors.grey100,
-                    borderRadius: pw.BorderRadius.circular(2),
-                  ),
-                  child: pw.Text(
-                    '${entry.key}: $displayValue',
-                    style: pw.TextStyle(fontSize: 9),
-                  ),
-                );
-              }).toList(),
-            ),
-          ],
-        ],
-      ),
+    // Add order-level measurements first
+    if (order.orderMeasurements.isNotEmpty) {
+      allMeasurements.addAll(order.orderMeasurements);
+    }
+
+    // Then add garment-level measurements
+    for (final garment in order.garments) {
+      if (garment.measurements.isNotEmpty) {
+        allMeasurements.addAll(garment.measurements);
+      }
+    }
+
+    print(
+      '[PdfPrinter] Order measurements: ${order.orderMeasurements.length}, Garment measurements: ${allMeasurements.length - order.orderMeasurements.length}, Total: ${allMeasurements.length}',
     );
-  }
-  // Composite card removed
 
-  /// Build notes section
-  pw.Widget _buildNotes(String notes) {
+    if (allMeasurements.isEmpty) {
+      return pw.SizedBox();
+    }
+
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Text(
-          'Notes',
+          'Measurements:',
           style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
         ),
-        pw.SizedBox(height: 4),
-        pw.Text(notes, style: pw.TextStyle(fontSize: 10)),
+        pw.SizedBox(height: 6),
+        pw.Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: allMeasurements.entries.map((entry) {
+            final value = entry.value;
+            final isNumeric = double.tryParse(value) != null;
+            final displayValue = isNumeric ? '$value"' : value;
+
+            return pw.Container(
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 6,
+              ),
+              decoration: pw.BoxDecoration(
+                color: PdfColors.grey100,
+                borderRadius: pw.BorderRadius.circular(4),
+                border: pw.Border.all(color: PdfColors.grey300),
+              ),
+              child: pw.Text(
+                '${entry.key}: $displayValue',
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.normal,
+                ),
+              ),
+            );
+          }).toList(),
+        ),
       ],
     );
   }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:drift/drift.dart' as drift;
 import '../../../../../shared/providers/providers.dart';
 import '../../../data/db/app_database.dart' as app_db;
 import '../../../../../shared/models/garment_type.dart';
@@ -10,10 +9,8 @@ import 'create_order_screen.dart';
 import '../../../../printing/presentation/editable_print_preview_screen.dart';
 import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/services/core/detailed_logger.dart';
-import '../../../../../shared/services/notifications/timezone_helper.dart';
-import '../../../../../shared/widgets/measurement_display.dart';
-import '../../../../../shared/widgets/order_reminder_widget.dart';
-import '../../../../../shared/models/order.dart' as models;
+import '../../../../../shared/constants/measurement_fields.dart';
+import '../../../../../shared/constants/ui_constants.dart';
 import 'job_sheet_edit_screen.dart';
 
 class OrderDetailScreen extends HookConsumerWidget {
@@ -112,155 +109,658 @@ class OrderDetailScreen extends HookConsumerWidget {
     app_db.Order order,
     ValueNotifier<bool> isLoading,
   ) {
+    final measurements = ref
+        .read(ordersDaoProvider)
+        .decodeOrderMeasurements(order);
+
     return SingleChildScrollView(
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.all(16.0),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Order Header
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        order.orderNumber,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      _buildStatusChip(order.status),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Created: ${_formatDateTime(order.createdAt)}',
-                    style: const TextStyle(color: Colors.grey),
-                  ),
-                  if (order.updatedAt != order.createdAt)
-                    Text(
-                      'Updated: ${_formatDateTime(order.updatedAt)}',
-                      style: const TextStyle(color: Colors.grey),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
+          _buildOrderHeader(context, order),
+          const SizedBox(height: 20),
 
-          // Customer Information
-          _buildSectionCard('Customer Information', [
-            _buildInfoRow('Name', order.customerName),
-            _buildInfoRow('Phone', order.phone),
-            // Address removed as requested
-          ]),
-          const SizedBox(height: 8),
+          _buildCustomerInfo(context, order),
+          const SizedBox(height: 20),
 
-          // Delivery Information
-          _buildSectionCard('Delivery Information', [
-            _buildInfoRow('Delivery Date', _formatDate(order.deliveryDate)),
-            _buildInfoRow(
-              'Order Received',
-              _formatDateTime(order.orderReceivedAt),
-            ),
-          ]),
-          const SizedBox(height: 8),
+          _buildDeliveryDateSection(context, order),
+          const SizedBox(height: 20),
 
-          // Reminder
           _buildReminderSection(ref, order),
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
 
-          // Garments
           _buildGarmentsSection(ref, order),
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
 
-          // Measurements
-          _buildMeasurementsSection(ref, order),
-          const SizedBox(height: 8),
+          _buildMeasurementsSection(ref, order, measurements),
+          const SizedBox(height: 20),
 
-          // Notes
-          if (order.notes != null)
-            _buildSectionCard('Notes', [_buildInfoRow('', order.notes!)]),
-          if (order.notes != null) const SizedBox(height: 8),
+          if (order.notes != null && order.notes!.isNotEmpty)
+            _buildNotesSection(context, order),
+          if (order.notes != null && order.notes!.isNotEmpty)
+            const SizedBox(height: 20),
 
-          // Attachments
+          _buildPaymentSection(context, order),
+          const SizedBox(height: 20),
+
           _buildAttachmentsSection(ref, order),
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
 
-          // Sync Status
           _buildSyncStatusCard(order),
-          const SizedBox(height: 8),
+          const SizedBox(height: 24),
 
-          // Action Buttons
           if (isLoading.value)
             const Center(child: CircularProgressIndicator())
           else
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => _printReceipt(context, ref, order),
-                      icon: const Icon(Icons.receipt),
-                      label: const Text('Print Receipt'),
-                    ),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _printReceipt(context, ref, order),
+                    icon: const Icon(Icons.receipt),
+                    label: const Text('Print Receipt'),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => _printJobSheet(context, ref, order),
-                      icon: const Icon(Icons.assignment),
-                      label: const Text('Print Job Sheet'),
-                    ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _printJobSheet(context, ref, order),
+                    icon: const Icon(Icons.assignment),
+                    label: const Text('Print Job Sheet'),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
         ],
       ),
     );
   }
 
-  Widget _buildAttachmentsSection(WidgetRef ref, app_db.Order order) {
+  Widget _buildOrderHeader(BuildContext context, app_db.Order order) {
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
+      elevation: UIConstants.elevationSm,
+      shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: UIConstants.padding,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  order.orderNumber,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Created: ${_formatDateTime(order.createdAt)}',
+                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+              ],
+            ),
+            _buildStatusChip(order.status),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCustomerInfo(BuildContext context, app_db.Order order) {
+    return Card(
+      elevation: UIConstants.elevationSm,
+      shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
+      child: Padding(
+        padding: UIConstants.padding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Expanded(
-                  child: Text(
-                    'Attachments',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.blue,
-                    ),
+                Container(
+                  padding: const EdgeInsets.all(UIConstants.spacingSm),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(UIConstants.radius),
+                  ),
+                  child: Icon(
+                    Icons.person,
+                    size: UIConstants.iconSizeSm,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Load',
-                  icon: const Icon(Icons.refresh),
-                  onPressed: () async {
-                    await ref
-                        .read(imageAttachmentServiceProvider)
-                        .refreshAttachmentsForOrder(order.id);
-                  },
+                const SizedBox(width: UIConstants.spacingMd),
+                Text(
+                  'Customer Information',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 18.0,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
               ],
             ),
-            const Text('Attachments will be loaded here'),
+            const SizedBox(height: UIConstants.spacing),
+            _buildReadOnlyField(context, 'Name', order.customerName),
+            const SizedBox(height: 12),
+            _buildReadOnlyField(context, 'Phone', order.phone),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReadOnlyField(BuildContext context, String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            color: Colors.grey,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDeliveryDateSection(BuildContext context, app_db.Order order) {
+    final daysUntilDelivery = order.deliveryDate
+        .difference(DateTime.now())
+        .inDays;
+    final isOverdue = daysUntilDelivery < 0;
+    final isUrgent = daysUntilDelivery <= 3 && daysUntilDelivery >= 0;
+
+    return Card(
+      elevation: UIConstants.elevationSm,
+      shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
+      child: Padding(
+        padding: UIConstants.padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(UIConstants.spacingSm),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(UIConstants.radius),
+                  ),
+                  child: Icon(
+                    Icons.event_available,
+                    size: UIConstants.iconSizeSm,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: UIConstants.spacingMd),
+                Text(
+                  'Delivery Date',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 18.0,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                const Spacer(),
+                if (isOverdue || isUrgent)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: UIConstants.spacingMd,
+                      vertical: UIConstants.spacingXs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isOverdue
+                          ? UIConstants.statusOverdue.withOpacity(0.1)
+                          : UIConstants.warningOrange.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(
+                        UIConstants.radiusFull,
+                      ),
+                      border: Border.all(
+                        color: isOverdue
+                            ? UIConstants.statusOverdue
+                            : UIConstants.warningOrange,
+                        width: UIConstants.borderWidthThin,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isOverdue ? Icons.error : Icons.warning,
+                          size: UIConstants.iconSizeXs,
+                          color: isOverdue
+                              ? UIConstants.statusOverdue
+                              : UIConstants.warningOrange,
+                        ),
+                        const SizedBox(width: UIConstants.spacingXs),
+                        Text(
+                          isOverdue ? 'Overdue' : 'Urgent',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isOverdue
+                                ? UIConstants.statusOverdue
+                                : UIConstants.warningOrange,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: UIConstants.spacing),
+            Container(
+              padding: UIConstants.padding,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Theme.of(
+                      context,
+                    ).colorScheme.primaryContainer.withOpacity(0.3),
+                    Theme.of(
+                      context,
+                    ).colorScheme.primaryContainer.withOpacity(0.1),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+                  width: UIConstants.borderWidth,
+                ),
+                borderRadius: BorderRadius.circular(UIConstants.radius),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.calendar_today,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: UIConstants.iconSize,
+                  ),
+                  const SizedBox(width: UIConstants.spacingMd),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          SettingsService.formatDate(order.deliveryDate),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: UIConstants.fontSizeLg,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: UIConstants.spacingXs),
+                        Text(
+                          _getDeliveryDateLabel(daysUntilDelivery),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: _getDeliveryDateColor(
+                              daysUntilDelivery,
+                              context,
+                            ),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _getDeliveryDateLabel(int daysUntilDelivery) {
+    if (daysUntilDelivery < 0) {
+      return '${daysUntilDelivery.abs()} day${daysUntilDelivery.abs() != 1 ? 's' : ''} overdue';
+    } else if (daysUntilDelivery == 0) {
+      return 'Due today';
+    } else if (daysUntilDelivery == 1) {
+      return 'Due tomorrow';
+    } else {
+      return 'In $daysUntilDelivery days';
+    }
+  }
+
+  Color _getDeliveryDateColor(int daysUntilDelivery, BuildContext context) {
+    if (daysUntilDelivery < 0) {
+      return UIConstants.statusOverdue;
+    } else if (daysUntilDelivery <= 3) {
+      return UIConstants.warningOrange;
+    } else {
+      return Theme.of(context).colorScheme.onSurfaceVariant;
+    }
+  }
+
+  Widget _buildNotesSection(BuildContext context, app_db.Order order) {
+    return Card(
+      elevation: UIConstants.elevationSm,
+      shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
+      child: Padding(
+        padding: UIConstants.padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(UIConstants.spacingSm),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(UIConstants.radius),
+                  ),
+                  child: Icon(
+                    Icons.note_outlined,
+                    size: UIConstants.iconSizeSm,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: UIConstants.spacingMd),
+                Text(
+                  'Notes',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 18.0,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: UIConstants.spacing),
+            Text(order.notes ?? '', style: const TextStyle(fontSize: 14)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaymentSection(BuildContext context, app_db.Order order) {
+    final paymentPercentage = order.total > 0
+        ? ((order.paid / order.total) * 100).round()
+        : 0;
+
+    return Card(
+      elevation: UIConstants.elevationSm,
+      shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
+      child: Padding(
+        padding: UIConstants.padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(UIConstants.spacingSm),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(UIConstants.radius),
+                  ),
+                  child: Icon(
+                    Icons.payments_outlined,
+                    size: UIConstants.iconSizeSm,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: UIConstants.spacingMd),
+                Text(
+                  'Payment Information',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontSize: 18.0,
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: UIConstants.spacingMd,
+                    vertical: UIConstants.spacingXs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: paymentPercentage == 100
+                        ? UIConstants.paymentPaid.withOpacity(0.1)
+                        : paymentPercentage > 0
+                        ? UIConstants.paymentPartial.withOpacity(0.1)
+                        : UIConstants.paymentPending.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(UIConstants.radiusFull),
+                    border: Border.all(
+                      color: paymentPercentage == 100
+                          ? UIConstants.paymentPaid
+                          : paymentPercentage > 0
+                          ? UIConstants.paymentPartial
+                          : UIConstants.paymentPending,
+                      width: UIConstants.borderWidth,
+                    ),
+                  ),
+                  child: Text(
+                    paymentPercentage == 100
+                        ? 'Fully Paid'
+                        : paymentPercentage > 0
+                        ? 'Partial'
+                        : 'Pending',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: paymentPercentage == 100
+                          ? UIConstants.paymentPaid
+                          : paymentPercentage > 0
+                          ? UIConstants.paymentPartial
+                          : UIConstants.paymentPending,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: UIConstants.spacing),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Total Amount',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${SettingsService.currency} ${order.total.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 40,
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Advance Amount',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${SettingsService.currency} ${order.paid.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: UIConstants.spacing),
+            Container(
+              padding: UIConstants.padding,
+              decoration: BoxDecoration(
+                color: order.remaining > 0
+                    ? UIConstants.paymentPending.withOpacity(0.05)
+                    : UIConstants.paymentPaid.withOpacity(0.05),
+                border: Border.all(
+                  color: order.remaining > 0
+                      ? UIConstants.paymentPending.withOpacity(0.2)
+                      : UIConstants.paymentPaid.withOpacity(0.2),
+                  width: UIConstants.borderWidth,
+                ),
+                borderRadius: BorderRadius.circular(UIConstants.radius),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            order.remaining > 0
+                                ? Icons.pending_actions
+                                : Icons.check_circle,
+                            color: order.remaining > 0
+                                ? UIConstants.paymentPending
+                                : UIConstants.paymentPaid,
+                            size: UIConstants.iconSizeSm,
+                          ),
+                          const SizedBox(width: UIConstants.spacingSm),
+                          const Text(
+                            'Balance',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        '${SettingsService.currency} ${order.remaining.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: order.remaining > 0
+                              ? UIConstants.paymentPending
+                              : UIConstants.paymentPaid,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (order.total > 0) ...[
+                    const SizedBox(height: UIConstants.spacingMd),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        UIConstants.radiusFull,
+                      ),
+                      child: LinearProgressIndicator(
+                        value: (order.paid / order.total).clamp(0.0, 1.0),
+                        minHeight: 4,
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.surfaceVariant,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          order.paid >= order.total
+                              ? UIConstants.paymentPaid
+                              : UIConstants.paymentPartial,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttachmentsSection(WidgetRef ref, app_db.Order order) {
+    return Builder(
+      builder: (context) => Card(
+        elevation: UIConstants.elevationSm,
+        shape: RoundedRectangleBorder(
+          borderRadius: UIConstants.cardBorderRadius,
+        ),
+        child: Padding(
+          padding: UIConstants.padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(UIConstants.spacingSm),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(UIConstants.radius),
+                    ),
+                    child: Icon(
+                      Icons.attach_file,
+                      size: UIConstants.iconSizeSm,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: UIConstants.spacingMd),
+                  Expanded(
+                    child: Text(
+                      'Attachments',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontSize: 18.0,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Refresh',
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () async {
+                      await ref
+                          .read(imageAttachmentServiceProvider)
+                          .refreshAttachmentsForOrder(order.id);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: UIConstants.spacingSm),
+              const Text(
+                'Attachments will be loaded here',
+                style: TextStyle(fontSize: 14, color: Colors.grey),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -291,163 +791,347 @@ class OrderDetailScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildSectionCard(String title, List<Widget> children) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.blue,
+  Widget _buildGarmentsSection(WidgetRef ref, app_db.Order order) {
+    return Builder(
+      builder: (context) => Card(
+        elevation: UIConstants.elevationSm,
+        shape: RoundedRectangleBorder(
+          borderRadius: UIConstants.cardBorderRadius,
+        ),
+        child: Padding(
+          padding: UIConstants.padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(UIConstants.spacingSm),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(UIConstants.radius),
+                    ),
+                    child: Icon(
+                      Icons.checkroom,
+                      size: UIConstants.iconSizeSm,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: UIConstants.spacingMd),
+                  Text(
+                    'Garments',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontSize: 18.0,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 12),
-            ...children,
-          ],
+              const SizedBox(height: UIConstants.spacing),
+              FutureBuilder<List<app_db.Garment>>(
+                future: ref
+                    .read(ordersDaoProvider)
+                    .getGarmentsForOrder(order.id),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  if (snapshot.hasError) {
+                    DetailedLogger.error(
+                      'Error loading garments',
+                      exception: snapshot.error,
+                      metadata: {'orderId': order.id},
+                    );
+                    return Text('Error loading garments: ${snapshot.error}');
+                  }
+
+                  final garments = snapshot.data ?? [];
+                  if (garments.isEmpty) {
+                    return const Text('No garments found');
+                  }
+
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: garments
+                        .map((garment) => _buildGarmentChip(context, garment))
+                        .toList(),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
+  Widget _buildGarmentChip(BuildContext context, app_db.Garment garment) {
+    final type = GarmentType.fromString(garment.type);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Theme.of(
+          context,
+        ).colorScheme.secondaryContainer.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(UIConstants.radius),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.secondary.withOpacity(0.3),
+          width: 1,
+        ),
+      ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (label.isNotEmpty) ...[
-            SizedBox(
-              width: 100,
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.secondary,
+              shape: BoxShape.circle,
+            ),
+            child: Center(
               child: Text(
-                '$label:',
-                style: const TextStyle(fontWeight: FontWeight.w500),
+                '${garment.quantity}',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSecondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-            const SizedBox(width: 8),
-          ],
-          Expanded(child: Text(value)),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            type.displayName,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.onSecondaryContainer,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildGarmentsSection(WidgetRef ref, app_db.Order order) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Garments',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.blue,
-              ),
-            ),
-            const SizedBox(height: 12),
-            FutureBuilder<List<app_db.Garment>>(
-              future: ref.read(ordersDaoProvider).getGarmentsForOrder(order.id),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const CircularProgressIndicator();
-                }
-
-                if (snapshot.hasError) {
-                  return Text('Error loading garments: ${snapshot.error}');
-                }
-
-                final garments = snapshot.data ?? [];
-                if (garments.isEmpty) {
-                  return const Text('No garments found');
-                }
-
-                return Column(
-                  children: garments
-                      .map((garment) => _buildGarmentCard(garment))
-                      .toList(),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGarmentCard(app_db.Garment garment) {
-    final type = GarmentType.fromString(garment.type);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  type.displayName,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  'Qty: ${garment.quantity}',
-                  style: const TextStyle(fontSize: 14, color: Colors.grey),
-                ),
-              ],
-            ),
-            if (garment.notes != null) ...[
-              const SizedBox(height: 4),
-              Text(garment.notes!, style: const TextStyle(fontSize: 14)),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMeasurementsSection(WidgetRef ref, app_db.Order order) {
+  Widget _buildMeasurementsSection(
+    WidgetRef ref,
+    app_db.Order order,
+    Map<String, String> measurements,
+  ) {
     DetailedLogger.ui(
       'Building measurements section',
-      metadata: {'orderId': order.id},
-    );
-
-    final measurements = ref
-        .read(ordersDaoProvider)
-        .decodeOrderMeasurements(order);
-
-    DetailedLogger.businessLogic(
-      'Order measurements loaded',
-      data: {
-        'orderId': order.id,
-        'measurementsCount': measurements.length,
-        'fields': measurements.keys.toList(),
-      },
+      metadata: {'orderId': order.id, 'measurementsCount': measurements.length},
     );
 
     if (measurements.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: MeasurementDisplay(measurements: measurements),
+    return Builder(
+      builder: (context) => Card(
+        elevation: UIConstants.elevationSm,
+        shape: RoundedRectangleBorder(
+          borderRadius: UIConstants.cardBorderRadius,
+        ),
+        child: Padding(
+          padding: UIConstants.padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(UIConstants.spacingSm),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(UIConstants.radius),
+                    ),
+                    child: Icon(
+                      Icons.straighten,
+                      size: UIConstants.iconSizeSm,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: UIConstants.spacingMd),
+                  Text(
+                    'Measurements',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontSize: 18.0,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: UIConstants.spacing),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < 700;
+                  if (isNarrow) {
+                    return _buildMeasurementsNarrowLayout(
+                      context,
+                      measurements,
+                    );
+                  } else {
+                    return _buildMeasurementsWideLayout(context, measurements);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
       ),
+    );
+  }
+
+  Widget _buildMeasurementsNarrowLayout(
+    BuildContext context,
+    Map<String, String> measurements,
+  ) {
+    final shirtMeasurements = <String, String>{};
+    final pantMeasurements = <String, String>{};
+
+    for (final entry in measurements.entries) {
+      if (shirtMeasurementFields.contains(entry.key)) {
+        shirtMeasurements[entry.key] = entry.value;
+      } else if (pantMeasurementFields.contains(entry.key)) {
+        pantMeasurements[entry.key] = entry.value;
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (shirtMeasurements.isNotEmpty) ...[
+          _buildMeasurementGroup(context, 'Shirt', shirtMeasurements),
+          const SizedBox(height: 20),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          const SizedBox(height: 20),
+        ],
+        if (pantMeasurements.isNotEmpty)
+          _buildMeasurementGroup(context, 'Pant/Trouser', pantMeasurements),
+      ],
+    );
+  }
+
+  Widget _buildMeasurementsWideLayout(
+    BuildContext context,
+    Map<String, String> measurements,
+  ) {
+    final shirtMeasurements = <String, String>{};
+    final pantMeasurements = <String, String>{};
+
+    for (final entry in measurements.entries) {
+      if (shirtMeasurementFields.contains(entry.key)) {
+        shirtMeasurements[entry.key] = entry.value;
+      } else if (pantMeasurementFields.contains(entry.key)) {
+        pantMeasurements[entry.key] = entry.value;
+      }
+    }
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (shirtMeasurements.isNotEmpty)
+            Expanded(
+              child: _buildMeasurementGroup(
+                context,
+                'Shirt',
+                shirtMeasurements,
+              ),
+            ),
+          if (shirtMeasurements.isNotEmpty && pantMeasurements.isNotEmpty) ...[
+            const SizedBox(width: 20),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+            const SizedBox(width: 20),
+          ],
+          if (pantMeasurements.isNotEmpty)
+            Expanded(
+              child: _buildMeasurementGroup(
+                context,
+                'Pant/Trouser',
+                pantMeasurements,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMeasurementGroup(
+    BuildContext context,
+    String title,
+    Map<String, String> measurements,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        ...measurements.entries.map((entry) {
+          final label = measurementLabels[entry.key] ?? entry.key;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  width: 100,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(8.0),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                  ),
+                  child: Text(
+                    entry.value,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
     );
   }
 
@@ -509,7 +1193,6 @@ class OrderDetailScreen extends HookConsumerWidget {
     );
   }
 
-  String _formatDate(DateTime date) => SettingsService.formatDate(date);
   String _formatDateTime(DateTime dateTime) =>
       SettingsService.formatDateTime(dateTime);
 
@@ -756,85 +1439,67 @@ class OrderDetailScreen extends HookConsumerWidget {
   }
 
   Widget _buildReminderSection(WidgetRef ref, app_db.Order order) {
-    return OrderReminderWidget(
-      reminderEnabled: order.reminderEnabled,
-      onReminderEnabledChanged: (enabled) {
-        _updateOrderReminder(ref, order, enabled);
-      },
-    );
-  }
-
-  Future<void> _updateOrderReminder(
-    WidgetRef ref,
-    app_db.Order order,
-    bool reminderEnabled,
-  ) async {
-    try {
-      final notificationService = ref.read(reminderNotificationServiceProvider);
-
-      int? notificationId = order.notificationId;
-
-      if (reminderEnabled) {
-        notificationId = await notificationService.scheduleOrderReminder(
-          models.Order(
-            id: order.id,
-            orderNumber: order.orderNumber,
-            customerName: order.customerName,
-            phone: order.phone,
-            address: order.address,
-            orderReceivedAt: order.orderReceivedAt,
-            deliveryDate: order.deliveryDate,
-            status: order.status,
-            notes: order.notes,
-            measurements: order.measurements,
-            total: order.total,
-            paid: order.paid,
-            remaining: order.remaining,
-            garments: const [],
-            attachments: const [],
-            createdAt: order.createdAt,
-            updatedAt: order.updatedAt,
-            syncStatus: order.syncStatus,
-            remoteId: order.remoteId,
-            deleted: order.deleted,
-            reminderEnabled: reminderEnabled,
-            reminderDaysBeforeDelivery: TimezoneHelper.getDaysBeforeDelivery(),
-            reminderTime: TimezoneHelper.getTimeString(),
-            notificationId: notificationId,
+    return Builder(
+      builder: (context) => Card(
+        elevation: UIConstants.elevationSm,
+        shape: RoundedRectangleBorder(
+          borderRadius: UIConstants.cardBorderRadius,
+        ),
+        child: Padding(
+          padding: UIConstants.padding,
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(UIConstants.spacingSm),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(UIConstants.radius),
+                ),
+                child: Icon(
+                  Icons.notifications_outlined,
+                  size: UIConstants.iconSizeSm,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: UIConstants.spacingMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Delivery Reminder',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      order.reminderEnabled
+                          ? 'Reminder is enabled'
+                          : 'Reminder is disabled',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: order.reminderEnabled
+                            ? Colors.green
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                order.reminderEnabled
+                    ? Icons.notifications_active
+                    : Icons.notifications_off,
+                color: order.reminderEnabled
+                    ? Colors.green
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ],
           ),
-        );
-
-        DetailedLogger.success(
-          'Reminder scheduled',
-          metadata: {'orderId': order.id, 'notificationId': notificationId},
-        );
-      } else {
-        await notificationService.cancelOrderReminder(order.id, notificationId);
-        notificationId = null;
-        DetailedLogger.info(
-          'Reminder cancelled',
-          metadata: {'orderId': order.id},
-        );
-      }
-
-      await ref
-          .read(ordersDaoProvider)
-          .updateOrder(
-            app_db.OrdersCompanion(
-              id: drift.Value(order.id),
-              reminderEnabled: drift.Value(reminderEnabled),
-              notificationId: drift.Value(notificationId),
-              updatedAt: drift.Value(DateTime.now()),
-            ),
-          );
-
-      ref.invalidate(orderByIdProvider(order.id));
-    } catch (e) {
-      DetailedLogger.error(
-        'Failed to update reminder',
-        exception: e,
-        metadata: {'orderId': order.id},
-      );
-    }
+        ),
+      ),
+    );
   }
 }

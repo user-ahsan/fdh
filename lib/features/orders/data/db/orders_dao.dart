@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 
 import '../../../../shared/services/validation/input_validation_service.dart';
 import '../../../../shared/services/core/performance_logger.dart';
+import '../../../../shared/services/core/detailed_logger.dart';
 import '../../../../shared/models/order.dart' as models;
 import 'app_database.dart';
 import 'drift_tables.dart';
@@ -15,16 +16,95 @@ part 'orders_dao.g.dart';
 class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   OrdersDao(super.db);
 
-  // Helper method to decode measurements from order
   Map<String, String> decodeOrderMeasurements(Order order) {
     final measurements = order.measurements;
+
     if (measurements == null || measurements.isEmpty) {
+      DetailedLogger.db(
+        'No measurements found for order',
+        metadata: {'orderId': order.id},
+      );
       return <String, String>{};
     }
+
     try {
-      return Map<String, String>.from(jsonDecode(measurements));
+      final decoded = jsonDecode(measurements);
+
+      if (decoded is! Map) {
+        DetailedLogger.error(
+          'Measurements corruption: decoded value is not a Map',
+          metadata: {
+            'orderId': order.id,
+            'decodedType': decoded.runtimeType.toString(),
+          },
+        );
+        return <String, String>{};
+      }
+
+      final result = Map<String, String>.from(decoded);
+
+      DetailedLogger.db(
+        'Measurements decoded successfully',
+        metadata: {
+          'orderId': order.id,
+          'measurementsCount': result.length,
+          'fields': result.keys.toList(),
+        },
+      );
+
+      return result;
     } catch (e) {
+      DetailedLogger.error(
+        'Failed to decode measurements - corruption detected',
+        exception: e,
+        metadata: {
+          'orderId': order.id,
+          'rawMeasurements': measurements.substring(
+            0,
+            measurements.length > 100 ? 100 : measurements.length,
+          ),
+        },
+      );
       return <String, String>{};
+    }
+  }
+
+  String? encodeOrderMeasurements(Map<String, String>? measurements) {
+    if (measurements == null || measurements.isEmpty) {
+      return null;
+    }
+
+    try {
+      final validated = <String, String>{};
+      for (final entry in measurements.entries) {
+        if (entry.key.isNotEmpty && entry.value.isNotEmpty) {
+          validated[entry.key] = entry.value;
+        }
+      }
+
+      if (validated.isEmpty) {
+        DetailedLogger.db('All measurement fields were empty after validation');
+        return null;
+      }
+
+      final encoded = jsonEncode(validated);
+
+      DetailedLogger.db(
+        'Measurements encoded successfully',
+        metadata: {
+          'measurementsCount': validated.length,
+          'fields': validated.keys.toList(),
+        },
+      );
+
+      return encoded;
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to encode measurements',
+        exception: e,
+        metadata: {'measurementsCount': measurements.length},
+      );
+      return null;
     }
   }
 
@@ -34,6 +114,17 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     List<GarmentsCompanion> garments,
   ) async {
     PerformanceLogger.startTiming('insertOrder');
+
+    DetailedLogger.db(
+      'Inserting order with payment amounts',
+      metadata: {
+        'orderId': order.id.value,
+        'total': order.total.present ? order.total.value : 'absent',
+        'paid': order.paid.present ? order.paid.value : 'absent',
+        'remaining': order.remaining.present ? order.remaining.value : 'absent',
+      },
+    );
+
     await transaction(() async {
       // Use INSERT OR REPLACE to handle UNIQUE constraint violations
       await into(orders).insertOnConflictUpdate(order);
@@ -41,6 +132,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
         await into(this.garments).insertOnConflictUpdate(garment);
       }
     });
+
     PerformanceLogger.endTiming(
       'insertOrder',
       context: '${garments.length} garments',
@@ -49,9 +141,23 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
   Future<void> updateOrder(OrdersCompanion order) async {
     PerformanceLogger.startTiming('updateOrder');
+
+    DetailedLogger.db(
+      'Updating order with payment amounts',
+      metadata: {
+        'orderId': order.id.value,
+        'total': order.total.present ? order.total.value : 'unchanged',
+        'paid': order.paid.present ? order.paid.value : 'unchanged',
+        'remaining': order.remaining.present
+            ? order.remaining.value
+            : 'unchanged',
+      },
+    );
+
     await (update(
       orders,
     )..where((o) => o.id.equals(order.id.value))).write(order);
+
     PerformanceLogger.endTiming(
       'updateOrder',
       context: 'order ${order.id.value}',
@@ -235,7 +341,21 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     final validatedId = InputValidationService.validateOrderId(id);
     return await db.safeExecute(() async {
       final query = select(orders)..where((o) => o.id.equals(validatedId));
-      return await query.getSingleOrNull();
+      final order = await query.getSingleOrNull();
+
+      if (order != null) {
+        DetailedLogger.db(
+          'Retrieved order with payment amounts',
+          metadata: {
+            'orderId': order.id,
+            'total': order.total,
+            'paid': order.paid,
+            'remaining': order.remaining,
+          },
+        );
+      }
+
+      return order;
     });
   }
 

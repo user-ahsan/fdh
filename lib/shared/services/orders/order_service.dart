@@ -109,7 +109,7 @@ class OrderService {
             status: const Value('active'),
             notes: Value(notes),
             measurements: Value(
-              measurements.isNotEmpty ? jsonEncode(measurements) : null,
+              _ordersDao.encodeOrderMeasurements(measurements),
             ),
             total: Value(total),
             paid: Value(paid),
@@ -311,11 +311,7 @@ class OrderService {
           deliveryDate: Value(deliveryDate),
           status: Value(existingOrder.status),
           notes: Value(notes),
-          measurements: Value(
-            measurements != null && measurements.isNotEmpty
-                ? jsonEncode(measurements)
-                : null,
-          ),
+          measurements: Value(_ordersDao.encodeOrderMeasurements(measurements)),
           total: Value(total),
           paid: Value(paid),
           remaining: Value(total - paid),

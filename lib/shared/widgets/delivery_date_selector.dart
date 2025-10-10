@@ -6,12 +6,13 @@ import '../constants/ui_constants.dart';
 /// Production-grade delivery date selector with quick selection pills and calendar picker
 ///
 /// Features:
-/// - Quick selection pills for common durations (Tomorrow, 1w, 2w, etc.)
+/// - Quick selection pills with abbreviated labels (1D, 2D, 1W, etc.)
+/// - Pills expand to show full text when selected
 /// - Calendar picker integration
 /// - Responsive layout
 /// - Comprehensive logging
 /// - Professional card design with urgency indicator
-class DeliveryDateSelector extends StatelessWidget {
+class DeliveryDateSelector extends StatefulWidget {
   final DateTime selectedDate;
   final ValueChanged<DateTime> onDateChanged;
 
@@ -22,13 +23,22 @@ class DeliveryDateSelector extends StatelessWidget {
   }) : super(key: key);
 
   @override
+  State<DeliveryDateSelector> createState() => _DeliveryDateSelectorState();
+}
+
+class _DeliveryDateSelectorState extends State<DeliveryDateSelector> {
+  String? _selectedPillLabel;
+
+  @override
   Widget build(BuildContext context) {
     DetailedLogger.ui(
       'DeliveryDateSelector built',
-      metadata: {'selectedDate': selectedDate.toIso8601String()},
+      metadata: {'selectedDate': widget.selectedDate.toIso8601String()},
     );
 
-    final daysUntilDelivery = selectedDate.difference(DateTime.now()).inDays;
+    final daysUntilDelivery = widget.selectedDate
+        .difference(DateTime.now())
+        .inDays;
     final isOverdue = daysUntilDelivery < 0;
     final isUrgent = daysUntilDelivery <= 3 && daysUntilDelivery >= 0;
 
@@ -147,7 +157,7 @@ class DeliveryDateSelector extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            SettingsService.formatDate(selectedDate),
+                            SettingsService.formatDate(widget.selectedDate),
                             style: UITextStyles.body(context).copyWith(
                               fontWeight: UIConstants.fontWeightBold,
                               fontSize: UIConstants.fontSizeLg,
@@ -217,13 +227,15 @@ class DeliveryDateSelector extends StatelessWidget {
 
   Widget _buildQuickSelectPills(BuildContext context) {
     final pills = [
-      _PillOption('Tomorrow', 1),
-      _PillOption('1 Week', 7),
-      _PillOption('2 Weeks', 14),
-      _PillOption('3 Weeks', 21),
-      _PillOption('1 Month', 30),
-      _PillOption('1.5 Months', 45),
-      _PillOption('2 Months', 60),
+      _PillOption('1D', '1 Day', 1),
+      _PillOption('2D', '2 Days', 2),
+      _PillOption('3D', '3 Days', 3),
+      _PillOption('1W', '1 Week', 7),
+      _PillOption('2W', '2 Weeks', 14),
+      _PillOption('3W', '3 Weeks', 21),
+      _PillOption('1M', '1 Month', 30),
+      _PillOption('1.5M', '1.5 Months', 45),
+      _PillOption('2M', '2 Months', 60),
     ];
 
     return Wrap(
@@ -234,31 +246,45 @@ class DeliveryDateSelector extends StatelessWidget {
   }
 
   Widget _buildPill(BuildContext context, _PillOption pill) {
+    final isSelected = _selectedPillLabel == pill.abbreviation;
+    final displayLabel = isSelected ? pill.fullLabel : pill.abbreviation;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: () => _selectPill(pill),
         borderRadius: BorderRadius.circular(UIConstants.radiusFull),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: UIConstants.spacing,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: EdgeInsets.symmetric(
+            horizontal: isSelected
+                ? UIConstants.spacing * 1.2
+                : UIConstants.spacing,
             vertical: UIConstants.spacingSm,
           ),
           decoration: BoxDecoration(
-            color: Theme.of(
-              context,
-            ).colorScheme.primaryContainer.withOpacity(0.5),
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer.withOpacity(0.5),
             borderRadius: BorderRadius.circular(UIConstants.radiusFull),
             border: Border.all(
-              color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
-              width: UIConstants.borderWidthThin,
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.primary.withOpacity(0.3),
+              width: isSelected ? 2.0 : UIConstants.borderWidthThin,
             ),
           ),
           child: Text(
-            pill.label,
+            displayLabel,
             style: UITextStyles.bodyMedium(context).copyWith(
-              color: Theme.of(context).colorScheme.onPrimaryContainer,
-              fontWeight: UIConstants.fontWeightMedium,
+              color: isSelected
+                  ? Theme.of(context).colorScheme.onPrimary
+                  : Theme.of(context).colorScheme.onPrimaryContainer,
+              fontWeight: isSelected
+                  ? UIConstants.fontWeightBold
+                  : UIConstants.fontWeightMedium,
             ),
           ),
         ),
@@ -269,39 +295,56 @@ class DeliveryDateSelector extends StatelessWidget {
   void _selectPill(_PillOption pill) {
     final newDate = DateTime.now().add(Duration(days: pill.days));
 
+    setState(() {
+      _selectedPillLabel = pill.abbreviation;
+    });
+
     DetailedLogger.ui(
       'DeliveryDate pill selected',
       metadata: {
-        'pill': pill.label,
+        'abbreviation': pill.abbreviation,
+        'fullLabel': pill.fullLabel,
         'days': pill.days,
         'calculatedDate': newDate.toIso8601String(),
       },
     );
 
-    onDateChanged(newDate);
+    widget.onDateChanged(newDate);
+
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted && _selectedPillLabel == pill.abbreviation) {
+        setState(() {
+          _selectedPillLabel = null;
+        });
+      }
+    });
   }
 
   Future<void> _openCalendarPicker(BuildContext context) async {
     DetailedLogger.ui(
       'Calendar picker opened',
-      metadata: {'currentDate': selectedDate.toIso8601String()},
+      metadata: {'currentDate': widget.selectedDate.toIso8601String()},
     );
 
     final pickedDate = await showDatePicker(
       context: context,
-      initialDate: selectedDate,
+      initialDate: widget.selectedDate,
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 365)),
       initialEntryMode: DatePickerEntryMode.input,
     );
 
     if (pickedDate != null) {
+      setState(() {
+        _selectedPillLabel = null;
+      });
+
       DetailedLogger.ui(
         'Calendar date selected',
         metadata: {'selectedDate': pickedDate.toIso8601String()},
       );
 
-      onDateChanged(pickedDate);
+      widget.onDateChanged(pickedDate);
     } else {
       DetailedLogger.ui('Calendar picker cancelled');
     }
@@ -309,8 +352,9 @@ class DeliveryDateSelector extends StatelessWidget {
 }
 
 class _PillOption {
-  final String label;
+  final String abbreviation;
+  final String fullLabel;
   final int days;
 
-  const _PillOption(this.label, this.days);
+  const _PillOption(this.abbreviation, this.fullLabel, this.days);
 }

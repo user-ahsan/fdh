@@ -368,6 +368,21 @@ class SyncService {
       final cappedTotal = _capMoney(order.total);
       final cappedPaid = _capMoney(order.paid);
       final cappedRemaining = _capMoney(order.remaining);
+
+      DetailedLogger.sync(
+        'Preparing order payment data for sync',
+        metadata: {
+          'orderId': order.id,
+          'orderNumber': order.orderNumber,
+          'originalTotal': order.total,
+          'originalPaid': order.paid,
+          'originalRemaining': order.remaining,
+          'cappedTotal': cappedTotal,
+          'cappedPaid': cappedPaid,
+          'cappedRemaining': cappedRemaining,
+        },
+      );
+
       final bool localIdIsUuid = _looksLikeUuid(order.id);
       final payload = {
         'local_id': order.id,
@@ -517,6 +532,17 @@ class SyncService {
 
       // Ensure amounts persisted on server (in case RPC missed them)
       try {
+        DetailedLogger.sync(
+          'Ensuring payment amounts on server',
+          metadata: {
+            'orderId': order.id,
+            'serverOrderId': serverOrderId,
+            'total': cappedTotal.toDouble(),
+            'paid': cappedPaid.toDouble(),
+            'remaining': cappedRemaining.toDouble(),
+          },
+        );
+
         await _retryWithBackoff(
           () => _supabase
               .from('orders')
@@ -532,7 +558,18 @@ class SyncService {
               .maybeSingle(),
           context: 'SyncService._syncOrder.ensureTotals',
         );
-      } catch (_) {}
+
+        DetailedLogger.sync(
+          'Successfully ensured payment amounts on server',
+          metadata: {'orderId': order.id, 'serverOrderId': serverOrderId},
+        );
+      } catch (e) {
+        DetailedLogger.error(
+          'Failed to ensure payment amounts on server',
+          exception: e,
+          metadata: {'orderId': order.id, 'serverOrderId': serverOrderId},
+        );
+      }
 
       await _writeSyncLog(
         status: 'done',

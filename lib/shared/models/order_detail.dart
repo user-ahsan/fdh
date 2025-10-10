@@ -18,6 +18,7 @@ class OrderDetail {
   final String? shopName;
   final String? shopAddress;
   final String? shopPhone;
+  final double total;
   final double paid;
 
   const OrderDetail({
@@ -35,6 +36,7 @@ class OrderDetail {
     this.shopName,
     this.shopAddress,
     this.shopPhone,
+    this.total = 0.0,
     this.paid = 0.0,
   });
 
@@ -61,6 +63,7 @@ class OrderDetail {
       shopName: shopName,
       shopAddress: shopAddress,
       shopPhone: shopPhone,
+      total: order.total ?? 0.0,
       paid: order.paid ?? 0.0,
     );
   }

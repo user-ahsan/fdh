@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../../../shared/models/order_detail.dart';
 import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/providers/providers.dart';
+import '../../../../../shared/constants/ui_constants.dart';
 import '../../../../printing/domain/printers/pdf_printer.dart';
 
 class JobSheetEditScreen extends HookConsumerWidget {
@@ -86,6 +87,8 @@ class JobSheetEditScreen extends HookConsumerWidget {
                   _buildGarmentsSection(),
                   const SizedBox(height: 24),
                   _buildMeasurementsSection(orderMeasurementsAsync),
+                  const SizedBox(height: 24),
+                  _buildPaymentSection(),
                   const SizedBox(height: 24),
                   _buildNotesSection(notesController, jobSheetNotes),
                   const SizedBox(height: 80),
@@ -310,6 +313,173 @@ class JobSheetEditScreen extends HookConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildPaymentSection() {
+    final balance = order.total - order.paid;
+    final paymentPercentage = order.total > 0
+        ? ((order.paid / order.total) * 100).round()
+        : 0;
+
+    return Card(
+      elevation: UIConstants.elevationSm,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.payments_outlined, size: 20),
+                const SizedBox(width: 8),
+                const Text(
+                  'Payment',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: paymentPercentage == 100
+                        ? UIConstants.paymentPaid.withOpacity(0.1)
+                        : paymentPercentage > 0
+                        ? UIConstants.paymentPartial.withOpacity(0.1)
+                        : UIConstants.paymentPending.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: paymentPercentage == 100
+                          ? UIConstants.paymentPaid
+                          : paymentPercentage > 0
+                          ? UIConstants.paymentPartial
+                          : UIConstants.paymentPending,
+                    ),
+                  ),
+                  child: Text(
+                    paymentPercentage == 100
+                        ? 'Paid'
+                        : paymentPercentage > 0
+                        ? 'Partial'
+                        : 'Pending',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: paymentPercentage == 100
+                          ? UIConstants.paymentPaid
+                          : paymentPercentage > 0
+                          ? UIConstants.paymentPartial
+                          : UIConstants.paymentPending,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(child: _buildPaymentField('Total', order.total)),
+                const SizedBox(width: 16),
+                Expanded(child: _buildPaymentField('Advance', order.paid)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: balance > 0
+                    ? UIConstants.paymentPending.withOpacity(0.05)
+                    : UIConstants.paymentPaid.withOpacity(0.05),
+                border: Border.all(
+                  color: balance > 0
+                      ? UIConstants.paymentPending.withOpacity(0.2)
+                      : UIConstants.paymentPaid.withOpacity(0.2),
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            balance > 0
+                                ? Icons.pending_actions
+                                : Icons.check_circle,
+                            color: balance > 0
+                                ? UIConstants.paymentPending
+                                : UIConstants.paymentPaid,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'Balance',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        '${SettingsService.currency} ${balance.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: balance > 0
+                              ? UIConstants.paymentPending
+                              : UIConstants.paymentPaid,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (order.total > 0) ...[
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: (order.paid / order.total).clamp(0.0, 1.0),
+                        minHeight: 4,
+                        backgroundColor: Colors.grey.shade300,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          order.paid >= order.total
+                              ? UIConstants.paymentPaid
+                              : UIConstants.paymentPartial,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaymentField(String label, double value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            color: Colors.grey,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${SettingsService.currency} ${value.toStringAsFixed(2)}',
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+      ],
     );
   }
 

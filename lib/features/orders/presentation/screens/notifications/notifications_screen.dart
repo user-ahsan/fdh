@@ -184,8 +184,9 @@ class NotificationsScreen extends ConsumerWidget {
               final dao = ref.read(notificationLogsDaoProvider);
               final logs = await dao.getAllLogs();
               for (final log in logs) {
-                if (!log.log.wasDelivered) {
+                if (!log.log.wasDelivered || !log.log.wasTapped) {
                   await dao.markAsDelivered(log.log.id);
+                  await dao.markAsTapped(log.log.id);
                 }
               }
             },

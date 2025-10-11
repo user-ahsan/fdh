@@ -18,7 +18,7 @@ class NotificationItemWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isUnread = !log.wasDelivered;
+    final isUnread = !log.wasDelivered && !log.wasTapped;
     final isTapped = log.wasTapped;
 
     return Material(

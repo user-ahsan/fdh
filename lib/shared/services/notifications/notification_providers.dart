@@ -25,7 +25,8 @@ final notificationsStreamProvider =
 final pendingNotificationsCountProvider = Provider<int>((ref) {
   final asyncLogs = ref.watch(notificationsStreamProvider);
   return asyncLogs.when(
-    data: (logs) => logs.where((log) => !log.log.wasDelivered).length,
+    data: (logs) =>
+        logs.where((log) => !log.log.wasDelivered && !log.log.wasTapped).length,
     loading: () => 0,
     error: (_, __) => 0,
   );

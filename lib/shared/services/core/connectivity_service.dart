@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:http/http.dart' as http;
 import '../../../features/orders/data/db/app_database.dart';
 import 'sync_engine.dart';
 import 'error_handling_service.dart';
@@ -16,7 +17,8 @@ import '../network/bandwidth_estimator.dart';
 import 'cache_service.dart';
 
 class ConnectivityService {
-  static StreamSubscription<ConnectivityResult>? _connectivitySubscription;
+  static StreamSubscription<List<ConnectivityResult>>?
+  _connectivitySubscription;
   static Timer? _syncTimer;
   static Timer? _pollTimer;
   static bool _isConnected = true;
@@ -80,10 +82,13 @@ class ConnectivityService {
         // Check in background
         Future.microtask(() async {
           try {
-            final initialResult = await Connectivity()
+            final initialResults = await Connectivity()
                 .checkConnectivity()
                 .timeout(const Duration(milliseconds: 500));
             final wasConnected = _isConnected;
+            final initialResult = initialResults.isNotEmpty
+                ? initialResults.first
+                : ConnectivityResult.none;
             _isConnected = initialResult != ConnectivityResult.none;
 
             if (!_isConnected) {
@@ -105,9 +110,12 @@ class ConnectivityService {
       } else {
         // Forced check (e.g., retry button): actually verify connection
         try {
-          final initialResult = await Connectivity()
+          final initialResults = await Connectivity()
               .checkConnectivity()
               .timeout(const Duration(seconds: 3));
+          final initialResult = initialResults.isNotEmpty
+              ? initialResults.first
+              : ConnectivityResult.none;
           _isConnected = initialResult != ConnectivityResult.none;
 
           // Always probe reachability on force check
@@ -210,10 +218,13 @@ class ConnectivityService {
 
   // Handle connectivity changes
   static Future<void> _handleConnectivityChange(
-    ConnectivityResult result,
+    List<ConnectivityResult> results,
   ) async {
     final wasConnected = _isConnected;
     final previousConnectivityResult = _lastConnectivityResult;
+
+    // Use the first result as the primary connectivity status
+    final result = results.isNotEmpty ? results.first : ConnectivityResult.none;
     _isConnected = result != ConnectivityResult.none;
 
     _emitNetworkTypeChange(previousConnectivityResult, result);
@@ -269,34 +280,43 @@ class ConnectivityService {
 
   static Future<bool> _probeReachability() async {
     try {
-      // Use caching to avoid repeated database calls for reachability checks
+      // Use caching to avoid repeated network calls for reachability checks
       const cacheKey = 'reachability_check';
       final cached = CacheService.instance.get<bool>(cacheKey);
       if (cached != null) {
         return cached;
       }
 
-      // Use a lightweight query that doesn't trigger heavy RLS policies
-      // Query a simple table with minimal RLS overhead
-      await Supabase.instance.client
-          .from('orders')
-          .select('id')
-          .limit(1)
-          .maybeSingle()
-          .timeout(const Duration(seconds: 1)); // Further reduced timeout
+      // Use lightweight HTTP ping to health endpoint instead of database query
+      // This avoids triggering RLS policies and is much faster
+      // Using hardcoded URL to avoid client property access issues
+      const healthUrl =
+          'https://wvyufvouxqhmzaakvaca.supabase.co/auth/v1/health';
+      final response = await http
+          .head(Uri.parse(healthUrl))
+          .timeout(
+            const Duration(milliseconds: 500),
+          ); // Reduced timeout for faster response
 
-      _lastErrorMessage = null;
-      _lastErrorCode = null;
-      _lastErrorTime = null;
-      _errorController.add(null);
+      final isReachable =
+          response.statusCode == 200 || response.statusCode == 404;
 
-      // Cache successful reachability for 15 seconds
-      CacheService.instance.set(
-        cacheKey,
-        true,
-        expiration: const Duration(seconds: 15),
-      );
-      return true;
+      if (isReachable) {
+        _lastErrorMessage = null;
+        _lastErrorCode = null;
+        _lastErrorTime = null;
+        _errorController.add(null);
+
+        // Cache successful reachability for 30 seconds (increased from 15)
+        CacheService.instance.set(
+          cacheKey,
+          true,
+          expiration: const Duration(seconds: 30),
+        );
+        return true;
+      } else {
+        throw Exception('Health check returned status ${response.statusCode}');
+      }
     } catch (e) {
       final errorMsg = e.toString();
       String errorCode = 'UNKNOWN_ERROR';
@@ -465,8 +485,8 @@ class ConnectivityService {
     _stopPollingConnectivity();
     _pollTimer = Timer.periodic(const Duration(seconds: 5), (timer) async {
       try {
-        final result = await Connectivity().checkConnectivity();
-        await _handleConnectivityChange(result);
+        final results = await Connectivity().checkConnectivity();
+        await _handleConnectivityChange(results);
       } catch (e) {}
     });
   }
@@ -609,7 +629,8 @@ class ConnectivityService {
   // Get connectivity type
   static Future<ConnectivityResult> getConnectivityType() async {
     try {
-      return await Connectivity().checkConnectivity();
+      final results = await Connectivity().checkConnectivity();
+      return results.isNotEmpty ? results.first : ConnectivityResult.none;
     } catch (e) {
       ErrorHandlingService.handleError(
         'Connectivity check failed: $e',

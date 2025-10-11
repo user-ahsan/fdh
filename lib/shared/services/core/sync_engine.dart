@@ -283,6 +283,9 @@ class SyncEngine {
         deliveryDate: Value(DateTime.parse(r['delivery_date'] as String)),
         status: Value(r['status'] as String),
         notes: Value(r['notes'] as String?),
+        measurements: Value(
+          r['measurements'] != null ? jsonEncode(r['measurements']) : '{}',
+        ), // Add order-level measurements
         total: Value(_asDouble(r['total'])),
         paid: Value(_asDouble(r['paid'])),
         remaining: Value(_asDouble(r['remaining'])),
@@ -397,6 +400,9 @@ class SyncEngine {
           'delivery_date': o.deliveryDate.toIso8601String().split('T')[0],
           'status': o.status,
           'notes': o.notes,
+          'measurements': o.measurements != null
+              ? jsonDecode(o.measurements!)
+              : {}, // Add order-level measurements
           'total': cappedTotal,
           'paid': cappedPaid,
           'remaining': cappedRemaining,

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
 import '../../../features/orders/data/db/app_database.dart';
 import '../core/error_handling_service.dart';
@@ -12,9 +14,17 @@ class RealtimeSyncService {
 
   RealtimeChannel? _ordersChannel;
   StreamSubscription? _channelStatusSubscription;
+  StreamSubscription? _connectivitySubscription;
 
   bool _isInitialized = false;
   bool _isConnected = false;
+  bool _isConnecting = false;
+  int _reconnectAttempts = 0;
+  Timer? _reconnectTimer;
+  static const int _maxReconnectAttempts = 5;
+  static const Duration _reconnectBaseDelay = Duration(seconds: 1);
+  static const Duration _reconnectMaxDelay = Duration(minutes: 5);
+
   final StreamController<RealtimeStatus> _statusController =
       StreamController<RealtimeStatus>.broadcast();
 
@@ -39,6 +49,60 @@ class RealtimeSyncService {
       }
 
       final userId = session.user.id;
+
+      // Setup connectivity monitoring for automatic reconnection
+      _connectivitySubscription = Connectivity().onConnectivityChanged.listen((
+        List<ConnectivityResult> results,
+      ) async {
+        final hasConnection = results.any(
+          (result) =>
+              result == ConnectivityResult.wifi ||
+              result == ConnectivityResult.mobile ||
+              result == ConnectivityResult.ethernet,
+        );
+
+        if (hasConnection && !_isConnected && !_isConnecting) {
+          DetailedLogger.info(
+            'Network connection restored, attempting to reconnect realtime',
+          );
+          await _reconnectWithBackoff();
+        } else if (!hasConnection && _isConnected) {
+          DetailedLogger.warning(
+            'Network connection lost, marking realtime as disconnected',
+          );
+          _isConnected = false;
+          _statusController.add(
+            RealtimeStatus(
+              isConnected: false,
+              channel: 'orders',
+              status: 'disconnected',
+            ),
+          );
+        }
+      });
+
+      await _connectRealtimeChannel(userId);
+
+      _isInitialized = true;
+      DetailedLogger.success('Realtime sync initialized');
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Failed to initialize realtime: $e',
+        exception: e,
+        type: ErrorType.application,
+        context: 'RealtimeSyncService.initialize',
+      );
+    }
+  }
+
+  Future<void> _connectRealtimeChannel(String userId) async {
+    if (_isConnecting) return;
+
+    _isConnecting = true;
+    _reconnectAttempts = 0;
+
+    try {
+      DetailedLogger.info('Connecting to realtime channel for user: $userId');
 
       _ordersChannel = _supabase.channel('orders_realtime_$userId');
 
@@ -77,8 +141,26 @@ class RealtimeSyncService {
             callback: (payload) => _handleOrderDelete(payload),
           )
           .subscribe((status, error) {
-            DetailedLogger.info('Orders channel status: $status');
-            _isConnected = status == RealtimeSubscribeStatus.subscribed;
+            _isConnecting = false;
+
+            if (status == RealtimeSubscribeStatus.subscribed) {
+              DetailedLogger.info('Realtime channel subscribed successfully');
+              _isConnected = true;
+              _reconnectAttempts = 0;
+              _reconnectTimer?.cancel();
+              _reconnectTimer = null;
+            } else if (status == RealtimeSubscribeStatus.timedOut) {
+              DetailedLogger.warning('Realtime channel subscription timed out');
+              _isConnected = false;
+              _scheduleReconnect();
+            } else if (status == RealtimeSubscribeStatus.closed) {
+              DetailedLogger.warning('Realtime channel closed');
+              _isConnected = false;
+              _scheduleReconnect();
+            } else {
+              _isConnected = status == RealtimeSubscribeStatus.subscribed;
+            }
+
             _statusController.add(
               RealtimeStatus(
                 isConnected: _isConnected,
@@ -91,21 +173,74 @@ class RealtimeSyncService {
               ErrorHandlingService.handleError(
                 'Realtime subscription error: $error',
                 type: ErrorType.network,
-                context: 'RealtimeSyncService.initialize',
+                context: 'RealtimeSyncService._connectRealtimeChannel',
               );
+              _scheduleReconnect();
             }
           });
 
-      _isInitialized = true;
-      DetailedLogger.success('Realtime sync initialized');
+      DetailedLogger.success('Realtime channel setup completed');
     } catch (e) {
+      _isConnecting = false;
       ErrorHandlingService.handleError(
-        'Failed to initialize realtime: $e',
+        'Failed to connect realtime channel: $e',
         exception: e,
-        type: ErrorType.application,
-        context: 'RealtimeSyncService.initialize',
+        type: ErrorType.network,
+        context: 'RealtimeSyncService._connectRealtimeChannel',
       );
+      _scheduleReconnect();
     }
+  }
+
+  void _scheduleReconnect() {
+    if (_reconnectAttempts >= _maxReconnectAttempts) {
+      DetailedLogger.error('Max reconnection attempts reached, giving up');
+      return;
+    }
+
+    _reconnectAttempts++;
+    final delay = _calculateReconnectDelay(_reconnectAttempts);
+
+    DetailedLogger.info(
+      'Scheduling reconnection attempt $_reconnectAttempts in ${delay.inSeconds}s',
+    );
+
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(delay, () async {
+      final session = _supabase.auth.currentSession;
+      if (session != null) {
+        await _connectRealtimeChannel(session.user.id);
+      }
+    });
+  }
+
+  Duration _calculateReconnectDelay(int attempt) {
+    // Exponential backoff with jitter
+    final baseDelay = _reconnectBaseDelay * (1 << (attempt - 1));
+    final maxDelay = Duration(
+      milliseconds:
+          (baseDelay.inMilliseconds +
+                  (DateTime.now().millisecondsSinceEpoch % 1000))
+              .clamp(
+                _reconnectBaseDelay.inMilliseconds,
+                _reconnectMaxDelay.inMilliseconds,
+              ),
+    );
+    return maxDelay;
+  }
+
+  Future<void> _reconnectWithBackoff() async {
+    if (_isConnecting) return;
+
+    final session = _supabase.auth.currentSession;
+    if (session == null) {
+      DetailedLogger.warning('Cannot reconnect: No active session');
+      return;
+    }
+
+    DetailedLogger.info('Starting reconnection with backoff');
+    await dispose();
+    await _connectRealtimeChannel(session.user.id);
   }
 
   Future<void> _handleOrderInsert(PostgresChangePayload payload) async {
@@ -228,6 +363,11 @@ class RealtimeSyncService {
       deliveryDate: Value(DateTime.parse(record['delivery_date'] as String)),
       status: Value(record['status'] as String),
       notes: Value(record['notes'] as String?),
+      measurements: Value(
+        record['measurements'] != null
+            ? jsonEncode(record['measurements'])
+            : '{}',
+      ), // Add order-level measurements
       total: Value((record['total'] as num?)?.toDouble() ?? 0.0),
       paid: Value((record['paid'] as num?)?.toDouble() ?? 0.0),
       remaining: Value((record['remaining'] as num?)?.toDouble() ?? 0.0),
@@ -257,6 +397,11 @@ class RealtimeSyncService {
       deliveryDate: Value(DateTime.parse(record['delivery_date'] as String)),
       status: Value(record['status'] as String),
       notes: Value(record['notes'] as String?),
+      measurements: Value(
+        record['measurements'] != null
+            ? jsonEncode(record['measurements'])
+            : '{}',
+      ), // Add order-level measurements
       total: Value((record['total'] as num?)?.toDouble() ?? 0.0),
       paid: Value((record['paid'] as num?)?.toDouble() ?? 0.0),
       remaining: Value((record['remaining'] as num?)?.toDouble() ?? 0.0),
@@ -270,16 +415,37 @@ class RealtimeSyncService {
   }
 
   Future<void> dispose() async {
+    DetailedLogger.info('Disposing RealtimeSyncService');
+
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+
+    await _connectivitySubscription?.cancel();
+    _connectivitySubscription = null;
+
     await _ordersChannel?.unsubscribe();
     await _channelStatusSubscription?.cancel();
+
     await _statusController.close();
+
     _isInitialized = false;
     _isConnected = false;
+    _isConnecting = false;
+    _reconnectAttempts = 0;
+
+    DetailedLogger.success('RealtimeSyncService disposed');
   }
 
   Future<void> reconnect() async {
+    DetailedLogger.info('Manual reconnection requested');
     await dispose();
-    await initialize();
+
+    final session = _supabase.auth.currentSession;
+    if (session != null) {
+      await initialize();
+    } else {
+      DetailedLogger.warning('Cannot reconnect: No active session');
+    }
   }
 }
 

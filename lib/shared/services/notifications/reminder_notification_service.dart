@@ -30,7 +30,10 @@ class ReminderNotificationService {
   Future<void> initialize() async {
     if (_initialized) return;
 
-    await TimezoneHelper.initialize();
+    // Initialize timezone in background without blocking
+    TimezoneHelper.initialize().catchError((e) {
+      print('Timezone initialization failed: $e');
+    });
 
     const androidInitializationSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
@@ -52,7 +55,10 @@ class ReminderNotificationService {
       onDidReceiveNotificationResponse: _onNotificationTap,
     );
 
-    await _requestPermissions();
+    // Request permissions asynchronously without blocking
+    _requestPermissions().catchError((e) {
+      print('Permission request failed: $e');
+    });
 
     _initialized = true;
   }
@@ -202,8 +208,6 @@ class ReminderNotificationService {
         scheduledDateTime,
         notificationDetails,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
         payload: payload,
       );
     } catch (e) {

@@ -348,25 +348,131 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
         .get();
   }
 
-  Future<List<Order>> getAllOrders() async {
+  Future<List<Order>> getAllOrders({int? limit, int? offset}) async {
     PerformanceLogger.startTiming('getAllOrders');
-    final result =
-        await (select(orders)
-              ..where((o) => o.deleted.equals(false))
-              ..orderBy([
-                (t) => OrderingTerm(
-                  expression: t.updatedAt,
-                  mode: OrderingMode.desc,
-                ),
-              ]))
-            .get();
+    final query = select(orders)
+      ..where((o) => o.deleted.equals(false))
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+      ]);
+
+    if (limit != null) {
+      query.limit(limit, offset: offset ?? 0);
+    }
+
+    final result = await query.get();
+    final duration = PerformanceLogger.endTiming('getAllOrders');
+
     PerformanceLogger.logDatabaseOperation(
       'getAllOrders',
-      PerformanceLogger.endTiming('getAllOrders'),
+      duration,
       table: 'orders',
       rowCount: result.length,
     );
+
+    // Log warning for slow queries
+    if (duration.inMilliseconds > 100) {
+      DetailedLogger.warning(
+        'Slow getAllOrders query detected',
+        metadata: {
+          'duration_ms': duration.inMilliseconds,
+          'result_count': result.length,
+          'limit': limit,
+          'offset': offset,
+        },
+      );
+    }
+
     return result;
+  }
+
+  // Optimized method for getting paginated orders with better performance
+  Future<List<Order>> getOrdersPaginated({
+    int page = 1,
+    int pageSize = 50,
+    String? status,
+    String? searchQuery,
+  }) async {
+    PerformanceLogger.startTiming('getOrdersPaginated');
+
+    final offset = (page - 1) * pageSize;
+
+    var query = select(orders)..where((o) => o.deleted.equals(false));
+
+    // Apply status filter if provided
+    if (status != null && status != 'all') {
+      query = query..where((o) => o.status.equals(status));
+    }
+
+    // Apply search filter if provided
+    if (searchQuery != null && searchQuery.isNotEmpty) {
+      final lowerQuery = searchQuery.toLowerCase();
+      query = query
+        ..where(
+          (o) =>
+              o.customerName.lower().contains(lowerQuery) |
+              o.phone.contains(searchQuery) |
+              o.orderNumber.lower().contains(lowerQuery) |
+              o.notes.lower().contains(lowerQuery),
+        );
+    }
+
+    // Apply sorting and pagination
+    query = query
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+      ])
+      ..limit(pageSize, offset: offset);
+
+    final result = await query.get();
+    final duration = PerformanceLogger.endTiming('getOrdersPaginated');
+
+    PerformanceLogger.logDatabaseOperation(
+      'getOrdersPaginated',
+      duration,
+      table: 'orders',
+      rowCount: result.length,
+    );
+
+    return result;
+  }
+
+  // Get total count for pagination (cached for better performance)
+  Future<int> getOrdersCount({String? status, String? searchQuery}) async {
+    PerformanceLogger.startTiming('getOrdersCount');
+
+    final query = selectOnly(orders)..addColumns([orders.id.count()]);
+
+    // Apply same filters as getOrdersPaginated for consistency
+    if (status != null && status != 'all') {
+      query.where(orders.status.equals(status));
+    }
+
+    if (searchQuery != null && searchQuery.isNotEmpty) {
+      final lowerQuery = searchQuery.toLowerCase();
+      query.where(
+        orders.deleted.equals(false) &
+            (orders.customerName.lower().contains(lowerQuery) |
+                orders.phone.contains(searchQuery) |
+                orders.orderNumber.lower().contains(lowerQuery) |
+                orders.notes.lower().contains(lowerQuery)),
+      );
+    } else {
+      query.where(orders.deleted.equals(false));
+    }
+
+    final result = await query.getSingle();
+    final count = result.read(orders.id.count()) ?? 0;
+    final duration = PerformanceLogger.endTiming('getOrdersCount');
+
+    PerformanceLogger.logDatabaseOperation(
+      'getOrdersCount',
+      duration,
+      table: 'orders',
+      rowCount: count,
+    );
+
+    return count;
   }
 
   Future<List<Order>> getOrdersForYear(int year) async {

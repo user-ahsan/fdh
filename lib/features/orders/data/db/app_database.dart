@@ -31,12 +31,13 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase._internal() : super(openConnection());
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
       await m.createAll();
+      await _createIndexes(m);
     },
     onUpgrade: (Migrator m, int from, int to) async {
       // Handle schema migrations here
@@ -188,6 +189,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 11) {
         // Add notification logs table for tracking notification history
         await m.createTable($NotificationLogsTable(attachedDatabase));
+      }
+      if (from < 12) {
+        // Add performance indexes for better query performance
+        await _createIndexes(m);
       }
     },
     beforeOpen: (details) async {
@@ -403,6 +408,101 @@ class AppDatabase extends _$AppDatabase {
   // Public wrapper so services can ensure schema before critical writes
   Future<void> ensureSchemaUpToDate() async {
     await _runSelfHealMigrations();
+  }
+
+  // Create performance indexes for better query performance
+  Future<void> _createIndexes(dynamic db) async {
+    try {
+      // Index on orders.updated_at for faster sorting in getAllOrders
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_orders_updated_at ON orders(updated_at)',
+      );
+
+      // Index on orders.status for faster filtering in getActiveOrders
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)',
+      );
+
+      // Index on orders.deleted for faster filtering
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_orders_deleted ON orders(deleted)',
+      );
+
+      // Index on orders.sync_status for faster filtering in sync operations
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_orders_sync_status ON orders(sync_status)',
+      );
+
+      // Index on orders.delivery_date for faster filtering in active orders
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_orders_delivery_date ON orders(delivery_date)',
+      );
+
+      // Index on orders.customer_name for faster search
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_orders_customer_name ON orders(customer_name)',
+      );
+
+      // Index on orders.order_number for faster search
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_orders_order_number ON orders(order_number)',
+      );
+
+      // Index on garments.order_id for faster joins
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_garments_order_id ON garments(order_id)',
+      );
+
+      // Index on attachments.order_id for faster joins
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_attachments_order_id ON attachments(order_id)',
+      );
+
+      // Index on sync_logs.order_id for faster sync operations
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_sync_logs_order_id ON sync_logs(order_id)',
+      );
+
+      // Index on audit_logs.entity_id for faster audit queries
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_audit_logs_entity_id ON audit_logs(entity_id)',
+      );
+
+      // Index on audit_logs.created_at for faster audit queries
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at)',
+      );
+
+      // Index on notification_logs.order_id for faster notification queries
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_notification_logs_order_id ON notification_logs(order_id)',
+      );
+
+      // Index on network_operations_queue.status for faster queue operations
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_network_queue_status ON network_operations_queue(status)',
+      );
+
+      // Index on network_operations_queue.priority for faster queue operations
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_network_queue_priority ON network_operations_queue(priority)',
+      );
+
+      // Composite index for orders queries that filter by status and sort by updated_at
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_orders_status_updated_at ON orders(status, updated_at)',
+      );
+
+      // Composite index for orders queries that filter by deleted and sort by updated_at
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_orders_deleted_updated_at ON orders(deleted, updated_at)',
+      );
+
+      print('[AppDatabase] Performance indexes created successfully');
+    } catch (e) {
+      print('[AppDatabase] Error creating indexes: $e');
+      // Don't throw - indexes are optimization, not critical functionality
+    }
   }
 
   // Clear all data from all tables

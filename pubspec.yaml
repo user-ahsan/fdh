@@ -36,7 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
 
   # State Management
-  flutter_hooks: ^0.20.5
+  flutter_hooks: ^0.21.3+1
   hooks_riverpod: ^2.4.9
 
   # Database
@@ -53,21 +53,23 @@ dependencies:
   flutter_svg: ^2.0.10+1
 
   # Background processing and connectivity
-  connectivity_plus: ^5.0.2
+  connectivity_plus: ^7.0.0
   shared_preferences: ^2.2.2
-  workmanager: ^0.5.2
+  workmanager: ^0.9.0+3
 
   # PDF and Printing
   pdf: ^3.9.0
   printing: ^5.11.0
-  pdf_render: ^1.4.12
+  # Consider using one of the alternatives below for PDF rendering compatible with Flutter 3.8.1:
+  # syncfusion_flutter_pdf: ^24.2.9
+  #native_pdf_view: ^6.0.0
 
   # Thermal Printer Support (temporarily disabled for build compatibility)
   # esc_pos_utils: ^1.0.0
   # esc_pos_printer: ^4.1.0
   # bluetooth_thermal_printer: ^0.0.6
   # usb_serial: ^0.5.0
-  network_info_plus: ^4.0.2
+  network_info_plus: ^7.0.0
 
   # Utilities
   uuid: ^4.3.3
@@ -76,18 +78,18 @@ dependencies:
   # File handling
   image_picker: ^1.0.7
   file_picker: ^10.3.3
-  share_plus: ^7.2.2
-  archive: ^3.6.1
+  share_plus: ^12.0.0
+  archive: ^4.0.7
 
   # URL launching for call/message
   url_launcher: ^6.2.5
 
   # Date and time
-  intl: ^0.19.0
+  intl: ^0.20.2
 
   # Local notifications
-  flutter_local_notifications: ^17.2.3
-  timezone: ^0.9.4
+  flutter_local_notifications: ^19.4.2
+  timezone: ^0.10.1
 
 dev_dependencies:
   flutter_test:
@@ -98,7 +100,7 @@ dev_dependencies:
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
 
   # Code generation
   drift_dev: ^2.18.0

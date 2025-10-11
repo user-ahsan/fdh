@@ -1,8 +1,100 @@
 -- =====================================================
--- Supabase Realtime Configuration for Orders Table
+-- Supabase Database Schema for DulhaHouse Order Management
 -- =====================================================
 -- Execute this script in your Supabase SQL Editor
--- to enable real-time synchronization for the orders table
+-- to set up the complete database schema for the application
+-- =====================================================
+
+-- Step 1: Create user_settings table for business settings sync
+CREATE TABLE IF NOT EXISTS public.user_settings (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  owner UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+
+  -- Theme settings
+  theme_mode TEXT DEFAULT 'system',
+  time_based_theme BOOLEAN DEFAULT false,
+
+  -- Sort and display settings
+  default_sort_order TEXT DEFAULT 'desc',
+  default_sort_field TEXT DEFAULT 'created_at',
+  items_per_page INTEGER DEFAULT 20,
+  show_images BOOLEAN DEFAULT true,
+
+  -- Sync settings
+  auto_sync_enabled BOOLEAN DEFAULT true,
+  sync_interval_minutes INTEGER DEFAULT 30,
+  sync_on_startup BOOLEAN DEFAULT true,
+
+  -- Business settings
+  business_name TEXT DEFAULT 'DulhaHouse',
+  business_address TEXT DEFAULT '',
+  business_phone TEXT DEFAULT '',
+  business_logo TEXT DEFAULT '',
+  print_logo BOOLEAN DEFAULT false,
+  job_sheet_logo BOOLEAN DEFAULT true,
+  pdf_header_path TEXT DEFAULT '',
+  order_start_counters JSONB DEFAULT '{}'::jsonb,
+  currency TEXT DEFAULT 'PKR',
+  date_format TEXT DEFAULT 'dd/MM/yyyy',
+  time_format TEXT DEFAULT '24',
+  print_header TEXT DEFAULT 'DulhaHouse Order Management',
+
+  -- Notification settings
+  notifications_enabled BOOLEAN DEFAULT true,
+  sound_enabled BOOLEAN DEFAULT true,
+  vibration_enabled BOOLEAN DEFAULT true,
+
+  -- Language settings
+  language TEXT DEFAULT 'en',
+
+  -- Timestamps
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+
+  -- Ensure one settings record per user
+  UNIQUE(user_id)
+);
+
+-- Enable RLS on user_settings table
+ALTER TABLE public.user_settings ENABLE ROW LEVEL SECURITY;
+
+-- Policy: Users can only view their own settings
+CREATE POLICY "Users can view own settings"
+  ON public.user_settings FOR SELECT
+  USING (auth.uid() = owner);
+
+-- Policy: Users can only insert their own settings
+CREATE POLICY "Users can insert own settings"
+  ON public.user_settings FOR INSERT
+  WITH CHECK (auth.uid() = owner);
+
+-- Policy: Users can only update their own settings
+CREATE POLICY "Users can update own settings"
+  ON public.user_settings FOR UPDATE
+  USING (auth.uid() = owner)
+  WITH CHECK (auth.uid() = owner);
+
+-- Policy: Users can only delete their own settings
+CREATE POLICY "Users can delete own settings"
+  ON public.user_settings FOR DELETE
+  USING (auth.uid() = owner);
+
+-- Create updated_at trigger
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+CREATE TRIGGER update_user_settings_updated_at
+  BEFORE UPDATE ON public.user_settings
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- =====================================================
+-- Orders Table Setup
 -- =====================================================
 
 -- Step 1: Enable Realtime for Orders Table

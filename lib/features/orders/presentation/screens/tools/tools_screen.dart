@@ -595,7 +595,7 @@ class ToolsScreen extends HookConsumerWidget {
 
     if (headerPath.value.isNotEmpty && !headerPath.value.startsWith('http')) {
       print('[ToolsScreen] Uploading header to cloud in background');
-      final String? cloudUrl = await SettingsService.uploadPdfHeaderToCloud(
+      final String? cloudUrl = await SettingsService.uploadHeaderToCloud(
         headerPath.value,
       );
       headerSuccess = cloudUrl != null;

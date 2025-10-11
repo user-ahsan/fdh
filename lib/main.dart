@@ -82,8 +82,14 @@ class _DulhaHouseAppState extends ConsumerState<DulhaHouseApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
+    // Track total app startup time
+    PerformanceLogger.startTiming('App.totalStartup');
+
     // Initialize app lifecycle management
     AppLifecycleManager.initialize();
+
+    // Start memory monitoring for better performance tracking
+    PerformanceLogger.startMemoryMonitoring();
   }
 
   @override
@@ -92,6 +98,9 @@ class _DulhaHouseAppState extends ConsumerState<DulhaHouseApp>
     AppLifecycleManager.dispose();
     ConnectivityService.dispose();
     ErrorHandlingService.dispose();
+
+    // Stop memory monitoring
+    PerformanceLogger.stopMemoryMonitoring();
 
     try {
       final realtimeService = ref.read(realtimeSyncServiceProvider);
@@ -169,7 +178,8 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   }
 
   void _startSplashTimer() {
-    Future.delayed(const Duration(milliseconds: 50), () {
+    // Increased from 50ms to 300ms to allow proper initialization
+    Future.delayed(const Duration(milliseconds: 300), () {
       if (mounted) {
         PerformanceLogger.startTiming('UI.splashDismiss');
         setState(() {
@@ -217,9 +227,10 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         _servicesInitialized = true;
         PerformanceLogger.startTiming('Services.initialization');
 
-        final initFutures = <Future<void>>[];
+        // Stage 1: Critical services only (Settings, Connectivity, NetworkProcessor)
+        final criticalFutures = <Future<void>>[];
 
-        initFutures.add(
+        criticalFutures.add(
           Future(() async {
             PerformanceLogger.startTiming('Services.settings');
             await SettingsService.initialize();
@@ -239,26 +250,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         UserActionLogger.init();
         PerformanceLogger.endTiming('Services.userActionLogger');
 
-        initFutures.add(
-          Future(() async {
-            PerformanceLogger.startTiming('Services.backgroundSync');
-            await BackgroundSyncService.initialize();
-            PerformanceLogger.endTiming('Services.backgroundSync');
-          }).catchError((e) {
-            PerformanceLogger.endTiming(
-              'Services.backgroundSync',
-              context: 'failed',
-            );
-            ErrorHandlingService.handleError(
-              'Background sync service initialization failed: $e',
-              exception: e,
-              type: ErrorType.application,
-              context: 'AuthWrapper._initializeDeferredServices',
-            );
-          }),
-        );
-
-        initFutures.add(
+        criticalFutures.add(
           Future(() async {
             PerformanceLogger.startTiming('Services.connectivity');
             await ConnectivityService.initialize();
@@ -277,61 +269,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
           }),
         );
 
-        initFutures.add(
-          Future(() async {
-            PerformanceLogger.startTiming('Services.notifications');
-            final notificationService = ReminderNotificationService();
-            await notificationService.initialize();
-
-            final notificationLogsDao = ref.read(notificationLogsDaoProvider);
-
-            notificationService.logNotificationCallback =
-                ({
-                  required String orderId,
-                  required int notificationId,
-                  required String title,
-                  required String body,
-                  required DateTime scheduledAt,
-                }) async {
-                  try {
-                    await notificationLogsDao.createLog(
-                      orderId: orderId,
-                      notificationId: notificationId,
-                      title: title,
-                      body: body,
-                      scheduledAt: scheduledAt,
-                    );
-                  } catch (e) {
-                    ErrorHandlingService.handleError(
-                      'Failed to log notification: $e',
-                      exception: e,
-                      type: ErrorType.database,
-                      context:
-                          'AuthWrapper._initializeDeferredServices.logNotification',
-                    );
-                  }
-                };
-
-            notificationService.notificationTapCallback = (String orderId) {
-              // Navigation will be handled by the NotificationsScreen
-            };
-
-            PerformanceLogger.endTiming('Services.notifications');
-          }).catchError((e) {
-            PerformanceLogger.endTiming(
-              'Services.notifications',
-              context: 'failed',
-            );
-            ErrorHandlingService.handleError(
-              'Notification service initialization failed: $e',
-              exception: e,
-              type: ErrorType.application,
-              context: 'AuthWrapper._initializeDeferredServices',
-            );
-          }),
-        );
-
-        initFutures.add(
+        criticalFutures.add(
           Future(() async {
             PerformanceLogger.startTiming('Services.networkProcessor');
             final processor = ref.read(networkProcessorProvider);
@@ -351,15 +289,25 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
           }),
         );
 
-        await Future.wait(initFutures, eagerError: false);
+        await Future.wait(criticalFutures, eagerError: false);
         PerformanceLogger.endTiming('Services.initialization');
 
+        // End total startup tracking - app is now interactive
+        PerformanceLogger.endTiming('App.totalStartup');
+
+        // Stage 2: Background services (BackgroundSync, Realtime, Notifications)
+        // Initialize after a delay to not block UI
         if (mounted) {
           final session = Supabase.instance.client.auth.currentSession;
           if (session != null && !_isOfflineMode) {
             PerformanceLogger.logMemoryUsage(
               context: 'Before background data sync',
             );
+
+            // Schedule background services initialization
+            _initializeBackgroundServices();
+
+            // Schedule data sync
             Future.delayed(const Duration(seconds: 2), () {
               if (mounted) {
                 AppInitializationService().initialize().catchError((e) {
@@ -372,10 +320,99 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
                 });
               }
             });
-
-            _initializeRealtimeAndIntegrityServices();
           }
         }
+      }
+    });
+  }
+
+  // Stage 3: Background services initialized after critical services
+  void _initializeBackgroundServices() {
+    Future.delayed(const Duration(milliseconds: 500), () async {
+      if (!mounted) return;
+
+      final backgroundFutures = <Future<void>>[];
+
+      // BackgroundSync - deferred initialization
+      backgroundFutures.add(
+        Future(() async {
+          PerformanceLogger.startTiming('Services.backgroundSync');
+          await BackgroundSyncService.initialize();
+          PerformanceLogger.endTiming('Services.backgroundSync');
+        }).catchError((e) {
+          PerformanceLogger.endTiming(
+            'Services.backgroundSync',
+            context: 'failed',
+          );
+          ErrorHandlingService.handleError(
+            'Background sync service initialization failed: $e',
+            exception: e,
+            type: ErrorType.application,
+            context: 'AuthWrapper._initializeBackgroundServices',
+          );
+        }),
+      );
+
+      // Notifications - deferred initialization
+      backgroundFutures.add(
+        Future(() async {
+          PerformanceLogger.startTiming('Services.notifications');
+          final notificationService = ReminderNotificationService();
+          await notificationService.initialize();
+
+          final notificationLogsDao = ref.read(notificationLogsDaoProvider);
+
+          notificationService.logNotificationCallback =
+              ({
+                required String orderId,
+                required int notificationId,
+                required String title,
+                required String body,
+                required DateTime scheduledAt,
+              }) async {
+                try {
+                  await notificationLogsDao.createLog(
+                    orderId: orderId,
+                    notificationId: notificationId,
+                    title: title,
+                    body: body,
+                    scheduledAt: scheduledAt,
+                  );
+                } catch (e) {
+                  ErrorHandlingService.handleError(
+                    'Failed to log notification: $e',
+                    exception: e,
+                    type: ErrorType.database,
+                    context:
+                        'AuthWrapper._initializeBackgroundServices.logNotification',
+                  );
+                }
+              };
+
+          notificationService.notificationTapCallback = (String orderId) {
+            // Navigation will be handled by the NotificationsScreen
+          };
+
+          PerformanceLogger.endTiming('Services.notifications');
+        }).catchError((e) {
+          PerformanceLogger.endTiming(
+            'Services.notifications',
+            context: 'failed',
+          );
+          ErrorHandlingService.handleError(
+            'Notification service initialization failed: $e',
+            exception: e,
+            type: ErrorType.application,
+            context: 'AuthWrapper._initializeBackgroundServices',
+          );
+        }),
+      );
+
+      await Future.wait(backgroundFutures, eagerError: false);
+
+      // Initialize realtime and integrity services
+      if (mounted) {
+        _initializeRealtimeAndIntegrityServices();
       }
     });
   }

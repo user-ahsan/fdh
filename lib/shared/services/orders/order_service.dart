@@ -136,6 +136,7 @@ class OrderService {
                   orderId: Value(orderId),
                   type: Value(g.type.name),
                   garmentType: Value(jsonEncode(g.type.toJson())),
+                  measurements: Value(jsonEncode(g.measurements)),
                   quantity: Value(g.quantity),
                   rate: Value(g.rate),
                   notes: Value(g.notes),
@@ -354,6 +355,7 @@ class OrderService {
             orderId: Value(orderId),
             type: Value(garment.type.name),
             garmentType: Value(jsonEncode(garment.type.toJson())),
+            measurements: Value(jsonEncode(garment.measurements)),
             quantity: Value(garment.quantity),
             rate: Value(garment.rate),
             notes: Value(garment.notes),
@@ -606,8 +608,31 @@ class OrderService {
     return await _ordersDao.getActiveOrders();
   }
 
-  Future<List<Order>> getAllOrders() async {
-    return await _ordersDao.getAllOrders();
+  Future<List<Order>> getAllOrders({int? limit, int? offset}) async {
+    return await _ordersDao.getAllOrders(limit: limit, offset: offset);
+  }
+
+  // Get orders with pagination for better memory management
+  Future<List<Order>> getOrdersPaginated({
+    int page = 1,
+    int pageSize = 50,
+    String? status,
+    String? searchQuery,
+  }) async {
+    return await _ordersDao.getOrdersPaginated(
+      page: page,
+      pageSize: pageSize,
+      status: status,
+      searchQuery: searchQuery,
+    );
+  }
+
+  // Get total count for pagination
+  Future<int> getOrdersCount({String? status, String? searchQuery}) async {
+    return await _ordersDao.getOrdersCount(
+      status: status,
+      searchQuery: searchQuery,
+    );
   }
 
   Future<int> getTotalOrdersCount() async {

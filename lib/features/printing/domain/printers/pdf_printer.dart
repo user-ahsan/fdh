@@ -201,7 +201,7 @@ class PdfPrinter implements PrinterInterface {
   Future<Uint8List> generateTailorPdf(OrderDetail order) async {
     // Delegate to dedicated JobSheetPrinter for clearer separation
     final js = JobSheetPrinter();
-    return js.generate(order, a5Format);
+    return js.generate(order, a5Format, logoPath: SettingsService.businessLogo);
   }
 
   /// Generate tailor PDF with specific page format
@@ -210,7 +210,11 @@ class PdfPrinter implements PrinterInterface {
     PdfPageFormat pageFormat,
   ) async {
     final js = JobSheetPrinter();
-    return js.generate(order, pageFormat);
+    return js.generate(
+      order,
+      pageFormat,
+      logoPath: SettingsService.businessLogo,
+    );
   }
 
   @override

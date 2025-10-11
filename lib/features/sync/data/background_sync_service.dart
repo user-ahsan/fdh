@@ -21,12 +21,27 @@ class BackgroundSyncService {
           defaultTargetPlatform == TargetPlatform.macOS ||
           defaultTargetPlatform == TargetPlatform.linux) {
         // Desktop/web: use connectivity-triggered sync only
+        print(
+          '[BackgroundSyncService] Desktop/web platform detected, using connectivity-triggered sync',
+        );
         return;
       }
 
       // Mobile platforms: enable WorkManager
-      await Workmanager().initialize(callbackDispatcher, isInDebugMode: false);
+      print(
+        '[BackgroundSyncService] Initializing WorkManager for mobile platform',
+      );
 
+      // Ensure WorkManager is properly initialized
+      await Workmanager().initialize(
+        callbackDispatcher,
+        isInDebugMode: kDebugMode, // Use debug mode in debug builds
+      );
+
+      // Cancel any existing tasks first
+      await Workmanager().cancelAll();
+
+      // Register the periodic task with improved constraints
       await Workmanager().registerPeriodicTask(
         'syncOrders',
         'syncOrders',
@@ -34,9 +49,29 @@ class BackgroundSyncService {
         constraints: Constraints(
           networkType: NetworkType.connected,
           requiresBatteryNotLow: true,
+          requiresCharging: false, // Allow sync even when not charging
+          requiresDeviceIdle: false, // Allow sync when device is in use
         ),
         backoffPolicy: BackoffPolicy.exponential,
         backoffPolicyDelay: const Duration(minutes: 1),
+        initialDelay: const Duration(
+          seconds: 30,
+        ), // Initial delay to avoid immediate sync
+      );
+
+      print(
+        '[BackgroundSyncService] WorkManager periodic task registered successfully',
+      );
+
+      // Also register a one-off task for immediate sync needs
+      await Workmanager().registerOneOffTask(
+        'immediateSync',
+        'immediateSync',
+        constraints: Constraints(networkType: NetworkType.connected),
+      );
+
+      print(
+        '[BackgroundSyncService] WorkManager one-off task registered for immediate sync',
       );
 
       ErrorHandlingService.handleError(
@@ -45,11 +80,16 @@ class BackgroundSyncService {
         context: 'BackgroundSyncService.initialize',
       );
     } catch (e) {
+      print('[BackgroundSyncService] WorkManager initialization failed: $e');
       ErrorHandlingService.handleError(
         'WorkManager initialization failed: $e',
         exception: e,
         type: ErrorType.application,
         context: 'BackgroundSyncService.initialize',
+      );
+      // Fallback to connectivity-triggered sync
+      print(
+        '[BackgroundSyncService] Falling back to connectivity-triggered sync',
       );
     }
   }
@@ -59,6 +99,7 @@ class BackgroundSyncService {
     try {
       // Check if background sync is enabled
       if (!await isBackgroundSyncEnabled()) {
+        print('[BackgroundSyncService] Background sync disabled, skipping');
         ErrorHandlingService.handleError(
           'Background sync disabled, skipping',
           type: ErrorType.application,
@@ -73,51 +114,92 @@ class BackgroundSyncService {
           defaultTargetPlatform == TargetPlatform.macOS ||
           defaultTargetPlatform == TargetPlatform.linux) {
         // For desktop/web, just perform sync directly
+        print(
+          '[BackgroundSyncService] Desktop/web platform, performing direct sync',
+        );
         await performBackgroundSync();
         return;
       }
 
-      // Workmanager temporarily disabled - perform direct sync
-      await performBackgroundSync();
+      // Mobile platforms: check if WorkManager is available and working
+      try {
+        // Try to trigger immediate sync via WorkManager
+        await Workmanager().registerOneOffTask(
+          'immediateSync_${DateTime.now().millisecondsSinceEpoch}',
+          'immediateSync',
+          constraints: Constraints(networkType: NetworkType.connected),
+        );
+        print(
+          '[BackgroundSyncService] Triggered immediate sync via WorkManager',
+        );
+      } catch (workManagerError) {
+        print(
+          '[BackgroundSyncService] WorkManager not available, falling back to direct sync: $workManagerError',
+        );
+        // Fallback to direct sync if WorkManager fails
+        await performBackgroundSync();
+      }
     } catch (e) {
+      print('[BackgroundSyncService] Background sync start failed: $e');
       ErrorHandlingService.handleError(
         'Background sync start failed: $e',
         exception: e,
         type: ErrorType.sync,
         context: 'BackgroundSyncService.startBackgroundSync',
       );
+      // Always attempt direct sync as fallback
+      await performBackgroundSync();
     }
   }
 
   // Stop background sync
   static Future<void> stopBackgroundSync() async {
-    // Only use Workmanager on mobile platforms
-    if (kIsWeb ||
-        defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.linux) {
-      // For desktop/web, just stop the periodic timer
-      AppLifecycleManager.stopPeriodicSync();
-      return;
+    try {
+      // Only use Workmanager on mobile platforms
+      if (kIsWeb ||
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.linux) {
+        // For desktop/web, just stop the periodic timer
+        print(
+          '[BackgroundSyncService] Desktop/web platform, stopping periodic sync',
+        );
+        AppLifecycleManager.stopPeriodicSync();
+        return;
+      }
+
+      // Mobile platforms: cancel WorkManager tasks
+      print('[BackgroundSyncService] Cancelling WorkManager tasks');
+
+      try {
+        await Workmanager().cancelAll();
+        print(
+          '[BackgroundSyncService] All WorkManager tasks cancelled successfully',
+        );
+      } catch (e) {
+        print('[BackgroundSyncService] Failed to cancel WorkManager tasks: $e');
+        ErrorHandlingService.handleError(
+          'Workmanager cancel failed: $e',
+          exception: e,
+          type: ErrorType.application,
+          context: 'BackgroundSyncService.stopBackgroundSync',
+        );
+      }
+
+      // Clear last sync time to force fresh sync on next start
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_lastSyncKey);
+
+      print('[BackgroundSyncService] Background sync stopped successfully');
+    } catch (e) {
+      print('[BackgroundSyncService] Error stopping background sync: $e');
+      ErrorHandlingService.handleError(
+        'Background sync stop failed: $e',
+        exception: e,
+        type: ErrorType.application,
+        context: 'BackgroundSyncService.stopBackgroundSync',
+      );
     }
-
-    // Workmanager temporarily disabled
-    ErrorHandlingService.handleError(
-      'Background sync stop skipped (temporarily disabled)',
-      type: ErrorType.application,
-      context: 'BackgroundSyncService.stopBackgroundSync',
-    );
-
-    // try {
-    //   await Workmanager().cancelAll();
-    // } catch (e) {
-    //   ErrorHandlingService.handleError(
-    //     'Workmanager cancel failed: $e',
-    //     exception: e,
-    //     type: ErrorType.application,
-    //     context: 'BackgroundSyncService.stopBackgroundSync',
-    //   );
-    // }
   }
 
   // Check if background sync is enabled
@@ -172,12 +254,23 @@ class BackgroundSyncService {
       if (!await isSyncNeeded()) return;
 
       // Check connectivity
-      final connectivityResult = await Connectivity().checkConnectivity();
-      if (connectivityResult == ConnectivityResult.none) return;
+      final connectivityResults = await Connectivity().checkConnectivity();
+      final hasConnection = connectivityResults.any(
+        (result) =>
+            result == ConnectivityResult.wifi ||
+            result == ConnectivityResult.mobile ||
+            result == ConnectivityResult.ethernet,
+      );
+      if (!hasConnection) return;
 
       // Check if user is authenticated
       final session = Supabase.instance.client.auth.currentSession;
-      if (session == null) return;
+      if (session == null) {
+        print(
+          '[BackgroundSyncService] No authenticated session, skipping sync',
+        );
+        return;
+      }
 
       // Perform actual sync
       await AppDatabase.ensureInitialized();
@@ -210,15 +303,57 @@ class BackgroundSyncService {
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     try {
+      print('[BackgroundSyncService] Executing background task: $task');
+
+      // Check if Supabase is already initialized before attempting initialization
+      bool supabaseInitialized = false;
+      try {
+        // Try to access Supabase instance - if it doesn't throw, it's initialized
+        final _ = Supabase.instance.client;
+        supabaseInitialized = true;
+        print('[BackgroundSyncService] Supabase already initialized');
+      } catch (_) {
+        // Not initialized yet
+      }
+
+      // Only initialize if not already done
+      if (!supabaseInitialized) {
+        try {
+          await Supabase.initialize(
+            url: 'https://wvyufvouxqhmzaakvaca.supabase.co',
+            anonKey:
+                'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind2eXVmdm91eHFobXphYWt2YWNhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc5MjI5NDUsImV4cCI6MjA3MzQ5ODk0NX0.yQ15Eb1L-xy6lSLQbIfLhzDLn1xFwIvjshyR7mpNCio',
+          );
+          print(
+            '[BackgroundSyncService] Supabase initialized in background isolate',
+          );
+        } catch (e) {
+          print('[BackgroundSyncService] Supabase initialization failed: $e');
+          // Continue anyway - might still work
+        }
+      }
+
+      // Initialize ErrorHandlingService
+      await ErrorHandlingService.initialize();
+
       switch (task) {
         case 'syncOrders':
+          print('[BackgroundSyncService] Executing periodic sync');
+          await BackgroundSyncService.performBackgroundSync();
+          break;
+        case 'immediateSync':
+          print('[BackgroundSyncService] Executing immediate sync');
           await BackgroundSyncService.performBackgroundSync();
           break;
         default:
+          print('[BackgroundSyncService] Unknown task: $task');
           break;
       }
+
+      print('[BackgroundSyncService] Background task completed successfully');
       return Future.value(true);
     } catch (e) {
+      print('[BackgroundSyncService] Background task failed: $e');
       ErrorHandlingService.handleError(
         'Background task failed: $e',
         exception: e,
@@ -255,7 +390,8 @@ class AppLifecycleManager {
 
 // Connectivity manager for automatic sync triggering
 class ConnectivityManager {
-  static StreamSubscription<ConnectivityResult>? _connectivitySubscription;
+  static StreamSubscription<List<ConnectivityResult>>?
+  _connectivitySubscription;
   static Timer? _debounceTimer;
   static ConnectivityResult? _lastResult;
   static const Duration _debounceDelay = Duration(seconds: 5);
@@ -265,7 +401,12 @@ class ConnectivityManager {
     try {
       final stream = Connectivity().onConnectivityChanged;
       _connectivitySubscription = stream.listen(
-        (ConnectivityResult result) async {
+        (List<ConnectivityResult> results) async {
+          // Use the first result as the primary connectivity status
+          final result = results.isNotEmpty
+              ? results.first
+              : ConnectivityResult.none;
+
           // Only trigger sync when transitioning from disconnected to connected
           if (result != ConnectivityResult.none &&
               _lastResult == ConnectivityResult.none) {

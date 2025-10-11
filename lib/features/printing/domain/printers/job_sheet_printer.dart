@@ -1,9 +1,11 @@
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../../shared/models/order_detail.dart';
 import '../../../../shared/models/garment_type.dart';
+import '../../../../shared/services/core/settings_service.dart';
 
 /// Dedicated generator for Tailor Job Sheet PDF
 class JobSheetPrinter {
@@ -239,19 +241,16 @@ class JobSheetPrinter {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
-        // Logo in center - use actual logo if available
-        if (logoPath != null && logoPath.isNotEmpty)
+        // Logo in center - only show if jobSheetLogo setting is enabled and logoPath is provided
+        if (SettingsService.jobSheetLogo &&
+            logoPath != null &&
+            logoPath.isNotEmpty)
           pw.Container(
             width: logoSize,
             height: logoSize,
-            child: pw.Center(
-              child: pw.Text(
-                'LOGO', // Placeholder - would need image handling for actual logos
-                style: pw.TextStyle(fontSize: 12 * scale),
-              ),
-            ),
+            child: pw.Center(child: _buildLogoImage(logoPath, logoSize, scale)),
           )
-        else
+        else if (SettingsService.jobSheetLogo)
           pw.Container(
             width: logoSize,
             height: logoSize,
@@ -317,6 +316,107 @@ class JobSheetPrinter {
 
   String _formatDate(DateTime date) {
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+  }
+
+  /// Build logo image widget for PDF
+  pw.Widget _buildLogoImage(String logoPath, double logoSize, double scale) {
+    try {
+      // Handle both local file paths and URLs
+      if (logoPath.startsWith('http')) {
+        // For URLs, we would need to download the image first
+        // For now, show a placeholder
+        return pw.Container(
+          width: logoSize,
+          height: logoSize,
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(color: PdfColors.grey300, width: 1),
+            borderRadius: pw.BorderRadius.circular(8 * scale),
+          ),
+          child: pw.Center(
+            child: pw.Text(
+              'Logo',
+              style: pw.TextStyle(
+                fontSize: 12 * scale,
+                color: PdfColors.grey600,
+              ),
+            ),
+          ),
+        );
+      } else {
+        // Handle local file path
+        final file = File(logoPath);
+        if (file.existsSync()) {
+          final bytes = file.readAsBytesSync();
+          final ext = logoPath.toLowerCase().split('.').last;
+
+          if (ext == 'png' || ext == 'jpg' || ext == 'jpeg') {
+            return pw.Image(
+              pw.MemoryImage(bytes),
+              width: logoSize,
+              height: logoSize,
+              fit: pw.BoxFit.contain,
+            );
+          } else {
+            // Unsupported format
+            return pw.Container(
+              width: logoSize,
+              height: logoSize,
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.grey300, width: 1),
+                borderRadius: pw.BorderRadius.circular(8 * scale),
+              ),
+              child: pw.Center(
+                child: pw.Text(
+                  'Unsupported\nFormat',
+                  style: pw.TextStyle(
+                    fontSize: 8 * scale,
+                    color: PdfColors.grey600,
+                  ),
+                  textAlign: pw.TextAlign.center,
+                ),
+              ),
+            );
+          }
+        } else {
+          // File doesn't exist
+          return pw.Container(
+            width: logoSize,
+            height: logoSize,
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey300, width: 1),
+              borderRadius: pw.BorderRadius.circular(8 * scale),
+            ),
+            child: pw.Center(
+              child: pw.Text(
+                'File Not\nFound',
+                style: pw.TextStyle(
+                  fontSize: 8 * scale,
+                  color: PdfColors.grey600,
+                ),
+                textAlign: pw.TextAlign.center,
+              ),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      // Error loading image
+      return pw.Container(
+        width: logoSize,
+        height: logoSize,
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: PdfColors.grey300, width: 1),
+          borderRadius: pw.BorderRadius.circular(8 * scale),
+        ),
+        child: pw.Center(
+          child: pw.Text(
+            'Error\nLoading',
+            style: pw.TextStyle(fontSize: 8 * scale, color: PdfColors.grey600),
+            textAlign: pw.TextAlign.center,
+          ),
+        ),
+      );
+    }
   }
 
   pw.Widget _buildGarmentsPills(

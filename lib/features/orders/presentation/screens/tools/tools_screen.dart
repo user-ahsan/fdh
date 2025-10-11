@@ -584,15 +584,50 @@ class ToolsScreen extends HookConsumerWidget {
           ),
         );
       } else {
+        String errorMessage = 'Cloud sync incomplete';
+        if (!logoSuccess && !headerSuccess) {
+          errorMessage = 'Failed to sync logo and header to cloud';
+        } else if (!logoSuccess) {
+          errorMessage = 'Failed to sync logo to cloud';
+        } else if (!headerSuccess) {
+          errorMessage = 'Failed to sync header to cloud';
+        }
+
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Cloud sync incomplete, will retry automatically'),
+          SnackBar(
+            content: Text('$errorMessage. Check storage bucket configuration.'),
             backgroundColor: Colors.orange,
-            duration: Duration(seconds: 3),
+            duration: Duration(seconds: 4),
+            action: SnackBarAction(
+              label: 'Help',
+              onPressed: () => _showStorageSetupHelp(context),
+            ),
           ),
         );
       }
     }
+  }
+
+  void _showStorageSetupHelp(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Storage Setup Required'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Text(SettingsService.getStorageSetupInstructions())],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showImageAnalysisDialog(

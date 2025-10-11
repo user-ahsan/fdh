@@ -428,9 +428,61 @@ class SettingsService {
     }
   }
 
+  // Check if storage buckets exist and provide setup instructions
+  static Future<bool> _storageBucketsExist() async {
+    try {
+      // Try to list objects in public bucket
+      await _sp.storage.from('public').list();
+      return true;
+    } catch (e) {
+      print('[SettingsService] Storage bucket check failed: $e');
+
+      // Check if it's a bucket not found error
+      if (e.toString().contains('BucketNotFound') ||
+          e.toString().contains('not found') ||
+          e.toString().contains('404')) {
+        ErrorHandlingService.handleError(
+          'Storage bucket "public" not found. Please create it in Supabase Dashboard > Storage.',
+          type: ErrorType.application,
+          context: 'SettingsService._storageBucketsExist',
+        );
+      }
+      return false;
+    }
+  }
+
+  // Create storage buckets (this would need to be done manually in Supabase Dashboard)
+  static String getStorageSetupInstructions() {
+    return '''
+To set up storage for logos and headers:
+
+1. Go to your Supabase Dashboard
+2. Navigate to Storage
+3. Click "New bucket"
+4. Name: "public"
+5. Set to "Public bucket"
+6. Run the SQL policies from: docs/12-supabase-security-policies.sql
+
+The policies ensure:
+- Only authenticated users can upload files
+- Files are organized by user ID
+- Public access for viewing
+''';
+  }
+
   // Upload business logo to Supabase Storage and return cloud URL
   static Future<String?> uploadBusinessLogoToCloud(String localPath) async {
     try {
+      // Check if storage buckets exist
+      if (!await _storageBucketsExist()) {
+        ErrorHandlingService.handleError(
+          'Storage buckets not configured. Please create "public" bucket in Supabase Storage.',
+          type: ErrorType.application,
+          context: 'SettingsService.uploadBusinessLogoToCloud',
+        );
+        return null;
+      }
+
       final user = _sp.auth.currentUser;
       if (user == null) return null;
 
@@ -440,12 +492,12 @@ class SettingsService {
       final ext = localPath.split('.').last;
       final userId = user.id;
       final fileName =
-          '$userId/business_logo_${DateTime.now().millisecondsSinceEpoch}.$ext';
+          'business_logos/$userId/business_logo_${DateTime.now().millisecondsSinceEpoch}.$ext';
       final bytes = await file.readAsBytes();
 
-      await _sp.storage.from('user_files').uploadBinary(fileName, bytes);
+      await _sp.storage.from('public').uploadBinary(fileName, bytes);
       final signedUrl = await _sp.storage
-          .from('user_files')
+          .from('public')
           .createSignedUrl(fileName, 31536000);
 
       return signedUrl;
@@ -1111,6 +1163,20 @@ class SettingsService {
     try {
       print('[SettingsService] Starting PDF header upload: $localPath');
 
+      // Check if storage buckets exist
+      if (!await _storageBucketsExist()) {
+        ErrorHandlingService.handleError(
+          'Storage buckets not configured. Please create "public" bucket in Supabase Storage.',
+          type: ErrorType.application,
+          context: 'SettingsService.uploadPdfHeaderToCloud',
+        );
+        PerformanceLogger.endTiming(
+          'SettingsService.uploadPdfHeader',
+          context: 'no_buckets',
+        );
+        return null;
+      }
+
       final user = _sp.auth.currentUser;
       if (user == null) {
         print('[SettingsService] Upload skipped: No authenticated user');
@@ -1151,18 +1217,18 @@ class SettingsService {
       final ext = path.extension(localPath);
       final userId = user.id;
       final fileName =
-          '$userId/pdf_header_${DateTime.now().millisecondsSinceEpoch}$ext';
+          'pdf_headers/$userId/pdf_header_${DateTime.now().millisecondsSinceEpoch}$ext';
       final bytes = await file.readAsBytes();
 
       print('[SettingsService] Uploading to Supabase Storage: $fileName');
 
       await _sp.storage
-          .from('user_files')
+          .from('public')
           .uploadBinary(fileName, bytes)
           .timeout(const Duration(seconds: 30));
 
       final signedUrl = await _sp.storage
-          .from('user_files')
+          .from('public')
           .createSignedUrl(fileName, 31536000);
       final publicUrl = signedUrl;
 

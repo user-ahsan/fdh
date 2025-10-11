@@ -1,6 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'reminder_notification_service.dart';
 import '../../../features/orders/data/db/notification_logs_dao.dart';
+import '../../../features/orders/data/db/orders_dao.dart';
 import '../../providers/providers.dart';
 
 final reminderNotificationServiceProvider =
@@ -10,6 +11,10 @@ final reminderNotificationServiceProvider =
 
 final notificationLogsDaoProvider = Provider<NotificationLogsDao>((ref) {
   return ref.watch(databaseProvider).notificationLogsDao;
+});
+
+final ordersDaoProvider = Provider<OrdersDao>((ref) {
+  return ref.watch(databaseProvider).ordersDao;
 });
 
 final notificationsStreamProvider =

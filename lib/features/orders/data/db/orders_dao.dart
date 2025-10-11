@@ -426,6 +426,38 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     });
   }
 
+  Future<void> enableNotificationsForOrders(List<String> orderIds) async {
+    final validatedIds = orderIds
+        .map((id) => InputValidationService.validateOrderId(id))
+        .toList();
+    await db.safeExecute(() async {
+      await (update(orders)..where((o) => o.id.isIn(validatedIds))).write(
+        OrdersCompanion(
+          reminderEnabled: const Value(true),
+          reminderDaysBeforeDelivery: const Value(1),
+          reminderTime: const Value('12:00'),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+    });
+  }
+
+  Future<void> updateNotificationIds(
+    Map<String, int> orderIdToNotificationId,
+  ) async {
+    await db.safeExecute(() async {
+      for (final entry in orderIdToNotificationId.entries) {
+        final validatedId = InputValidationService.validateOrderId(entry.key);
+        await (update(orders)..where((o) => o.id.equals(validatedId))).write(
+          OrdersCompanion(
+            notificationId: Value(entry.value),
+            updatedAt: Value(DateTime.now().toUtc()),
+          ),
+        );
+      }
+    });
+  }
+
   // Order queries
   Stream<List<Order>> watchActiveOrders() {
     return (select(orders)
@@ -457,6 +489,18 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   Future<List<Order>> getActiveOrders() async {
     return await (select(orders)
           ..where((o) => o.status.equals('active') & o.deleted.equals(false))
+          ..orderBy([(t) => OrderingTerm(expression: t.deliveryDate)]))
+        .get();
+  }
+
+  Future<List<Order>> getActiveOrdersWithoutNotifications() async {
+    return await (select(orders)
+          ..where(
+            (o) =>
+                o.status.equals('active') &
+                o.deleted.equals(false) &
+                o.reminderEnabled.equals(false),
+          )
           ..orderBy([(t) => OrderingTerm(expression: t.deliveryDate)]))
         .get();
   }

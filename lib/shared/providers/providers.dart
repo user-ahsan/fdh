@@ -23,6 +23,13 @@ import '../../features/sync/data/sync_status_service.dart';
 import '../../features/printing/domain/printers/pdf_printer.dart';
 import '../../features/printing/domain/printers/printer_interface.dart';
 import '../services/notifications/reminder_notification_service.dart';
+import '../services/realtime/realtime_sync_service.dart';
+import '../services/core/sync_coordinator.dart';
+import '../services/network/adaptive_sync_service.dart';
+import '../services/database/database_integrity_service.dart';
+import '../services/sync/sync_error_recovery.dart';
+import '../services/sync/priority_sync_service.dart';
+import '../services/network/network_cost_manager.dart';
 
 bool _ordersListsEqual(List<app_db.Order> a, List<app_db.Order> b) {
   if (a.length != b.length) return false;
@@ -611,3 +618,50 @@ final reminderNotificationServiceProvider =
     Provider<ReminderNotificationService>((ref) {
       return ReminderNotificationService();
     });
+
+// Realtime sync service provider
+final realtimeSyncServiceProvider = Provider<RealtimeSyncService>((ref) {
+  final ordersDao = ref.read(ordersDaoProvider);
+  final supabase = Supabase.instance.client;
+  return RealtimeSyncService(ordersDao, supabase);
+});
+
+// Sync coordinator provider
+final syncCoordinatorProvider = Provider<SyncCoordinator>((ref) {
+  return SyncCoordinator();
+});
+
+// Adaptive sync service provider
+final adaptiveSyncServiceProvider = Provider<AdaptiveSyncService>((ref) {
+  final syncService = ref.read(syncServiceProvider);
+  final ordersDao = ref.read(ordersDaoProvider);
+  return AdaptiveSyncService(syncService, ordersDao);
+});
+
+// Database integrity service provider
+final databaseIntegrityServiceProvider = Provider<DatabaseIntegrityService>((
+  ref,
+) {
+  final database = ref.read(databaseProvider);
+  return DatabaseIntegrityService(database);
+});
+
+// Sync error recovery provider
+final syncErrorRecoveryProvider = Provider<SyncErrorRecovery>((ref) {
+  final syncService = ref.read(syncServiceProvider);
+  final authService = ref.read(authServiceProvider);
+  final ordersDao = ref.read(ordersDaoProvider);
+  return SyncErrorRecovery(syncService, authService, ordersDao);
+});
+
+// Priority sync service provider
+final prioritySyncServiceProvider = Provider<PrioritySyncService>((ref) {
+  final ordersDao = ref.read(ordersDaoProvider);
+  final syncService = ref.read(syncServiceProvider);
+  return PrioritySyncService(ordersDao, syncService);
+});
+
+// Network cost manager provider
+final networkCostManagerProvider = Provider<NetworkCostManager>((ref) {
+  return NetworkCostManager();
+});

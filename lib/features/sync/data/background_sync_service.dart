@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-// import 'package:workmanager/workmanager.dart'; // Temporarily disabled
+import 'package:workmanager/workmanager.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -15,32 +15,43 @@ class BackgroundSyncService {
 
   // Initialize background sync
   static Future<void> initialize() async {
-    // Background sync is enabled via AppLifecycleManager and ConnectivityManager
-    // triggers (no Workmanager dependency). Nothing to initialize here.
-    return;
+    try {
+      if (kIsWeb ||
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.linux) {
+        // Desktop/web: use connectivity-triggered sync only
+        return;
+      }
 
-    // try {
-    //   await Workmanager().initialize(callbackDispatcher, isInDebugMode: false);
+      // Mobile platforms: enable WorkManager
+      await Workmanager().initialize(callbackDispatcher, isInDebugMode: false);
 
-    //   // Register periodic sync task
-    //   await Workmanager().registerPeriodicTask(
-    //     _syncTaskName,
-    //     _syncTaskName,
-    //     frequency: _syncInterval,
-    //     constraints: Constraints(
-    //       networkType: NetworkType.connected,
-    //       requiresBatteryNotLow: true,
-    //     ),
-    //   );
-    // } catch (e) {
-    //   // Handle Workmanager initialization errors gracefully
-    //   ErrorHandlingService.handleError(
-    //     'Workmanager initialization failed: $e',
-    //     exception: e,
-    //     type: ErrorType.application,
-    //     context: 'BackgroundSyncService.initialize',
-    //   );
-    // }
+      await Workmanager().registerPeriodicTask(
+        'syncOrders',
+        'syncOrders',
+        frequency: _syncInterval,
+        constraints: Constraints(
+          networkType: NetworkType.connected,
+          requiresBatteryNotLow: true,
+        ),
+        backoffPolicy: BackoffPolicy.exponential,
+        backoffPolicyDelay: const Duration(minutes: 1),
+      );
+
+      ErrorHandlingService.handleError(
+        'WorkManager initialized successfully',
+        type: ErrorType.application,
+        context: 'BackgroundSyncService.initialize',
+      );
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'WorkManager initialization failed: $e',
+        exception: e,
+        type: ErrorType.application,
+        context: 'BackgroundSyncService.initialize',
+      );
+    }
   }
 
   // Start background sync
@@ -194,27 +205,29 @@ class BackgroundSyncService {
   }
 }
 
-// Background task callback (temporarily disabled)
+// Background task callback
 @pragma('vm:entry-point')
 void callbackDispatcher() {
-  // Workmanager temporarily disabled
-  ErrorHandlingService.handleError(
-    'Background task callback disabled (temporarily disabled)',
-    type: ErrorType.application,
-    context: 'BackgroundSyncService.callbackDispatcher',
-  );
-  return;
-
-  // Workmanager().executeTask((task, inputData) async {
-  //   switch (task) {
-  //     case 'syncOrders':
-  //       await BackgroundSyncService.performBackgroundSync();
-  //       break;
-  //     default:
-  //       break;
-  //   }
-  //   return Future.value(true);
-  // });
+  Workmanager().executeTask((task, inputData) async {
+    try {
+      switch (task) {
+        case 'syncOrders':
+          await BackgroundSyncService.performBackgroundSync();
+          break;
+        default:
+          break;
+      }
+      return Future.value(true);
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Background task failed: $e',
+        exception: e,
+        type: ErrorType.sync,
+        context: 'BackgroundSyncService.callbackDispatcher',
+      );
+      return Future.value(false);
+    }
+  });
 }
 
 // App lifecycle manager for non-Android platforms

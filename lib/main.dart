@@ -92,7 +92,19 @@ class _DulhaHouseAppState extends ConsumerState<DulhaHouseApp>
     AppLifecycleManager.dispose();
     ConnectivityService.dispose();
     ErrorHandlingService.dispose();
-    // Close database connection
+
+    try {
+      final realtimeService = ref.read(realtimeSyncServiceProvider);
+      realtimeService.dispose();
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Failed to dispose realtime service: $e',
+        exception: e,
+        type: ErrorType.application,
+        context: '_DulhaHouseAppState.dispose',
+      );
+    }
+
     AppDatabase.instance.close();
     super.dispose();
   }
@@ -360,9 +372,73 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
                 });
               }
             });
+
+            _initializeRealtimeAndIntegrityServices();
           }
         }
       }
+    });
+  }
+
+  void _initializeRealtimeAndIntegrityServices() {
+    Future(() async {
+      try {
+        PerformanceLogger.startTiming('Services.realtimeSync');
+        final realtimeService = ref.read(realtimeSyncServiceProvider);
+        await realtimeService.initialize();
+        PerformanceLogger.endTiming('Services.realtimeSync');
+      } catch (e) {
+        PerformanceLogger.endTiming('Services.realtimeSync', context: 'failed');
+        ErrorHandlingService.handleError(
+          'Realtime sync service initialization failed: $e',
+          exception: e,
+          type: ErrorType.sync,
+          context: 'AuthWrapper._initializeRealtimeAndIntegrityServices',
+        );
+      }
+
+      try {
+        PerformanceLogger.startTiming('Services.databaseIntegrity');
+        final integrityService = ref.read(databaseIntegrityServiceProvider);
+        final result = await integrityService.checkIntegrity();
+        PerformanceLogger.endTiming('Services.databaseIntegrity');
+
+        if (!result.isHealthy && result.issues.isNotEmpty) {
+          ErrorHandlingService.handleError(
+            'Database integrity issues detected: ${result.issues.join(', ')}',
+            type: ErrorType.database,
+            context: 'AuthWrapper._initializeRealtimeAndIntegrityServices',
+          );
+
+          final repairResult = await integrityService.repairDatabase();
+          if (repairResult.success) {
+            ErrorHandlingService.handleError(
+              'Database repaired successfully: ${repairResult.repairs.join(', ')}',
+              type: ErrorType.database,
+              context:
+                  'AuthWrapper._initializeRealtimeAndIntegrityServices.repair',
+            );
+          }
+        }
+      } catch (e) {
+        PerformanceLogger.endTiming(
+          'Services.databaseIntegrity',
+          context: 'failed',
+        );
+        ErrorHandlingService.handleError(
+          'Database integrity check failed: $e',
+          exception: e,
+          type: ErrorType.database,
+          context: 'AuthWrapper._initializeRealtimeAndIntegrityServices',
+        );
+      }
+    }).catchError((e) {
+      ErrorHandlingService.handleError(
+        'Critical services initialization failed: $e',
+        exception: e,
+        type: ErrorType.application,
+        context: 'AuthWrapper._initializeRealtimeAndIntegrityServices',
+      );
     });
   }
 

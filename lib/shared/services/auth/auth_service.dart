@@ -15,29 +15,35 @@ class AuthService {
     required String password,
   }) async {
     DetailedLogger.methodEntry('signInWithEmail', params: {'email': email});
-    
+
     try {
       DetailedLogger.auth('Attempting to sign in with email: $email');
       final response = await _supabase.auth.signInWithPassword(
         email: email,
         password: password,
       );
-      
+
       DetailedLogger.success('Sign in successful');
       DetailedLogger.auth('User ID: ${response.user?.id}');
       DetailedLogger.auth('User Email: ${response.user?.email}');
       DetailedLogger.auth('Session expires at: ${response.session?.expiresAt}');
-      
-      DetailedLogger.methodExit('signInWithEmail', result: {
-        'user_id': response.user?.id,
-        'email': response.user?.email,
-        'session_expires': response.session?.expiresAt,
-      });
-      
+
+      DetailedLogger.methodExit(
+        'signInWithEmail',
+        result: {
+          'user_id': response.user?.id,
+          'email': response.user?.email,
+          'session_expires': response.session?.expiresAt,
+        },
+      );
+
       return response;
     } catch (e) {
       DetailedLogger.error('Sign in failed: $e', exception: e);
-      DetailedLogger.methodExit('signInWithEmail', result: {'error': e.toString()});
+      DetailedLogger.methodExit(
+        'signInWithEmail',
+        result: {'error': e.toString()},
+      );
       throw AuthException('Failed to sign in: ${e.toString()}');
     }
   }

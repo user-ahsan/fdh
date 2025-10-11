@@ -55,6 +55,7 @@ dependencies:
   # Background processing and connectivity
   connectivity_plus: ^5.0.2
   shared_preferences: ^2.2.2
+  workmanager: ^0.5.2
 
   # PDF and Printing
   pdf: ^3.9.0

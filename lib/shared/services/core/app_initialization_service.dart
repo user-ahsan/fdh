@@ -37,7 +37,8 @@ class AppInitializationService {
 
       PerformanceLogger.startTiming('AppInitialization.settingsSync');
       try {
-        await SettingsService.pullFromRemote();
+        // Skip file downloads during startup for better performance
+        await SettingsService.pullFromRemote(skipFileDownloads: true);
         PerformanceLogger.endTiming('AppInitialization.settingsSync');
       } catch (e) {
         PerformanceLogger.endTiming(

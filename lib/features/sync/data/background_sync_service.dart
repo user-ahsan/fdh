@@ -17,8 +17,22 @@ class BackgroundSyncService {
   static bool _syncInProgress = false;
   static DateTime? _lastSyncAttempt;
 
+  // Cache initialization state to avoid expensive re-initialization
+  static bool _hasInitialized = false;
+  static DateTime? _lastInitTime;
+
   // Initialize background sync
   static Future<void> initialize() async {
+    // Skip if initialized in last 5 minutes (avoid redundant WorkManager setup)
+    if (_hasInitialized && _lastInitTime != null) {
+      final elapsed = DateTime.now().difference(_lastInitTime!);
+      if (elapsed.inMinutes < 5) {
+        print(
+          '[BackgroundSyncService] Skipping re-initialization (recently initialized ${elapsed.inSeconds}s ago)',
+        );
+        return;
+      }
+    }
     try {
       if (kIsWeb ||
           defaultTargetPlatform == TargetPlatform.windows ||
@@ -28,6 +42,8 @@ class BackgroundSyncService {
         print(
           '[BackgroundSyncService] Desktop/web platform detected, using connectivity-triggered sync',
         );
+        _hasInitialized = true;
+        _lastInitTime = DateTime.now();
         return;
       }
 
@@ -83,6 +99,10 @@ class BackgroundSyncService {
         type: ErrorType.application,
         context: 'BackgroundSyncService.initialize',
       );
+
+      // Mark as initialized
+      _hasInitialized = true;
+      _lastInitTime = DateTime.now();
     } catch (e) {
       print('[BackgroundSyncService] WorkManager initialization failed: $e');
       ErrorHandlingService.handleError(

@@ -193,7 +193,10 @@ class SettingsService {
     await _pushAllToRemote();
   }
 
-  static Future<void> pullFromRemote({bool forceSync = false}) async {
+  static Future<void> pullFromRemote({
+    bool forceSync = false,
+    bool skipFileDownloads = false,
+  }) async {
     if (_pullInFlight && !forceSync) {
       PerformanceLogger.logMemoryUsage(
         context: 'Settings sync already in progress',
@@ -375,41 +378,70 @@ class SettingsService {
         setPrintHeader,
       );
 
-      if (response['business_logo'] != null &&
-          response['business_logo'].toString().isNotEmpty) {
-        final cloudUrl = response['business_logo'].toString();
-        if (cloudUrl.startsWith('http')) {
-          final localPath = await downloadBusinessLogoFromCloud(cloudUrl);
-          if (localPath != null) {
-            await _prefs?.setString(_businessLogoKey, localPath);
-            await _updateTimestamp('business_logo');
+      // Skip file downloads during startup to avoid blocking
+      if (!skipFileDownloads) {
+        if (response['business_logo'] != null &&
+            response['business_logo'].toString().isNotEmpty) {
+          final cloudUrl = response['business_logo'].toString();
+          if (cloudUrl.startsWith('http')) {
+            // Download in background to avoid blocking startup
+            Future.microtask(() async {
+              try {
+                final localPath = await downloadBusinessLogoFromCloud(cloudUrl);
+                if (localPath != null) {
+                  await _prefs?.setString(_businessLogoKey, localPath);
+                  await _updateTimestamp('business_logo');
+                }
+              } catch (e) {
+                ErrorHandlingService.handleError(
+                  'Background logo download failed: $e',
+                  exception: e,
+                  type: ErrorType.network,
+                  context:
+                      'SettingsService.pullFromRemote.backgroundLogoDownload',
+                );
+              }
+            });
+          } else {
+            await mergeField(
+              'business_logo',
+              cloudUrl,
+              () => businessLogo,
+              (v) async => await _prefs?.setString(_businessLogoKey, v),
+            );
           }
-        } else {
-          await mergeField(
-            'business_logo',
-            cloudUrl,
-            () => businessLogo,
-            (v) async => await _prefs?.setString(_businessLogoKey, v),
-          );
         }
-      }
 
-      if (response['pdf_header_path'] != null &&
-          response['pdf_header_path'].toString().isNotEmpty) {
-        final cloudUrl = response['pdf_header_path'].toString();
-        if (cloudUrl.startsWith('http')) {
-          final localPath = await downloadHeaderFromCloud(cloudUrl);
-          if (localPath != null) {
-            await _prefs?.setString(_pdfHeaderPathKey, localPath);
-            await _updateTimestamp('pdf_header_path');
+        if (response['pdf_header_path'] != null &&
+            response['pdf_header_path'].toString().isNotEmpty) {
+          final cloudUrl = response['pdf_header_path'].toString();
+          if (cloudUrl.startsWith('http')) {
+            // Download in background to avoid blocking startup
+            Future.microtask(() async {
+              try {
+                final localPath = await downloadHeaderFromCloud(cloudUrl);
+                if (localPath != null) {
+                  await _prefs?.setString(_pdfHeaderPathKey, localPath);
+                  await _updateTimestamp('pdf_header_path');
+                }
+              } catch (e) {
+                ErrorHandlingService.handleError(
+                  'Background header download failed: $e',
+                  exception: e,
+                  type: ErrorType.network,
+                  context:
+                      'SettingsService.pullFromRemote.backgroundHeaderDownload',
+                );
+              }
+            });
+          } else {
+            await mergeField(
+              'pdf_header_path',
+              cloudUrl,
+              () => pdfHeaderPath,
+              (v) async => await _prefs?.setString(_pdfHeaderPathKey, v),
+            );
           }
-        } else {
-          await mergeField(
-            'pdf_header_path',
-            cloudUrl,
-            () => pdfHeaderPath,
-            (v) async => await _prefs?.setString(_pdfHeaderPathKey, v),
-          );
         }
       }
 

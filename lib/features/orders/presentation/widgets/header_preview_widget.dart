@@ -124,7 +124,8 @@ class HeaderPreviewWidget extends StatelessWidget {
 
   Widget _buildLogoContent(HeaderCell cell) {
     final logoPath = SettingsService.businessLogo;
-    if (logoPath.isEmpty || !File(logoPath).existsSync()) {
+    if (logoPath.isEmpty ||
+        (!logoPath.startsWith('http') && !File(logoPath).existsSync())) {
       return Center(
         child: Icon(Icons.image, size: 40, color: Colors.grey.shade400),
       );
@@ -140,7 +141,22 @@ class HeaderPreviewWidget extends StatelessWidget {
               Icon(Icons.image, size: 40, color: Colors.blue.shade400),
               const SizedBox(height: 4),
               Text(
-                'SVG Logo',
+                logoPath.startsWith('http') ? 'Cloud SVG' : 'SVG Logo',
+                style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
+              ),
+            ],
+          ),
+        );
+      } else if (logoPath.startsWith('http')) {
+        // For cloud URLs, show a placeholder with cloud indicator
+        return Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.cloud, size: 40, color: Colors.blue.shade400),
+              const SizedBox(height: 4),
+              Text(
+                'Cloud Logo',
                 style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
               ),
             ],

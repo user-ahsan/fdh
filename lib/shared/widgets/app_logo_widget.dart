@@ -35,9 +35,40 @@ class AppLogoWidget extends StatelessWidget {
       return _buildDefaultLogo(logoWidth, logoHeight);
     }
 
+    final bool isCloudUrl = logoPath!.startsWith('http');
+    final bool isSvg = logoPath!.toLowerCase().endsWith('.svg');
+
+    // For cloud URLs, show placeholders since we can't display them directly
+    if (isCloudUrl) {
+      return Container(
+        width: logoWidth,
+        height: logoHeight,
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: borderRadius,
+          border: showBorder ? Border.all(color: Colors.grey.shade300) : null,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.cloud,
+              size: logoWidth * 0.4,
+              color: Colors.blue.shade400,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              isSvg ? 'SVG' : 'Logo',
+              style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // For local files, check if they exist
     final File logoFile = File(logoPath!);
     final bool exists = logoFile.existsSync();
-    final bool isSvg = logoPath!.toLowerCase().endsWith('.svg');
 
     if (!exists) {
       return _buildDefaultLogo(logoWidth, logoHeight);

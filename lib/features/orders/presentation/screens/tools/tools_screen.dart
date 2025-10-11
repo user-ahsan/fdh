@@ -250,8 +250,26 @@ class ToolsScreen extends HookConsumerWidget {
                                     ],
                                   );
                                   final file = res?.files.first;
-                                  if (file?.path != null) {
-                                    logoPath.value = file!.path!;
+                                  if (file != null && file.path != null) {
+                                    // Copy logo to persistent storage like headers
+                                    final appDir =
+                                        await getApplicationDocumentsDirectory();
+                                    final ext = (file.extension ?? '')
+                                        .toLowerCase();
+                                    final fileName =
+                                        'business_logo_${DateTime.now().millisecondsSinceEpoch}.${ext.isEmpty ? 'png' : ext}';
+                                    final targetFile = File(
+                                      path_pkg.join(appDir.path, fileName),
+                                    );
+
+                                    print(
+                                      '[ToolsScreen] Copying logo to persistent storage: ${targetFile.path}',
+                                    );
+                                    await File(
+                                      file.path!,
+                                    ).copy(targetFile.path);
+
+                                    logoPath.value = targetFile.path;
                                   }
                                 } catch (e) {
                                   if (context.mounted) {
@@ -514,11 +532,7 @@ class ToolsScreen extends HookConsumerWidget {
                     '[ToolsScreen] Network available, starting background sync',
                   );
 
-                  _syncToCloudInBackground(
-                    logoPath.value,
-                    headerPath.value,
-                    context,
-                  );
+                  _syncToCloudInBackground(logoPath, headerPath, context);
                 } else {
                   print('[ToolsScreen] Offline mode, sync will happen later');
                 }
@@ -547,31 +561,51 @@ class ToolsScreen extends HookConsumerWidget {
   }
 
   void _syncToCloudInBackground(
-    String logoPath,
-    String headerPath,
+    ValueNotifier<String> logoPath,
+    ValueNotifier<String> headerPath,
     BuildContext context,
   ) async {
     bool logoSuccess = true;
     bool headerSuccess = true;
 
-    if (logoPath.isNotEmpty && !logoPath.startsWith('http')) {
+    if (logoPath.value.isNotEmpty && !logoPath.value.startsWith('http')) {
       print('[ToolsScreen] Uploading logo to cloud in background');
       final cloudUrl = await SettingsService.uploadBusinessLogoToCloud(
-        logoPath,
+        logoPath.value,
       );
       logoSuccess = cloudUrl != null;
       print(
         '[ToolsScreen] Logo upload result: ${logoSuccess ? "success" : "failed"}',
       );
+
+      // If upload successful, update the logo path with the cloud URL
+      if (logoSuccess && cloudUrl != null) {
+        print('[ToolsScreen] Updating logo path with cloud URL: $cloudUrl');
+        await SettingsService.setBusinessLogo(cloudUrl);
+
+        // Update the ValueNotifier so the UI reflects the change immediately
+        logoPath.value = cloudUrl;
+      }
     }
 
-    if (headerPath.isNotEmpty && !headerPath.startsWith('http')) {
+    if (headerPath.value.isNotEmpty && !headerPath.value.startsWith('http')) {
       print('[ToolsScreen] Uploading header to cloud in background');
-      final cloudUrl = await SettingsService.uploadPdfHeaderToCloud(headerPath);
+      final cloudUrl = await SettingsService.uploadPdfHeaderToCloud(
+        headerPath.value,
+      );
       headerSuccess = cloudUrl != null;
       print(
         '[ToolsScreen] Header upload result: ${headerSuccess ? "success" : "failed"}',
       );
+
+      // If upload successful, update the header path with the cloud URL
+      if (headerSuccess && cloudUrl != null) {
+        print('[ToolsScreen] Updating header path with cloud URL: $cloudUrl');
+        await SettingsService.setPdfHeaderPath(cloudUrl);
+
+        // Update the ValueNotifier so the UI reflects the change immediately
+        headerPath.value = cloudUrl;
+      }
     }
 
     if (context.mounted) {

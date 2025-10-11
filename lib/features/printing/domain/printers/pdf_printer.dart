@@ -380,13 +380,42 @@ class PdfPrinter implements PrinterInterface {
     }
   }
 
+  /// Build logo widget for PDF (handles both local files and cloud URLs)
+  pw.Widget _buildLogoWidget(String logoPath, bool isThermal) {
+    try {
+      // For PDF printing, we need the logo to be available locally
+      // If it's a cloud URL, skip it for now (can be enhanced later)
+      if (logoPath.startsWith('http')) {
+        return pw.Container();
+      }
+
+      final ext = path.extension(logoPath).toLowerCase();
+      if (ext == '.svg') {
+        final svgString = File(logoPath).readAsStringSync();
+        return pw.SvgImage(
+          svg: svgString,
+          height: isThermal ? 32 : 48,
+          fit: pw.BoxFit.contain,
+        );
+      }
+      final bytes = File(logoPath).readAsBytesSync();
+      return pw.Image(
+        pw.MemoryImage(bytes),
+        height: isThermal ? 32 : 48,
+        fit: pw.BoxFit.contain,
+      );
+    } catch (_) {
+      // Fallback to empty box if image type cannot be determined or file doesn't exist
+      return pw.SizedBox();
+    }
+  }
+
   /// Build shop header section (logo on left inside box, title on right)
   pw.Widget _buildShopHeader(PdfPageFormat pageFormat, OrderDetail order) {
     final isThermal = pageFormat.width < 300; // Thermal format check
     final includeLogo = SettingsService.printLogo;
     final logoPath = SettingsService.businessLogo;
-    final hasLogo =
-        includeLogo && logoPath.isNotEmpty && File(logoPath).existsSync();
+    final hasLogo = includeLogo && logoPath.isNotEmpty;
     final businessName = order.shopName ?? SettingsService.businessName;
     final businessAddress =
         order.shopAddress ??
@@ -411,28 +440,7 @@ class PdfPrinter implements PrinterInterface {
             decoration: pw.BoxDecoration(
               border: pw.Border.all(color: PdfColors.grey),
             ),
-            child: () {
-              try {
-                final ext = path.extension(logoPath).toLowerCase();
-                if (ext == '.svg') {
-                  final svgString = File(logoPath).readAsStringSync();
-                  return pw.SvgImage(
-                    svg: svgString,
-                    height: isThermal ? 32 : 48,
-                    fit: pw.BoxFit.contain,
-                  );
-                }
-                final bytes = File(logoPath).readAsBytesSync();
-                return pw.Image(
-                  pw.MemoryImage(bytes),
-                  height: isThermal ? 32 : 48,
-                  fit: pw.BoxFit.contain,
-                );
-              } catch (_) {
-                // Fallback to empty box if image type cannot be determined
-                return pw.SizedBox();
-              }
-            }(),
+            child: _buildLogoWidget(logoPath, isThermal),
           )
         else if (includeLogo && assets.kDefaultAppLogoSvg.isNotEmpty)
           pw.Container(

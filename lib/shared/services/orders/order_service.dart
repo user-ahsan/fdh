@@ -158,10 +158,10 @@ class OrderService {
 
       // Trigger sync with optimized settings (non-blocking)
       DetailedLogger.sync('Triggering background sync for pending orders');
-      // Fire-and-forget so UI stays instant, but use a shorter timeout for better UX
+      // Fire-and-forget so UI stays instant, use faster timeout for quicker failure
       Future.microtask(
         () => _syncService.syncPendingOrdersWithResult(),
-      ).timeout(const Duration(seconds: 10)).catchError((e) {
+      ).timeout(const Duration(seconds: 5)).catchError((e) {
         // Log error but don't throw - sync failures shouldn't block order creation
         DetailedLogger.error('Background sync failed: $e');
         return false;

@@ -284,12 +284,12 @@ class ConnectivityService {
 
   static Future<bool> _probeReachability() async {
     try {
-      // Check in-memory cache first (10 second cache for faster checks)
+      // Check in-memory cache first (30 second cache for faster checks)
       final now = DateTime.now();
       if (_cachedReachability != null &&
           _lastReachabilityCheck != null &&
           now.difference(_lastReachabilityCheck!) <
-              const Duration(seconds: 10)) {
+              const Duration(seconds: 30)) {
         return _cachedReachability!;
       }
 
@@ -301,7 +301,7 @@ class ConnectivityService {
       final response = await http
           .head(Uri.parse(healthUrl))
           .timeout(
-            const Duration(milliseconds: 500),
+            const Duration(milliseconds: 300),
           ); // Reduced timeout for faster response
 
       final isReachable =
@@ -351,7 +351,7 @@ class ConnectivityService {
 
       try {
         await Supabase.instance.client.auth.getUser().timeout(
-          const Duration(seconds: 1), // Reduced from 3 to 1 second
+          const Duration(milliseconds: 500), // Reduced from 1 second to 500ms
         );
 
         _lastErrorMessage = null;

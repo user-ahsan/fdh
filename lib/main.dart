@@ -184,8 +184,8 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   }
 
   void _startSplashTimer() {
-    // Increased from 50ms to 300ms to allow proper initialization
-    Future.delayed(const Duration(milliseconds: 300), () {
+    // Increased from 300ms to 500ms to ensure smooth first render
+    Future.delayed(const Duration(milliseconds: 500), () {
       if (mounted) {
         PerformanceLogger.startTiming('UI.splashDismiss');
         setState(() {
@@ -313,7 +313,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
     // End total startup tracking - app is now interactive
     PerformanceLogger.endTiming('App.totalStartup');
 
-    // Stage 2: Background services - defer much longer (5s instead of 1s)
+    // Stage 2: Background services - defer 5s to ensure UI is fully rendered
     if (mounted) {
       final session = Supabase.instance.client.auth.currentSession;
       if (session != null && !_isOfflineMode) {
@@ -324,6 +324,8 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         // Defer background services initialization by 5 seconds
         Future.delayed(const Duration(seconds: 5), () {
           if (mounted) {
+            // Mark startup phase as complete to enable background sync
+            BackgroundSyncService.markStartupComplete();
             _initializeBackgroundServices();
           }
         });

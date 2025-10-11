@@ -21,12 +21,15 @@ class BackgroundSyncService {
   static bool _hasInitialized = false;
   static DateTime? _lastInitTime;
 
+  // Startup phase tracking to prevent sync during critical startup
+  static bool _isStartupPhase = true;
+
   // Initialize background sync
   static Future<void> initialize() async {
-    // Skip if initialized in last 5 minutes (avoid redundant WorkManager setup)
+    // Skip if initialized in last 10 minutes (avoid redundant WorkManager setup)
     if (_hasInitialized && _lastInitTime != null) {
       final elapsed = DateTime.now().difference(_lastInitTime!);
-      if (elapsed.inMinutes < 5) {
+      if (elapsed.inMinutes < 10) {
         print(
           '[BackgroundSyncService] Skipping re-initialization (recently initialized ${elapsed.inSeconds}s ago)',
         );
@@ -75,7 +78,7 @@ class BackgroundSyncService {
         backoffPolicy: BackoffPolicy.exponential,
         backoffPolicyDelay: const Duration(minutes: 1),
         initialDelay: const Duration(
-          minutes: 2,
+          minutes: 5,
         ), // Increased delay to avoid startup conflicts
       );
 
@@ -268,18 +271,32 @@ class BackgroundSyncService {
     return now.difference(lastSync) > _syncInterval;
   }
 
+  // Mark startup phase as complete (call after 5 seconds of app launch)
+  static void markStartupComplete() {
+    _isStartupPhase = false;
+    print(
+      '[BackgroundSyncService] Startup phase complete, background sync enabled',
+    );
+  }
+
   // Perform sync in background
   static Future<void> performBackgroundSync() async {
+    // Check if we're still in startup phase
+    if (_isStartupPhase) {
+      print('[BackgroundSyncService] Startup phase active, skipping sync');
+      return;
+    }
+
     // Check if sync is already in progress
     if (_syncInProgress) {
       print('[BackgroundSyncService] Sync already in progress, skipping');
       return;
     }
 
-    // Debounce - don't sync if last attempt was less than 5 seconds ago
+    // Debounce - don't sync if last attempt was less than 15 seconds ago
     final now = DateTime.now();
     if (_lastSyncAttempt != null &&
-        now.difference(_lastSyncAttempt!) < const Duration(seconds: 5)) {
+        now.difference(_lastSyncAttempt!) < const Duration(seconds: 15)) {
       print(
         '[BackgroundSyncService] Sync debounced, too soon since last attempt',
       );

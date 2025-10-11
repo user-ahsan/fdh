@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'error_handling_service.dart';
 import 'performance_logger.dart';
+import '../security/pii_sanitizer.dart';
 
 /// Comprehensive logging service for detailed process tracking
 class DetailedLogger {
@@ -99,8 +100,11 @@ class DetailedLogger {
   }) {
     if (!kDebugMode) return;
 
+    final sanitizedMessage = PiiSanitizer.sanitizeString(message);
+    final sanitizedMetadata = PiiSanitizer.sanitizeMetadata(metadata);
+
     final prefix = _logPrefixes[category] ?? '📝';
-    final logMessage = '$prefix [${category.toUpperCase()}] $message';
+    final logMessage = '$prefix [${category.toUpperCase()}] $sanitizedMessage';
 
     // Log to console
     developer.log(
@@ -113,27 +117,27 @@ class DetailedLogger {
     // Log to error handling service for persistence
     if (category == 'error' || exception != null) {
       ErrorHandlingService.handleError(
-        message,
+        sanitizedMessage,
         exception: exception,
         type: ErrorType.application,
         context: 'DetailedLogger.$category',
-        metadata: metadata,
+        metadata: sanitizedMetadata,
       );
     } else {
       ErrorHandlingService.logUserAction(
-        message,
+        sanitizedMessage,
         context: 'DetailedLogger.$category',
-        metadata: metadata,
+        metadata: sanitizedMetadata,
       );
     }
 
     // Log performance data if available
-    if (metadata != null && metadata.containsKey('duration_ms')) {
+    if (sanitizedMetadata.containsKey('duration_ms')) {
       PerformanceLogger.logDatabaseOperation(
-        message,
-        Duration(milliseconds: metadata['duration_ms']),
-        table: metadata['table'],
-        rowCount: metadata['row_count'],
+        sanitizedMessage,
+        Duration(milliseconds: sanitizedMetadata['duration_ms']),
+        table: sanitizedMetadata['table'],
+        rowCount: sanitizedMetadata['row_count'],
       );
     }
   }

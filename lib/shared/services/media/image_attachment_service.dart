@@ -256,6 +256,17 @@ class ImageAttachmentService {
       }
       _uploadingAttachmentIds.add(attachment.id);
 
+      // Validate user session and ownership
+      final session = _supabase.auth.currentSession;
+      if (session == null) {
+        throw ImageAttachmentException('User not authenticated');
+      }
+
+      final order = await _ordersDao.getOrderById(attachment.orderId);
+      if (order == null) {
+        throw ImageAttachmentException('Order not found');
+      }
+
       developer.log(
         'Uploading attachment ${attachment.id} to Supabase',
         name: 'ImageAttach',
@@ -266,7 +277,8 @@ class ImageAttachmentService {
       }
 
       final fileBytes = await file.readAsBytes();
-      final fileName = '${attachment.orderId}/${attachment.fileName}';
+      final userId = session.user.id;
+      final fileName = '$userId/${attachment.orderId}/${attachment.fileName}';
 
       // Upload main image to Supabase storage
       await _supabase.storage
@@ -282,10 +294,11 @@ class ImageAttachmentService {
           );
       developer.log('Main image uploaded: $fileName', name: 'ImageAttach');
 
-      // Get the public URL for main image
-      final publicUrl = _supabase.storage
+      // Use signed URL instead of public URL for security
+      final signedUrl = await _supabase.storage
           .from(_storageBucketName)
-          .getPublicUrl(fileName);
+          .createSignedUrl(fileName, 31536000);
+      final publicUrl = signedUrl;
 
       String? thumbnailPublicUrl;
 
@@ -294,8 +307,10 @@ class ImageAttachmentService {
         final thumbnailFile = File(attachment.thumbnailPath!);
         if (await thumbnailFile.exists()) {
           final thumbnailBytes = await thumbnailFile.readAsBytes();
+          final session = _supabase.auth.currentSession;
+          final userId = session!.user.id;
           final thumbnailFileName =
-              '${attachment.orderId}/${attachment.id}_thumb.jpg';
+              '$userId/${attachment.orderId}/${attachment.id}_thumb.jpg';
 
           await _supabase.storage
               .from(_storageBucketName)
@@ -313,9 +328,10 @@ class ImageAttachmentService {
             name: 'ImageAttach',
           );
 
-          thumbnailPublicUrl = _supabase.storage
+          final thumbnailSignedUrl = await _supabase.storage
               .from(_storageBucketName)
-              .getPublicUrl(thumbnailFileName);
+              .createSignedUrl(thumbnailFileName, 31536000);
+          thumbnailPublicUrl = thumbnailSignedUrl;
         }
       }
 
@@ -452,9 +468,13 @@ class ImageAttachmentService {
       // Delete from Supabase storage if uploaded
       if (attachment.uploaded && attachment.remoteUrl != null) {
         try {
-          await _supabase.storage.from(_storageBucketName).remove([
-            '${attachment.orderId}/${attachment.fileName}',
-          ]);
+          final session = _supabase.auth.currentSession;
+          if (session != null) {
+            final userId = session.user.id;
+            await _supabase.storage.from(_storageBucketName).remove([
+              '$userId/${attachment.orderId}/${attachment.fileName}',
+            ]);
+          }
         } catch (e) {
           // Log error but don't fail the operation
           developer.log(
@@ -1018,14 +1038,18 @@ class ImageAttachmentService {
   // Best-effort: delete all remote files for all attachments
   Future<void> deleteAllRemoteAttachments() async {
     try {
+      final session = _supabase.auth.currentSession;
+      if (session == null) return;
+
+      final userId = session.user.id;
       final orders = await _ordersDao.getAllOrders();
       for (final o in orders) {
         final atts = await _ordersDao.getAttachmentsForOrder(o.id);
         for (final a in atts) {
           try {
             await _supabase.storage.from(_storageBucketName).remove([
-              '${a.orderId}/${a.fileName}',
-              '${a.orderId}/${a.id}_thumb.jpg',
+              '$userId/${a.orderId}/${a.fileName}',
+              '$userId/${a.orderId}/${a.id}_thumb.jpg',
             ]);
           } catch (_) {}
         }

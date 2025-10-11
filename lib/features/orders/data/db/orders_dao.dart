@@ -621,6 +621,15 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     )..where((a) => a.id.equals(attachment.id.value))).write(attachment);
   }
 
+  Future<Attachment?> getAttachmentById(String attachmentId) async {
+    final validatedId = InputValidationService.validateOrderId(attachmentId);
+    return await db.safeExecute(() async {
+      return await (select(
+        attachments,
+      )..where((a) => a.id.equals(validatedId))).getSingleOrNull();
+    });
+  }
+
   Future<void> deleteAttachment(String attachmentId) async {
     final validatedId = InputValidationService.validateOrderId(attachmentId);
     await db.safeExecute(() async {

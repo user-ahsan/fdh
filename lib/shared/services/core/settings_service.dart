@@ -438,14 +438,17 @@ class SettingsService {
       if (!await file.exists()) return null;
 
       final ext = localPath.split('.').last;
+      final userId = user.id;
       final fileName =
-          'business_logo_${user.id}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+          '$userId/business_logo_${DateTime.now().millisecondsSinceEpoch}.$ext';
       final bytes = await file.readAsBytes();
 
       await _sp.storage.from('user_files').uploadBinary(fileName, bytes);
-      final publicUrl = _sp.storage.from('user_files').getPublicUrl(fileName);
+      final signedUrl = await _sp.storage
+          .from('user_files')
+          .createSignedUrl(fileName, 31536000);
 
-      return publicUrl;
+      return signedUrl;
     } catch (e) {
       ErrorHandlingService.handleError(
         'Failed to upload business logo: $e',
@@ -1146,8 +1149,9 @@ class SettingsService {
       print('[SettingsService] Backup created before upload');
 
       final ext = path.extension(localPath);
+      final userId = user.id;
       final fileName =
-          'pdf_header_${user.id}_${DateTime.now().millisecondsSinceEpoch}$ext';
+          '$userId/pdf_header_${DateTime.now().millisecondsSinceEpoch}$ext';
       final bytes = await file.readAsBytes();
 
       print('[SettingsService] Uploading to Supabase Storage: $fileName');
@@ -1157,7 +1161,10 @@ class SettingsService {
           .uploadBinary(fileName, bytes)
           .timeout(const Duration(seconds: 30));
 
-      final publicUrl = _sp.storage.from('user_files').getPublicUrl(fileName);
+      final signedUrl = await _sp.storage
+          .from('user_files')
+          .createSignedUrl(fileName, 31536000);
+      final publicUrl = signedUrl;
 
       print('[SettingsService] Upload successful: $publicUrl');
 

@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Service for caching frequently accessed data to reduce database calls
 /// and minimize RLS policy overhead
@@ -10,10 +8,6 @@ class CacheService {
 
   final Map<String, _CacheEntry> _memoryCache = {};
   Timer? _cleanupTimer;
-
-  // Persistent cache for critical data
-  static const String _persistentOrdersKey = 'cached_orders_summary';
-  static const String _persistentUserSettingsKey = 'cached_user_settings';
 
   CacheService._internal() {
     _startCleanupTimer();

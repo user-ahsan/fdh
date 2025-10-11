@@ -11,12 +11,9 @@ class CacheService {
   final Map<String, _CacheEntry> _memoryCache = {};
   Timer? _cleanupTimer;
 
-  // Persistent cache for non-sensitive data only
+  // Persistent cache for critical data
   static const String _persistentOrdersKey = 'cached_orders_summary';
   static const String _persistentUserSettingsKey = 'cached_user_settings';
-
-  /// Security: Only cache non-sensitive data in persistent storage
-  /// Sensitive data should use memory cache only with short expiration
 
   CacheService._internal() {
     _startCleanupTimer();
@@ -59,19 +56,8 @@ class CacheService {
   }
 
   /// Set cached data with custom expiration
-  /// WARNING: Do not use for sensitive data - use memory cache only
   void setWithExpiration(String key, dynamic value, DateTime expiresAt) {
     _memoryCache[key] = _CacheEntry(value: value, expiresAt: expiresAt);
-  }
-
-  /// Set sensitive data in memory cache only (not persistent)
-  /// This ensures sensitive data is not stored unencrypted on disk
-  void setSensitive(String key, dynamic value, {Duration? expiration}) {
-    final expiry = expiration ?? const Duration(minutes: 1); // Short expiration for sensitive data
-    _memoryCache[key] = _CacheEntry(
-      value: value,
-      expiresAt: DateTime.now().add(expiry),
-    );
   }
 
   /// Clear specific cache entry

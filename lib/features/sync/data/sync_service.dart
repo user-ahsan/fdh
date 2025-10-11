@@ -160,7 +160,7 @@ class SyncService {
         'Found ${pendingOrders.length} pending orders to sync',
         metadata: {
           'count': pendingOrders.length,
-          'orderIds': pendingOrders.map((o) => o.id).toList(),
+          'orderNumbers': pendingOrders.map((o) => o.orderNumber).toList(),
         },
       );
 
@@ -182,6 +182,7 @@ class SyncService {
           metadata: {
             'orderId': order.id,
             'orderNumber': order.orderNumber,
+            'customerName': order.customerName,
           },
         );
 
@@ -203,7 +204,7 @@ class SyncService {
 
           DetailedLogger.success(
             'Order synced successfully: ${order.orderNumber}',
-            metadata: {'orderId': order.id},
+            metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
           );
         } on Exception catch (e) {
           PerformanceLogger.endTiming(
@@ -216,7 +217,7 @@ class SyncService {
           DetailedLogger.error(
             'Order sync failed: ${order.orderNumber}',
             exception: e,
-            metadata: {'orderId': order.id},
+            metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
           );
         }
       }
@@ -350,7 +351,7 @@ class SyncService {
         await _writeSyncLog(
           status: 'attachment_debug',
           message:
-              'Attachment ${attachment.fileName}: uploaded=${attachment.uploaded}, syncStatus=${attachment.syncStatus}',
+              'Attachment ${attachment.fileName}: uploaded=${attachment.uploaded}, syncStatus=${attachment.syncStatus}, filePath=${attachment.filePath}',
           orderId: order.id,
         );
       }
@@ -375,9 +376,12 @@ class SyncService {
         metadata: {
           'orderId': order.id,
           'orderNumber': order.orderNumber,
-          'total': cappedTotal,
-          'paid': cappedPaid,
-          'remaining': cappedRemaining,
+          'originalTotal': order.total,
+          'originalPaid': order.paid,
+          'originalRemaining': order.remaining,
+          'cappedTotal': cappedTotal,
+          'cappedPaid': cappedPaid,
+          'cappedRemaining': cappedRemaining,
         },
       );
 
@@ -535,6 +539,9 @@ class SyncService {
           metadata: {
             'orderId': order.id,
             'serverOrderId': serverOrderId,
+            'total': cappedTotal.toDouble(),
+            'paid': cappedPaid.toDouble(),
+            'remaining': cappedRemaining.toDouble(),
           },
         );
 

@@ -1,39 +1,21 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
 import '../core/detailed_logger.dart';
 import '../validation/input_validation_service.dart';
 
 class AuthService {
   final SupabaseClient _supabase;
 
-  // Secure rate limiting using persistent storage
+  // Simple rate limiting - in production, this should be in Redis/database
+  static final Map<String, _RateLimitEntry> _rateLimitCache = {};
   static const int _maxAttempts = 5;
   static const Duration _rateLimitWindow = Duration(minutes: 15);
-  static const String _rateLimitPrefix = 'rate_limit_';
 
   AuthService(this._supabase);
 
-  // Secure rate limiting helper methods using persistent storage
-  static Future<void> _recordFailedAttempt(String key) async {
-    final prefs = await SharedPreferences.getInstance();
+  // Rate limiting helper class
+  static void _recordFailedAttempt(String key) {
     final now = DateTime.now();
-    final storageKey = '$_rateLimitPrefix$key';
-
-    final storedData = prefs.getString(storageKey);
-    Map<String, dynamic>? data;
-
-    if (storedData != null) {
-      try {
-        data = jsonDecode(storedData) as Map<String, dynamic>;
-      } catch (_) {
-        data = null;
-      }
-    }
-
-    final entry = data != null
-        ? _RateLimitEntry.fromJson(data)
-        : _RateLimitEntry(0, now);
+    final entry = _rateLimitCache[key] ?? _RateLimitEntry(0, now);
 
     // Reset counter if window has passed
     if (now.difference(entry.firstAttempt) > _rateLimitWindow) {
@@ -42,39 +24,27 @@ class AuthService {
     }
 
     entry.attempts++;
-    await prefs.setString(storageKey, jsonEncode(entry.toJson()));
+    _rateLimitCache[key] = entry;
   }
 
-  static Future<bool> _isRateLimited(String key) async {
-    final prefs = await SharedPreferences.getInstance();
-    final storageKey = '$_rateLimitPrefix$key';
+  static bool _isRateLimited(String key) {
+    final entry = _rateLimitCache[key];
+    if (entry == null) return false;
 
-    final storedData = prefs.getString(storageKey);
-    if (storedData == null) return false;
+    final now = DateTime.now();
 
-    try {
-      final data = jsonDecode(storedData) as Map<String, dynamic>;
-      final entry = _RateLimitEntry.fromJson(data);
-      final now = DateTime.now();
-
-      // Reset if window has passed
-      if (now.difference(entry.firstAttempt) > _rateLimitWindow) {
-        await prefs.remove(storageKey);
-        return false;
-      }
-
-      return entry.attempts >= _maxAttempts;
-    } catch (_) {
-      // If data is corrupted, clear it and allow the attempt
-      await prefs.remove(storageKey);
+    // Reset if window has passed
+    if (now.difference(entry.firstAttempt) > _rateLimitWindow) {
+      _rateLimitCache.remove(key);
       return false;
     }
+
+    return entry.attempts >= _maxAttempts;
   }
 
-  static Future<void> _recordSuccessfulAttempt(String key) async {
+  static void _recordSuccessfulAttempt(String key) {
     // Clear rate limit on successful auth
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('$_rateLimitPrefix$key');
+    _rateLimitCache.remove(key);
   }
 
   User? get currentUser => _supabase.auth.currentUser;
@@ -93,7 +63,7 @@ class AuthService {
       );
 
       // Check rate limiting for this email
-      if (await _isRateLimited(validatedEmail)) {
+      if (_isRateLimited(validatedEmail)) {
         throw AuthException(
           'Too many failed attempts. Please wait 15 minutes before trying again.',
         );
@@ -105,13 +75,13 @@ class AuthService {
       );
 
       // Clear rate limit on successful authentication
-      await _recordSuccessfulAttempt(validatedEmail);
+      _recordSuccessfulAttempt(validatedEmail);
 
       return response;
     } catch (e) {
       // Record failed attempt for rate limiting
       if (e.toString().contains('Invalid login credentials')) {
-        await _recordFailedAttempt(email);
+        _recordFailedAttempt(email);
       }
 
       // Log error but don't expose details to caller
@@ -132,7 +102,7 @@ class AuthService {
       );
 
       // Check rate limiting for this email (same limits for sign up)
-      if (await _isRateLimited('signup_${validatedEmail}')) {
+      if (_isRateLimited('signup_${validatedEmail}')) {
         throw AuthException(
           'Too many signup attempts. Please wait 15 minutes before trying again.',
         );
@@ -148,7 +118,7 @@ class AuthService {
       // Record failed attempt for rate limiting
       if (e.toString().contains('Invalid') ||
           e.toString().contains('already registered')) {
-        await _recordFailedAttempt('signup_$email');
+        _recordFailedAttempt('signup_$email');
       }
 
       // Log error but don't expose details to caller
@@ -163,7 +133,7 @@ class AuthService {
       final validatedEmail = InputValidationService.validateEmail(email);
 
       // Check rate limiting for magic links (stricter limit)
-      if (await _isRateLimited('magiclink_${validatedEmail}')) {
+      if (_isRateLimited('magiclink_${validatedEmail}')) {
         throw AuthException(
           'Too many magic links sent. Please wait 15 minutes before trying again.',
         );
@@ -171,15 +141,13 @@ class AuthService {
 
       await _supabase.auth.signInWithOtp(
         email: validatedEmail,
-        // SECURITY: Custom URL scheme could be intercepted by other apps
-        // Consider using https:// URLs with proper validation in production
         emailRedirectTo: 'io.supabase.fdh://login-callback/',
       );
     } catch (e) {
       // Record failed attempt for rate limiting
       if (e.toString().contains('rate limit') ||
           e.toString().contains('too many')) {
-        await _recordFailedAttempt('magiclink_$email');
+        _recordFailedAttempt('magiclink_$email');
       }
 
       // Log error but don't expose details to caller
@@ -211,8 +179,6 @@ class AuthService {
 
       await _supabase.auth.resetPasswordForEmail(
         validatedEmail,
-        // SECURITY: Custom URL scheme could be intercepted by other apps
-        // Consider using https:// URLs with proper validation in production
         redirectTo: 'io.supabase.fdh://reset-password/',
       );
     } catch (e) {
@@ -264,20 +230,6 @@ class _RateLimitEntry {
   DateTime firstAttempt;
 
   _RateLimitEntry(this.attempts, this.firstAttempt);
-
-  factory _RateLimitEntry.fromJson(Map<String, dynamic> json) {
-    return _RateLimitEntry(
-      json['attempts'] as int,
-      DateTime.parse(json['firstAttempt'] as String),
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'attempts': attempts,
-      'firstAttempt': firstAttempt.toIso8601String(),
-    };
-  }
 }
 
 class AuthException implements Exception {

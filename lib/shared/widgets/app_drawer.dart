@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../shared/providers/providers.dart';
 import '../services/core/settings_service.dart';
+import '../services/core/connectivity_service.dart';
 import 'app_logo_widget.dart';
 
 import '../../features/orders/presentation/screens/tools/tools_screen.dart';
@@ -11,7 +13,7 @@ import '../../features/orders/presentation/screens/settings/profile_screen.dart'
 // Removed ExportImportScreen navigation per request
 // No imports of screens that would create circular dependencies
 
-class AppDrawer extends ConsumerWidget {
+class AppDrawer extends HookConsumerWidget {
   final VoidCallback? onSelectActiveTab;
   final VoidCallback? onSelectCompletedTab;
   final VoidCallback? onGoToActiveOrders;
@@ -43,6 +45,21 @@ class AppDrawer extends ConsumerWidget {
         );
     final businessName = SettingsService.businessName;
     final logoPath = SettingsService.businessLogo;
+
+    // Listen to connectivity changes and auto-update UI when connection is restored
+    useEffect(() {
+      final subscription = ConnectivityService.connectionStream.listen((
+        isConnected,
+      ) {
+        if (isConnected) {
+          // Trigger provider refresh to update UI when connection is restored
+          ref.invalidate(databaseSyncStatusProvider);
+          ref.invalidate(connectivityStatusProvider);
+          ref.invalidate(lastSyncTimeProvider);
+        }
+      });
+      return subscription.cancel;
+    }, []);
 
     return Drawer(
       child: Column(

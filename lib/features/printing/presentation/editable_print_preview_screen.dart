@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../../shared/models/order_detail.dart';
 import '../../../../shared/models/order.dart';
 import '../../../../shared/models/garment_type.dart';
@@ -510,13 +510,14 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           const SizedBox(width: 8),
           // Rate (editable)
           SizedBox(
-            width: 90,
+            width: 100,
             child: TextFormField(
               controller: rateController,
               focusNode: focusNode,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               textAlign: TextAlign.right,
+              maxLines: 1,
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
@@ -943,61 +944,53 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
       // Update order in database
       await _updateOrderInDatabase(orderService, printData);
 
-      // Generate PDF
+      // Generate PDF with timeout
       final printer = PdfPrinter();
       Uint8List pdfBytes;
-      switch (printType) {
-        case 'customer_receipt':
-          pdfBytes = await printer.generateCustomerPdf(
-            _createUpdatedOrderDetail(printData),
-          );
-          break;
-        case 'tailor_sheet':
-          final notesText = notesController.text.trim();
-          pdfBytes = await JobSheetPrinter().generate(
-            _createUpdatedOrderDetail(printData),
-            PdfPrinter.a5Format,
-            logoPath: SettingsService.businessLogo,
-            notes: notesText.isEmpty ? null : notesText,
-          );
-          break;
-        default:
-          throw Exception('Unknown print type: $printType');
+      try {
+        switch (printType) {
+          case 'customer_receipt':
+            pdfBytes = await printer.generateCustomerPdf(
+              _createUpdatedOrderDetail(printData),
+            );
+            break;
+          case 'tailor_sheet':
+            final notesText = notesController.text.trim();
+            pdfBytes = await JobSheetPrinter().generate(
+              _createUpdatedOrderDetail(printData),
+              PdfPrinter.a5Format,
+              logoPath: SettingsService.businessLogo,
+              notes: notesText.isEmpty ? null : notesText,
+            );
+            break;
+          default:
+            throw Exception('Unknown print type: $printType');
+        }
+      } catch (e) {
+        printDataNotifier.setLoading(false);
+        throw Exception('Failed to generate PDF: ${e.toString().replaceAll('Exception: ', '')}');
       }
 
-      // Save PDF temporarily
+      // Share PDF using share_plus (works offline and attaches the file)
       final filename = _getFileName();
-      final filePath = await printer.savePdfToFile(pdfBytes, filename);
-
-      // Share via WhatsApp
-      final whatsappUrl =
-          'whatsapp://send?text=${Uri.encodeComponent('Receipt for ${order.customerName} - Order ${order.orderNumber}')}';
-
-      if (await canLaunchUrl(Uri.parse(whatsappUrl))) {
-        await launchUrl(Uri.parse(whatsappUrl));
-
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('PDF saved to: $filePath\nOpening WhatsApp...'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      } else {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('WhatsApp is not installed'),
-              backgroundColor: Colors.orange,
-            ),
-          );
-        }
-      }
+      await Share.shareXFiles(
+        [XFile.fromData(pdfBytes, name: filename, mimeType: 'application/pdf')],
+        text: 'Receipt for ${order.customerName} - Order ${order.orderNumber}',
+      );
 
       printDataNotifier.setLoading(false);
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('PDF shared successfully'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
     } catch (e) {
-      printDataNotifier.setError('Error sharing to WhatsApp: $e');
+      printDataNotifier.setLoading(false); // CRITICAL: Always clear loading
+      printDataNotifier.setError('Error sharing: $e');
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
@@ -1027,32 +1020,84 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
       // Update order in database
       await _updateOrderInDatabase(orderService, printData);
 
-      // Generate PDF
+      // Generate PDF with timeout
       final printer = PdfPrinter();
       Uint8List pdfBytes;
-      switch (printType) {
-        case 'customer_receipt':
-          pdfBytes = await printer.generateCustomerPdf(
-            _createUpdatedOrderDetail(printData),
-          );
-          break;
-        case 'tailor_sheet':
-          final notesText = notesController?.text.trim() ?? '';
-          pdfBytes = await JobSheetPrinter().generate(
-            _createUpdatedOrderDetail(printData),
-            PdfPrinter.a5Format,
-            logoPath: SettingsService.businessLogo,
-            notes: notesText.isEmpty ? null : notesText,
-          );
-          break;
-        default:
-          throw Exception('Unknown print type: $printType');
+      try {
+        switch (printType) {
+          case 'customer_receipt':
+            pdfBytes = await printer.generateCustomerPdf(
+              _createUpdatedOrderDetail(printData),
+            );
+            break;
+          case 'tailor_sheet':
+            final notesText = notesController?.text.trim() ?? '';
+            pdfBytes = await JobSheetPrinter().generate(
+              _createUpdatedOrderDetail(printData),
+              PdfPrinter.a5Format,
+              logoPath: SettingsService.businessLogo,
+              notes: notesText.isEmpty ? null : notesText,
+            );
+            break;
+          default:
+            throw Exception('Unknown print type: $printType');
+        }
+      } catch (e) {
+        printDataNotifier.setLoading(false);
+        throw Exception('Failed to generate PDF: ${e.toString().replaceAll('Exception: ', '')}');
       }
 
       // Perform the requested action
       switch (action) {
         case 'print':
-          await printer.printPdf(pdfBytes);
+          try {
+            await printer.printPdf(pdfBytes);
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Sent to printer successfully'),
+                  backgroundColor: Colors.green,
+                ),
+              );
+            }
+          } catch (printError) {
+            // Printing failed - offer alternatives
+            if (context.mounted) {
+              final shouldSave = await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Printing Failed'),
+                  content: Text(
+                    printError.toString().replaceAll('Exception: ', ''),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: const Text('Cancel'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      child: const Text('Save PDF Instead'),
+                    ),
+                  ],
+                ),
+              );
+
+              if (shouldSave == true && context.mounted) {
+                // Auto-save the PDF instead
+                final filename = _getFileName();
+                final filePath = await printer.savePdfToFile(pdfBytes, filename);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('PDF saved to: $filePath'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                }
+              }
+            }
+          }
           break;
         case 'save':
           final filename = _getFileName();
@@ -1070,10 +1115,15 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
 
       printDataNotifier.setLoading(false);
     } catch (e) {
+      printDataNotifier.setLoading(false); // CRITICAL: Always clear loading
       printDataNotifier.setError('Error performing $action: $e');
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('Error: ${e.toString().replaceAll('Exception: ', '')}'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 5),
+          ),
         );
       }
     }

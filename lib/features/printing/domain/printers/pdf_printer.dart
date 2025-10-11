@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -92,7 +93,12 @@ class PdfPrinter implements PrinterInterface {
 
   @override
   Future<Uint8List> generateCustomerPdf(OrderDetail order) async {
-    return _generateCustomerPdf(order, a5Format);
+    return _generateCustomerPdf(order, a5Format).timeout(
+      const Duration(seconds: 10),
+      onTimeout: () {
+        throw TimeoutException('PDF generation timed out. This may be due to large images or slow file access.');
+      },
+    );
   }
 
   /// Very light business name watermark
@@ -143,58 +149,73 @@ class PdfPrinter implements PrinterInterface {
     OrderDetail order,
     PdfPageFormat pageFormat,
   ) async {
-    final doc = pw.Document();
+    try {
+      final doc = pw.Document();
 
-    final pdfHeaderPath = SettingsService.pdfHeaderPath;
-    final hasCustomPdfHeader =
-        pdfHeaderPath.isNotEmpty &&
-        (pdfHeaderPath.startsWith('http') || File(pdfHeaderPath).existsSync());
+      final pdfHeaderPath = SettingsService.pdfHeaderPath;
+      final hasCustomPdfHeader =
+          pdfHeaderPath.isNotEmpty &&
+          (pdfHeaderPath.startsWith('http') || File(pdfHeaderPath).existsSync());
 
-    doc.addPage(
-      pw.Page(
-        pageFormat: pageFormat,
-        build: (pw.Context context) {
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              if (hasCustomPdfHeader)
-                _buildPdfHeader(pageFormat, pdfHeaderPath)
-              else
-                _buildShopHeader(pageFormat, order),
+      doc.addPage(
+        pw.Page(
+          pageFormat: pageFormat,
+          build: (pw.Context context) {
+            return pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                if (hasCustomPdfHeader)
+                  _buildPdfHeader(pageFormat, pdfHeaderPath)
+                else
+                  _buildShopHeader(pageFormat, order),
 
-              pw.Padding(
-                padding: const pw.EdgeInsets.only(left: 24, right: 24, top: 8),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    _buildWatermark(order, pageFormat),
-                    pw.SizedBox(height: 16),
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(left: 24, right: 24, top: 8),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      _buildWatermark(order, pageFormat),
+                      pw.SizedBox(height: 16),
 
-                    _buildTopInfoGrid(order, pageFormat, scale: 1.0),
-                    pw.SizedBox(height: 16),
+                      _buildTopInfoGrid(order, pageFormat, scale: 1.0),
+                      pw.SizedBox(height: 16),
 
-                    _buildGarmentsSummary(order),
-                  ],
+                      _buildGarmentsSummary(order),
+                    ],
+                  ),
                 ),
-              ),
 
-              pw.Spacer(),
+                pw.Spacer(),
 
-              pw.Padding(
-                padding: const pw.EdgeInsets.only(
-                  left: 24,
-                  right: 24,
-                  bottom: 8,
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(
+                    left: 24,
+                    right: 24,
+                    bottom: 8,
+                  ),
+                  child: _buildCustomerFooter(),
                 ),
-                child: _buildCustomerFooter(),
-              ),
-            ],
-          );
+              ],
+            );
+          },
+        ),
+      );
+
+      return await doc.save().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () {
+          throw TimeoutException('PDF save operation timed out');
         },
-      ),
-    );
-
-    return doc.save();
+      );
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Failed to generate customer PDF: $e',
+        exception: e is Exception ? e : Exception(e.toString()),
+        type: ErrorType.file,
+        context: 'PdfPrinter._generateCustomerPdf',
+      );
+      rethrow;
+    }
   }
 
   @override
@@ -219,9 +240,55 @@ class PdfPrinter implements PrinterInterface {
 
   @override
   Future<void> printPdf(Uint8List pdfBytes) async {
-    await Printing.layoutPdf(
-      onLayout: (PdfPageFormat format) async => pdfBytes,
-    );
+    try {
+      // Add timeout to prevent infinite hang on Android
+      await Printing.layoutPdf(
+        onLayout: (PdfPageFormat format) async => pdfBytes,
+      ).timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {
+          throw TimeoutException(
+            'Printing service not responding. '
+            'Please ensure a printer is connected and configured, '
+            'or use Save/Share instead.',
+          );
+        },
+      );
+    } on TimeoutException catch (e) {
+      // Re-throw timeout exception with user-friendly message
+      ErrorHandlingService.handleError(
+        'Printing timeout: $e',
+        exception: e,
+        type: ErrorType.file,
+        context: 'PdfPrinter.printPdf',
+      );
+      
+      throw Exception(
+        'Printing timed out.\n\n'
+        'On mobile devices, you may need to:\n'
+        '• Configure a printer in Android settings\n'
+        '• Use "Save PDF" to save locally\n'
+        '• Use "Share" to send via WhatsApp/Email\n',
+      );
+    } catch (e) {
+      // Enhanced error handling for other failures
+      ErrorHandlingService.handleError(
+        'Printing failed: $e',
+        exception: e is Exception ? e : Exception(e.toString()),
+        type: ErrorType.file,
+        context: 'PdfPrinter.printPdf',
+      );
+
+      // Rethrow with user-friendly message
+      throw Exception(
+        'Printing failed.\n\n'
+        'This may be due to:\n'
+        '• No printer configured\n'
+        '• Printer not available\n'
+        '• System printing service unavailable\n\n'
+        'Try using "Save PDF" or "Share" instead.',
+      );
+    }
   }
 
   @override
@@ -305,10 +372,16 @@ class PdfPrinter implements PrinterInterface {
         } catch (e) {
           throw Exception('Failed to load SVG: $e');
         }
-      } else if (['.png', '.jpg', '.jpeg'].contains(ext)) {
-        try {
-          final bytes = file.readAsBytesSync();
-          final image = img.decodeImage(bytes);
+    } else if (['.png', '.jpg', '.jpeg'].contains(ext)) {
+      try {
+        // Add size check before reading
+        final fileSize = file.lengthSync();
+        if (fileSize > 10 * 1024 * 1024) { // 10MB limit
+          throw Exception('Image file too large (>10MB)');
+        }
+
+        final bytes = file.readAsBytesSync();
+        final image = img.decodeImage(bytes);
 
           if (image != null) {
             final imageWidth = image.width;

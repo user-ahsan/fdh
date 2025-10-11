@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
@@ -6,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../../../shared/models/order_detail.dart';
 import '../../../../shared/models/garment_type.dart';
 import '../../../../shared/services/core/settings_service.dart';
+import '../../../../shared/services/core/error_handling_service.dart';
 
 /// Dedicated generator for Tailor Job Sheet PDF
 class JobSheetPrinter {
@@ -40,6 +42,31 @@ class JobSheetPrinter {
   }
 
   Future<Uint8List> generate(
+    OrderDetail order,
+    PdfPageFormat pageFormat, {
+    String? logoPath,
+    String? notes,
+  }) async {
+    try {
+      return await _generateInternal(order, pageFormat, logoPath: logoPath, notes: notes)
+          .timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {
+          throw TimeoutException('Job sheet generation timed out');
+        },
+      );
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Failed to generate job sheet: $e',
+        exception: e is Exception ? e : Exception(e.toString()),
+        type: ErrorType.file,
+        context: 'JobSheetPrinter.generate',
+      );
+      rethrow;
+    }
+  }
+
+  Future<Uint8List> _generateInternal(
     OrderDetail order,
     PdfPageFormat pageFormat, {
     String? logoPath,
@@ -222,7 +249,12 @@ class JobSheetPrinter {
       ),
     );
 
-    return doc.save();
+    return await doc.save().timeout(
+      const Duration(seconds: 3),
+      onTimeout: () {
+        throw TimeoutException('PDF save operation timed out');
+      },
+    );
   }
 
   // Watermark removed from layout to avoid zero-height confusion; consider

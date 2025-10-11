@@ -1661,21 +1661,58 @@ class OrderDetailScreen extends HookConsumerWidget {
               PdfPrinter.a5Format,
               logoPath: SettingsService.businessLogo,
             );
-            await printer.printPdf(pdfBytes);
+            
+            try {
+              await printer.printPdf(pdfBytes);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Job sheet sent to printer'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              }
+            } catch (printError) {
+              // Printing failed - offer to open preview instead
+              if (context.mounted) {
+                final shouldOpenPreview = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Printing Failed'),
+                    content: Text(
+                      '${printError.toString().replaceAll('Exception: ', '')}\n\n'
+                      'Would you like to open the preview screen to save or share instead?',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(false),
+                        child: const Text('Cancel'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => Navigator.of(context).pop(true),
+                        child: const Text('Open Preview'),
+                      ),
+                    ],
+                  ),
+                );
 
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Job sheet sent to printer'),
-                  backgroundColor: Colors.green,
-                ),
-              );
+                if (shouldOpenPreview == true && context.mounted) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => EditablePrintPreviewScreen(
+                        order: orderDetail,
+                        printType: printType,
+                      ),
+                    ),
+                  );
+                }
+              }
             }
           } catch (e) {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Error printing job sheet: $e'),
+                  content: Text('Error generating job sheet: $e'),
                   backgroundColor: Colors.red,
                 ),
               );

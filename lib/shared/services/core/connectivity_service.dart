@@ -14,7 +14,6 @@ import 'settings_service.dart';
 import '../../models/network_quality.dart';
 import '../network/network_quality_detector.dart';
 import '../network/bandwidth_estimator.dart';
-import 'cache_service.dart';
 
 class ConnectivityService {
   static StreamSubscription<List<ConnectivityResult>>?
@@ -52,6 +51,10 @@ class ConnectivityService {
   static DateTime? _lastQualityCheck;
   static BandwidthEstimate? _cachedBandwidth;
   static DateTime? _lastBandwidthCheck;
+
+  // Cache for reachability checks
+  static bool? _cachedReachability;
+  static DateTime? _lastReachabilityCheck;
 
   static Future<void> initialize({bool forceCheck = false}) async {
     if (_initializationInProgress) {
@@ -264,7 +267,8 @@ class ConnectivityService {
   // Check reachability in background without blocking UI
   static Future<bool> _checkReachabilityInBackground() async {
     try {
-      return await Future.delayed(const Duration(milliseconds: 100), () async {
+      // Run in microtask to avoid blocking
+      return await Future.microtask(() async {
         return await _probeReachability();
       });
     } catch (e) {
@@ -280,11 +284,13 @@ class ConnectivityService {
 
   static Future<bool> _probeReachability() async {
     try {
-      // Use caching to avoid repeated network calls for reachability checks
-      const cacheKey = 'reachability_check';
-      final cached = CacheService.instance.get<bool>(cacheKey);
-      if (cached != null) {
-        return cached;
+      // Check in-memory cache first (10 second cache for faster checks)
+      final now = DateTime.now();
+      if (_cachedReachability != null &&
+          _lastReachabilityCheck != null &&
+          now.difference(_lastReachabilityCheck!) <
+              const Duration(seconds: 10)) {
+        return _cachedReachability!;
       }
 
       // Use lightweight HTTP ping to health endpoint instead of database query
@@ -307,12 +313,9 @@ class ConnectivityService {
         _lastErrorTime = null;
         _errorController.add(null);
 
-        // Cache successful reachability for 30 seconds (increased from 15)
-        CacheService.instance.set(
-          cacheKey,
-          true,
-          expiration: const Duration(seconds: 30),
-        );
+        // Cache in memory
+        _cachedReachability = true;
+        _lastReachabilityCheck = now;
         return true;
       } else {
         throw Exception('Health check returned status ${response.statusCode}');
@@ -348,13 +351,17 @@ class ConnectivityService {
 
       try {
         await Supabase.instance.client.auth.getUser().timeout(
-          const Duration(seconds: 3),
+          const Duration(seconds: 1), // Reduced from 3 to 1 second
         );
 
         _lastErrorMessage = null;
         _lastErrorCode = null;
         _lastErrorTime = null;
         _errorController.add(null);
+
+        // Cache successful result
+        _cachedReachability = true;
+        _lastReachabilityCheck = DateTime.now();
         return true;
       } catch (authError) {
         final authErrorMsg = authError.toString();

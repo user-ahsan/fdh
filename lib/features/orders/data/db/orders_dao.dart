@@ -208,21 +208,49 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     List<OrdersCompanion> ordersToInsert,
     List<OrdersCompanion> ordersToUpdate,
   ) async {
+    if (ordersToInsert.isEmpty && ordersToUpdate.isEmpty) {
+      return; // Skip if no work to do
+    }
+
     PerformanceLogger.startTiming('batchUpsertOrders');
+
+    // Use a single transaction for all operations for better performance
     await transaction(() async {
-      for (final orderCompanion in ordersToInsert) {
-        await into(orders).insertOnConflictUpdate(orderCompanion);
+      // Batch inserts - use insertOnConflictUpdate for upsert semantics
+      if (ordersToInsert.isNotEmpty) {
+        PerformanceLogger.startTiming('batchUpsertOrders.inserts');
+        for (final orderCompanion in ordersToInsert) {
+          await into(orders).insertOnConflictUpdate(orderCompanion);
+        }
+        PerformanceLogger.endTiming('batchUpsertOrders.inserts');
       }
-      for (final orderCompanion in ordersToUpdate) {
-        await (update(orders)
-              ..where((o) => o.id.equals(orderCompanion.id.value)))
-            .write(orderCompanion);
+
+      // Batch updates - group updates to minimize overhead
+      if (ordersToUpdate.isNotEmpty) {
+        PerformanceLogger.startTiming('batchUpsertOrders.updates');
+        for (final orderCompanion in ordersToUpdate) {
+          await (update(orders)
+                ..where((o) => o.id.equals(orderCompanion.id.value)))
+              .write(orderCompanion);
+        }
+        PerformanceLogger.endTiming('batchUpsertOrders.updates');
       }
     });
+
     PerformanceLogger.endTiming(
       'batchUpsertOrders',
       context:
           '${ordersToInsert.length} inserts, ${ordersToUpdate.length} updates',
+    );
+
+    // Log database operation for monitoring
+    DetailedLogger.db(
+      'Batch upsert completed',
+      metadata: {
+        'inserts': ordersToInsert.length,
+        'updates': ordersToUpdate.length,
+        'total': ordersToInsert.length + ordersToUpdate.length,
+      },
     );
   }
 

@@ -13,6 +13,10 @@ class BackgroundSyncService {
   static const String _lastSyncKey = 'last_background_sync';
   static const Duration _syncInterval = Duration(minutes: 15);
 
+  // Mutex to prevent concurrent background syncs
+  static bool _syncInProgress = false;
+  static DateTime? _lastSyncAttempt;
+
   // Initialize background sync
   static Future<void> initialize() async {
     try {
@@ -55,8 +59,8 @@ class BackgroundSyncService {
         backoffPolicy: BackoffPolicy.exponential,
         backoffPolicyDelay: const Duration(minutes: 1),
         initialDelay: const Duration(
-          seconds: 30,
-        ), // Initial delay to avoid immediate sync
+          minutes: 2,
+        ), // Increased delay to avoid startup conflicts
       );
 
       print(
@@ -246,6 +250,25 @@ class BackgroundSyncService {
 
   // Perform sync in background
   static Future<void> performBackgroundSync() async {
+    // Check if sync is already in progress
+    if (_syncInProgress) {
+      print('[BackgroundSyncService] Sync already in progress, skipping');
+      return;
+    }
+
+    // Debounce - don't sync if last attempt was less than 5 seconds ago
+    final now = DateTime.now();
+    if (_lastSyncAttempt != null &&
+        now.difference(_lastSyncAttempt!) < const Duration(seconds: 5)) {
+      print(
+        '[BackgroundSyncService] Sync debounced, too soon since last attempt',
+      );
+      return;
+    }
+
+    _syncInProgress = true;
+    _lastSyncAttempt = now;
+
     try {
       // Check if background sync is enabled
       if (!await isBackgroundSyncEnabled()) return;
@@ -294,6 +317,8 @@ class BackgroundSyncService {
         type: ErrorType.sync,
         context: 'BackgroundSyncService.performBackgroundSync',
       );
+    } finally {
+      _syncInProgress = false;
     }
   }
 }

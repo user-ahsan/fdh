@@ -77,13 +77,24 @@ class SyncEngine {
   }
 
   Future<void> syncAll() async {
+    // Skip if sync already in progress (mutex pattern)
     if (_globalInProgress) {
+      await _log(
+        status: 'sync_skipped',
+        message: 'Sync already in progress, skipping duplicate request',
+      );
       return;
     }
 
+    // Debounce: Skip if last sync was less than 5 seconds ago
     final now = DateTime.now();
     if (_lastSyncTime != null &&
         now.difference(_lastSyncTime!) < _syncDebounce) {
+      await _log(
+        status: 'sync_debounced',
+        message:
+            'Sync debounced: ${now.difference(_lastSyncTime!).inSeconds}s since last sync',
+      );
       return;
     }
 
@@ -92,45 +103,50 @@ class SyncEngine {
 
     PerformanceLogger.startTiming('syncAll');
 
-    final session = _sp.auth.currentSession;
-    if (session == null) {
+    try {
+      final session = _sp.auth.currentSession;
+      if (session == null) {
+        PerformanceLogger.endTiming('syncAll', context: 'not authenticated');
+        return;
+      }
+
+      final DateTime batchStart = DateTime.now().toUtc();
+
+      PerformanceLogger.startTiming('syncAll.garmentTypes');
+      PerformanceLogger.startTiming('syncAll.ordersAndGarments');
+
+      // Run both sync operations in parallel for better performance
+      await Future.wait([
+        _syncGarmentTypes()
+            .catchError((e) {
+              _log(
+                status: 'garment_types_sync_failed',
+                message: 'Garment types sync failed: $e',
+              );
+            })
+            .whenComplete(() {
+              PerformanceLogger.endTiming('syncAll.garmentTypes');
+            }),
+        _syncOrdersAndGarments()
+            .catchError((e) {
+              _log(
+                status: 'orders_sync_failed',
+                message: 'Orders sync failed: $e',
+              );
+            })
+            .whenComplete(() {
+              PerformanceLogger.endTiming('syncAll.ordersAndGarments');
+            }),
+      ], eagerError: false);
+
+      await _setCursor('sync_cursor_last_batch', batchStart);
+      PerformanceLogger.endTiming('syncAll', context: 'completed');
+    } catch (e) {
+      _log(status: 'sync_failed', message: 'Sync operation failed: $e');
+      PerformanceLogger.endTiming('syncAll', context: 'failed');
+    } finally {
       _globalInProgress = false;
-      PerformanceLogger.endTiming('syncAll', context: 'not authenticated');
-      return;
     }
-
-    final DateTime batchStart = DateTime.now().toUtc();
-
-    PerformanceLogger.startTiming('syncAll.garmentTypes');
-    PerformanceLogger.startTiming('syncAll.ordersAndGarments');
-
-    await Future.wait([
-      _syncGarmentTypes()
-          .catchError((e) {
-            _log(
-              status: 'garment_types_sync_failed',
-              message: 'Garment types sync failed: $e',
-            );
-          })
-          .whenComplete(() {
-            PerformanceLogger.endTiming('syncAll.garmentTypes');
-          }),
-      _syncOrdersAndGarments()
-          .catchError((e) {
-            _log(
-              status: 'orders_sync_failed',
-              message: 'Orders sync failed: $e',
-            );
-          })
-          .whenComplete(() {
-            PerformanceLogger.endTiming('syncAll.ordersAndGarments');
-          }),
-    ], eagerError: false);
-
-    await _setCursor('sync_cursor_last_batch', batchStart);
-    _globalInProgress = false;
-
-    PerformanceLogger.endTiming('syncAll', context: 'completed');
   }
 
   Future<void> _yield() async {

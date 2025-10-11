@@ -199,9 +199,11 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
     }
 
     _dbInitializing = true;
+
+    // Run database initialization in microtask to avoid blocking UI
     try {
       PerformanceLogger.startTiming('UI.databaseInit');
-      await AppDatabase.ensureInitialized();
+      await Future.microtask(() => AppDatabase.ensureInitialized());
       PerformanceLogger.endTiming('UI.databaseInit');
       if (mounted) {
         setState(() {
@@ -222,16 +224,24 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   }
 
   void _initializeDeferredServices() {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    // Use microtask to run immediately without blocking first frame
+    Future.microtask(() async {
       if (!_servicesInitialized && mounted) {
         _servicesInitialized = true;
         PerformanceLogger.startTiming('Services.initialization');
 
-        // Stage 1: Critical services only (Settings, Connectivity, NetworkProcessor)
+        // Stage 1: Critical services in parallel (Settings, Connectivity, NetworkProcessor)
+        // These run concurrently to reduce total initialization time
         final criticalFutures = <Future<void>>[];
 
+        // Initialize user action logger synchronously (lightweight)
+        PerformanceLogger.startTiming('Services.userActionLogger');
+        UserActionLogger.init();
+        PerformanceLogger.endTiming('Services.userActionLogger');
+
+        // Run all critical services in parallel
         criticalFutures.add(
-          Future(() async {
+          Future.microtask(() async {
             PerformanceLogger.startTiming('Services.settings');
             await SettingsService.initialize();
             PerformanceLogger.endTiming('Services.settings');
@@ -246,12 +256,8 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
           }),
         );
 
-        PerformanceLogger.startTiming('Services.userActionLogger');
-        UserActionLogger.init();
-        PerformanceLogger.endTiming('Services.userActionLogger');
-
         criticalFutures.add(
-          Future(() async {
+          Future.microtask(() async {
             PerformanceLogger.startTiming('Services.connectivity');
             await ConnectivityService.initialize();
             PerformanceLogger.endTiming('Services.connectivity');
@@ -270,7 +276,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         );
 
         criticalFutures.add(
-          Future(() async {
+          Future.microtask(() async {
             PerformanceLogger.startTiming('Services.networkProcessor');
             final processor = ref.read(networkProcessorProvider);
             processor.start();
@@ -289,6 +295,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
           }),
         );
 
+        // Wait for critical services to complete
         await Future.wait(criticalFutures, eagerError: false);
         PerformanceLogger.endTiming('Services.initialization');
 
@@ -296,7 +303,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         PerformanceLogger.endTiming('App.totalStartup');
 
         // Stage 2: Background services (BackgroundSync, Realtime, Notifications)
-        // Initialize after a delay to not block UI
+        // Defer these to avoid blocking startup - they run after UI is responsive
         if (mounted) {
           final session = Supabase.instance.client.auth.currentSession;
           if (session != null && !_isOfflineMode) {
@@ -304,10 +311,14 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
               context: 'Before background data sync',
             );
 
-            // Schedule background services initialization
-            _initializeBackgroundServices();
+            // Defer background services initialization by 1 second
+            Future.delayed(const Duration(seconds: 1), () {
+              if (mounted) {
+                _initializeBackgroundServices();
+              }
+            });
 
-            // Schedule data sync
+            // Defer data sync by 2 seconds to let UI stabilize
             Future.delayed(const Duration(seconds: 2), () {
               if (mounted) {
                 AppInitializationService().initialize().catchError((e) {
@@ -328,14 +339,15 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
 
   // Stage 3: Background services initialized after critical services
   void _initializeBackgroundServices() {
-    Future.delayed(const Duration(milliseconds: 500), () async {
+    // Run background services in parallel, in microtasks to avoid blocking
+    Future.microtask(() async {
       if (!mounted) return;
 
       final backgroundFutures = <Future<void>>[];
 
       // BackgroundSync - deferred initialization
       backgroundFutures.add(
-        Future(() async {
+        Future.microtask(() async {
           PerformanceLogger.startTiming('Services.backgroundSync');
           await BackgroundSyncService.initialize();
           PerformanceLogger.endTiming('Services.backgroundSync');
@@ -355,7 +367,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
 
       // Notifications - deferred initialization
       backgroundFutures.add(
-        Future(() async {
+        Future.microtask(() async {
           PerformanceLogger.startTiming('Services.notifications');
           final notificationService = ReminderNotificationService();
           await notificationService.initialize();
@@ -408,9 +420,10 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         }),
       );
 
+      // Run background services in parallel
       await Future.wait(backgroundFutures, eagerError: false);
 
-      // Initialize realtime and integrity services
+      // Initialize realtime and integrity services after background services
       if (mounted) {
         _initializeRealtimeAndIntegrityServices();
       }
@@ -418,57 +431,78 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   }
 
   void _initializeRealtimeAndIntegrityServices() {
-    Future(() async {
-      try {
-        PerformanceLogger.startTiming('Services.realtimeSync');
-        final realtimeService = ref.read(realtimeSyncServiceProvider);
-        await realtimeService.initialize();
-        PerformanceLogger.endTiming('Services.realtimeSync');
-      } catch (e) {
-        PerformanceLogger.endTiming('Services.realtimeSync', context: 'failed');
-        ErrorHandlingService.handleError(
-          'Realtime sync service initialization failed: $e',
-          exception: e,
-          type: ErrorType.sync,
-          context: 'AuthWrapper._initializeRealtimeAndIntegrityServices',
-        );
-      }
+    // Run in parallel using microtasks for non-blocking execution
+    Future.microtask(() async {
+      if (!mounted) return;
 
-      try {
-        PerformanceLogger.startTiming('Services.databaseIntegrity');
-        final integrityService = ref.read(databaseIntegrityServiceProvider);
-        final result = await integrityService.checkIntegrity();
-        PerformanceLogger.endTiming('Services.databaseIntegrity');
+      final futures = <Future<void>>[];
 
-        if (!result.isHealthy && result.issues.isNotEmpty) {
-          ErrorHandlingService.handleError(
-            'Database integrity issues detected: ${result.issues.join(', ')}',
-            type: ErrorType.database,
-            context: 'AuthWrapper._initializeRealtimeAndIntegrityServices',
-          );
-
-          final repairResult = await integrityService.repairDatabase();
-          if (repairResult.success) {
+      // Realtime sync initialization
+      futures.add(
+        Future.microtask(() async {
+          try {
+            PerformanceLogger.startTiming('Services.realtimeSync');
+            final realtimeService = ref.read(realtimeSyncServiceProvider);
+            await realtimeService.initialize();
+            PerformanceLogger.endTiming('Services.realtimeSync');
+          } catch (e) {
+            PerformanceLogger.endTiming(
+              'Services.realtimeSync',
+              context: 'failed',
+            );
             ErrorHandlingService.handleError(
-              'Database repaired successfully: ${repairResult.repairs.join(', ')}',
-              type: ErrorType.database,
-              context:
-                  'AuthWrapper._initializeRealtimeAndIntegrityServices.repair',
+              'Realtime sync service initialization failed: $e',
+              exception: e,
+              type: ErrorType.sync,
+              context: 'AuthWrapper._initializeRealtimeAndIntegrityServices',
             );
           }
-        }
-      } catch (e) {
-        PerformanceLogger.endTiming(
-          'Services.databaseIntegrity',
-          context: 'failed',
-        );
-        ErrorHandlingService.handleError(
-          'Database integrity check failed: $e',
-          exception: e,
-          type: ErrorType.database,
-          context: 'AuthWrapper._initializeRealtimeAndIntegrityServices',
-        );
-      }
+        }),
+      );
+
+      // Database integrity check
+      futures.add(
+        Future.microtask(() async {
+          try {
+            PerformanceLogger.startTiming('Services.databaseIntegrity');
+            final integrityService = ref.read(databaseIntegrityServiceProvider);
+            final result = await integrityService.checkIntegrity();
+            PerformanceLogger.endTiming('Services.databaseIntegrity');
+
+            if (!result.isHealthy && result.issues.isNotEmpty) {
+              ErrorHandlingService.handleError(
+                'Database integrity issues detected: ${result.issues.join(', ')}',
+                type: ErrorType.database,
+                context: 'AuthWrapper._initializeRealtimeAndIntegrityServices',
+              );
+
+              final repairResult = await integrityService.repairDatabase();
+              if (repairResult.success) {
+                ErrorHandlingService.handleError(
+                  'Database repaired successfully: ${repairResult.repairs.join(', ')}',
+                  type: ErrorType.database,
+                  context:
+                      'AuthWrapper._initializeRealtimeAndIntegrityServices.repair',
+                );
+              }
+            }
+          } catch (e) {
+            PerformanceLogger.endTiming(
+              'Services.databaseIntegrity',
+              context: 'failed',
+            );
+            ErrorHandlingService.handleError(
+              'Database integrity check failed: $e',
+              exception: e,
+              type: ErrorType.database,
+              context: 'AuthWrapper._initializeRealtimeAndIntegrityServices',
+            );
+          }
+        }),
+      );
+
+      // Run both services in parallel
+      await Future.wait(futures, eagerError: false);
     }).catchError((e) {
       ErrorHandlingService.handleError(
         'Critical services initialization failed: $e',

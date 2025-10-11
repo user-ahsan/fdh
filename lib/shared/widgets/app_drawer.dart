@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'dart:developer' as developer;
 
 import '../../shared/providers/providers.dart';
 import '../services/core/settings_service.dart';
@@ -46,7 +45,7 @@ class AppDrawer extends ConsumerWidget {
     final logoPath = SettingsService.businessLogo;
 
     return Drawer(
-      child: ListView(
+      child: Column(
         children: [
           DrawerHeader(
             decoration: const BoxDecoration(color: Colors.blue),
@@ -131,130 +130,93 @@ class AppDrawer extends ConsumerWidget {
               ),
             ),
           ),
-
-          // Primary
-          ListTile(
-            leading: const Icon(Icons.add),
-            title: const Text('New Order'),
-            onTap: () {
-              Navigator.of(context).pop();
-              if (onNewOrder != null) {
-                onNewOrder!();
-              } else {
-                if (onGoToActiveOrders != null) {
-                  onGoToActiveOrders!();
-                }
-              }
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.assignment),
-            title: const Text('Active Orders'),
-            onTap: () {
-              Navigator.of(context).pop();
-              developer.log('Drawer: Active Orders tapped', name: 'UI.Drawer');
-              if (onSelectActiveTab != null) {
-                onSelectActiveTab!();
-              } else if (onGoToActiveOrders != null) {
-                onGoToActiveOrders!();
-              }
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.check_circle),
-            title: const Text('Completed Orders'),
-            onTap: () {
-              Navigator.of(context).pop();
-              developer.log(
-                'Drawer: Completed Orders tapped',
-                name: 'UI.Drawer',
-              );
-              if (onSelectCompletedTab != null) {
-                onSelectCompletedTab!();
-              } else if (onGoToCompletedOrders != null) {
-                onGoToCompletedOrders!();
-              }
-            },
-          ),
-          const Divider(),
-          // ZIP Import/Export (reuse existing utilities)
-          ListTile(
-            leading: const Icon(Icons.upload_file),
-            title: const Text('Import Data (ZIP)'),
-            onTap: () async {
-              Navigator.of(context).pop();
-              await _importZip(context, ref);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.folder_zip),
-            title: const Text('Export Data (ZIP)'),
-            onTap: () async {
-              Navigator.of(context).pop();
-              await _exportZip(context, ref);
-            },
-          ),
-          const Divider(),
-
-          // Data & Tools (Export/Import screen removed)
-          ListTile(
-            leading: const Icon(Icons.build),
-            title: const Text('Tools'),
-            onTap: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const ToolsScreen()),
-              );
-            },
-          ),
-          Consumer(
-            builder: (context, ref, _) {
-              final status = ref.watch(syncStatusProvider);
-              final dbStatus = ref.watch(databaseSyncStatusProvider);
-              final isOnline = dbStatus.maybeWhen(
-                data: (s) =>
-                    s == 'connected' || s == 'synced' || s == 'pending',
-                orElse: () => false,
-              );
-              return ListTile(
-                leading: Icon(
-                  isOnline ? Icons.cloud_sync : Icons.cloud_off,
-                  color: isOnline ? null : Colors.red,
+          Expanded(
+            child: ListView(
+              children: [
+                // ZIP Import/Export (reuse existing utilities)
+                ListTile(
+                  leading: const Icon(Icons.upload_file),
+                  title: const Text('Import Data (ZIP)'),
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    await _importZip(context, ref);
+                  },
                 ),
-                title: const Text('Sync Now'),
-                trailing: _syncTrailing(status),
-                onTap: () async {
-                  Navigator.of(context).pop();
-                  bool success = false;
-                  if (onSyncNow != null) {
-                    try {
-                      await onSyncNow!();
-                      success = ref.read(syncStatusProvider) == 'synced';
-                    } catch (_) {
-                      success = false;
-                    }
-                  } else {
-                    success = await _defaultSyncFlow(context, ref);
-                  }
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          success
-                              ? 'Database sync completed successfully'
-                              : 'Database sync failed or skipped',
-                        ),
-                        backgroundColor: success ? Colors.green : Colors.red,
+                ListTile(
+                  leading: const Icon(Icons.folder_zip),
+                  title: const Text('Export Data (ZIP)'),
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    await _exportZip(context, ref);
+                  },
+                ),
+                const Divider(),
+
+                // Data & Tools (Export/Import screen removed)
+                ListTile(
+                  leading: const Icon(Icons.build),
+                  title: const Text('Tools'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) => const ToolsScreen(),
                       ),
                     );
-                  }
-                },
-              );
-            },
+                  },
+                ),
+                Consumer(
+                  builder: (context, ref, _) {
+                    final status = ref.watch(syncStatusProvider);
+                    final dbStatus = ref.watch(databaseSyncStatusProvider);
+                    final isOnline = dbStatus.maybeWhen(
+                      data: (s) =>
+                          s == 'connected' || s == 'synced' || s == 'pending',
+                      orElse: () => false,
+                    );
+                    return ListTile(
+                      leading: Icon(
+                        isOnline ? Icons.cloud_sync : Icons.cloud_off,
+                        color: isOnline ? null : Colors.red,
+                      ),
+                      title: const Text('Sync Now'),
+                      trailing: _syncTrailing(status),
+                      onTap: () async {
+                        Navigator.of(context).pop();
+                        bool success = false;
+                        if (onSyncNow != null) {
+                          try {
+                            await onSyncNow!();
+                            success = ref.read(syncStatusProvider) == 'synced';
+                          } catch (_) {
+                            success = false;
+                          }
+                        } else {
+                          success = await _defaultSyncFlow(context, ref);
+                        }
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                success
+                                    ? 'Database sync completed successfully'
+                                    : 'Database sync failed or skipped',
+                              ),
+                              backgroundColor: success
+                                  ? Colors.green
+                                  : Colors.red,
+                            ),
+                          );
+                        }
+                      },
+                    );
+                  },
+                ),
+                const Divider(),
+              ],
+            ),
           ),
           const Divider(),
-
-          // Preferences & Account
           ListTile(
             leading: const Icon(Icons.settings),
             title: const Text('Settings'),

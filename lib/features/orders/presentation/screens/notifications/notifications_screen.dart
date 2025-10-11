@@ -5,6 +5,7 @@ import '../../../../../shared/models/order.dart' as models;
 import '../../../../../shared/constants/ui_constants.dart';
 import '../../widgets/notification_item_widget.dart';
 import '../orders/order_detail_screen.dart';
+import '../../../data/db/notification_logs_dao.dart';
 
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({Key? key}) : super(key: key);
@@ -14,7 +15,6 @@ class NotificationsScreen extends ConsumerWidget {
     WidgetRef ref,
   ) async {
     try {
-      // Show loading dialog
       showDialog(
         context: context,
         barrierDismissible: false,
@@ -30,13 +30,12 @@ class NotificationsScreen extends ConsumerWidget {
         ),
       );
 
-      // Get orders without notifications enabled
       final ordersDao = ref.read(ordersDaoProvider);
       final ordersWithoutNotifications = await ordersDao
           .getActiveOrdersWithoutNotifications();
 
       if (ordersWithoutNotifications.isEmpty) {
-        Navigator.of(context).pop(); // Close loading dialog
+        Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -48,18 +47,15 @@ class NotificationsScreen extends ConsumerWidget {
         return;
       }
 
-      // Enable notifications for these orders
       final orderIds = ordersWithoutNotifications
           .map((order) => order.id)
           .toList();
       await ordersDao.enableNotificationsForOrders(orderIds);
 
-      // Schedule notifications for these orders
       final notificationService = ref.read(reminderNotificationServiceProvider);
       final orderIdToNotificationId = <String, int>{};
 
       for (final order in ordersWithoutNotifications) {
-        // Convert database Order to model Order for the notification service
         final modelOrder = models.Order(
           id: order.id,
           orderNumber: order.orderNumber,
@@ -74,7 +70,7 @@ class NotificationsScreen extends ConsumerWidget {
           total: order.total,
           paid: order.paid,
           remaining: order.remaining,
-          garments: const [], // Garments are not needed for notifications
+          garments: const [],
           attachments: const [],
           createdAt: order.createdAt,
           updatedAt: order.updatedAt,
@@ -94,14 +90,12 @@ class NotificationsScreen extends ConsumerWidget {
         }
       }
 
-      // Update notification IDs in database
       if (orderIdToNotificationId.isNotEmpty) {
         await ordersDao.updateNotificationIds(orderIdToNotificationId);
       }
 
-      Navigator.of(context).pop(); // Close loading dialog
+      Navigator.of(context).pop();
 
-      // Show success message
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -111,14 +105,66 @@ class NotificationsScreen extends ConsumerWidget {
         ),
       );
 
-      // Refresh the notifications stream to show any new notifications
       ref.invalidate(notificationsStreamProvider);
     } catch (e) {
-      Navigator.of(context).pop(); // Close loading dialog
+      Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Failed to enable notifications: $e'),
           backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _clearPastReminders(BuildContext context, WidgetRef ref) async {
+    final dao = ref.read(notificationLogsDaoProvider);
+    final notifications = await dao.getAllLogs();
+    final now = DateTime.now().toUtc();
+
+    final pastNotifications = notifications
+        .where((n) => n.log.scheduledAt.isBefore(now))
+        .toList();
+
+    if (pastNotifications.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No past reminders to clear'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear Past Reminders'),
+        content: Text(
+          'Clear ${pastNotifications.length} past reminder${pastNotifications.length == 1 ? '' : 's'}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      for (final notification in pastNotifications) {
+        await dao.deleteLog(notification.log.id);
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Cleared ${pastNotifications.length} past reminders'),
+          backgroundColor: Colors.green,
         ),
       );
     }
@@ -184,32 +230,31 @@ class NotificationsScreen extends ConsumerWidget {
               );
             }
 
-            return ListView.builder(
-              itemCount: notifications.length,
+            final now = DateTime.now().toUtc();
+            final pastReminders = notifications
+                .where((n) => n.log.scheduledAt.isBefore(now))
+                .toList();
+            final scheduledReminders = notifications
+                .where(
+                  (n) =>
+                      n.log.scheduledAt.isAfter(now) ||
+                      n.log.scheduledAt.isAtSameMomentAs(now),
+                )
+                .toList();
+
+            return ListView(
               padding: const EdgeInsets.symmetric(
                 vertical: UIConstants.spacingSm,
               ),
-              itemBuilder: (context, index) {
-                final notification = notifications[index];
-                return NotificationItemWidget(
-                  log: notification.log,
-                  order: notification.order,
-                  onTap: () async {
-                    final dao = ref.read(notificationLogsDaoProvider);
-                    await dao.markAsTapped(notification.log.id);
-
-                    if (notification.order != null && context.mounted) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => OrderDetailScreen(
-                            orderId: notification.order!.id,
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                );
-              },
+              children: [
+                _PastRemindersSection(
+                  reminders: pastReminders,
+                  onClearAll: () => _clearPastReminders(context, ref),
+                ),
+                if (pastReminders.isNotEmpty && scheduledReminders.isNotEmpty)
+                  const Divider(height: 32, thickness: 1),
+                _ScheduledRemindersSection(reminders: scheduledReminders),
+              ],
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -236,6 +281,227 @@ class NotificationsScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PastRemindersSection extends ConsumerWidget {
+  final List<NotificationLogWithOrder> reminders;
+  final VoidCallback onClearAll;
+
+  const _PastRemindersSection({
+    required this.reminders,
+    required this.onClearAll,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: UIConstants.spacingMd,
+            vertical: UIConstants.spacingSm,
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.history, size: 20, color: Colors.grey[600]),
+              const SizedBox(width: UIConstants.spacingSm),
+              Text(
+                'Past Reminders',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey[700],
+                ),
+              ),
+              if (reminders.isNotEmpty) ...[
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: onClearAll,
+                  icon: const Icon(Icons.clear_all, size: 18),
+                  label: const Text('Clear All'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (reminders.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: UIConstants.spacingMd,
+              vertical: UIConstants.spacingLg,
+            ),
+            child: Center(
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.check_circle_outline,
+                    size: 48,
+                    color: Colors.grey[400],
+                  ),
+                  const SizedBox(height: UIConstants.spacingSm),
+                  Text(
+                    'No past reminders',
+                    style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          ...reminders.map(
+            (notification) =>
+                _DismissibleNotificationItem(notification: notification),
+          ),
+      ],
+    );
+  }
+}
+
+class _ScheduledRemindersSection extends StatelessWidget {
+  final List<NotificationLogWithOrder> reminders;
+
+  const _ScheduledRemindersSection({required this.reminders});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: UIConstants.spacingMd,
+            vertical: UIConstants.spacingSm,
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.schedule, size: 20, color: Colors.grey[600]),
+              const SizedBox(width: UIConstants.spacingSm),
+              Text(
+                'Scheduled Reminders',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey[700],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (reminders.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: UIConstants.spacingMd,
+              vertical: UIConstants.spacingLg,
+            ),
+            child: Center(
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.notifications_none,
+                    size: 48,
+                    color: Colors.grey[400],
+                  ),
+                  const SizedBox(height: UIConstants.spacingSm),
+                  Text(
+                    'No scheduled reminders',
+                    style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          ...reminders.map(
+            (notification) =>
+                _ScheduledNotificationItem(notification: notification),
+          ),
+      ],
+    );
+  }
+}
+
+class _DismissibleNotificationItem extends ConsumerWidget {
+  final NotificationLogWithOrder notification;
+
+  const _DismissibleNotificationItem({required this.notification});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Dismissible(
+      key: Key(notification.log.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: Colors.red,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: UIConstants.spacingMd),
+        child: const Icon(Icons.delete, color: Colors.white),
+      ),
+      onDismissed: (direction) async {
+        final dao = ref.read(notificationLogsDaoProvider);
+        await dao.deleteLog(notification.log.id);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Reminder dismissed'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      },
+      child: NotificationItemWidget(
+        log: notification.log,
+        order: notification.order,
+        onTap: () async {
+          final dao = ref.read(notificationLogsDaoProvider);
+          await dao.markAsTapped(notification.log.id);
+
+          if (notification.order != null && context.mounted) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    OrderDetailScreen(orderId: notification.order!.id),
+              ),
+            );
+          }
+        },
+      ),
+    );
+  }
+}
+
+class _ScheduledNotificationItem extends ConsumerWidget {
+  final NotificationLogWithOrder notification;
+
+  const _ScheduledNotificationItem({required this.notification});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return NotificationItemWidget(
+      log: notification.log,
+      order: notification.order,
+      onTap: () async {
+        final dao = ref.read(notificationLogsDaoProvider);
+        await dao.markAsTapped(notification.log.id);
+
+        if (notification.order != null && context.mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  OrderDetailScreen(orderId: notification.order!.id),
+            ),
+          );
+        }
+      },
     );
   }
 }

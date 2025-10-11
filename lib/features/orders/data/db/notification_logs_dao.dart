@@ -65,6 +65,10 @@ class NotificationLogsDao extends DatabaseAccessor<AppDatabase>
     )..where((t) => t.orderId.equals(orderId))).go();
   }
 
+  Future<void> deleteLog(String id) async {
+    await (delete(notificationLogs)..where((t) => t.id.equals(id))).go();
+  }
+
   Future<NotificationLog> createLog({
     required String orderId,
     required int notificationId,

@@ -426,4 +426,83 @@ class InputValidationService {
 
     return sanitized;
   }
+
+  // Validate email format
+  static String validateEmail(String? email) {
+    if (email == null || email.isEmpty) {
+      throw ArgumentError('Email cannot be null or empty');
+    }
+
+    final sanitized = _sanitizeInput(email);
+
+    // Email format validation
+    final emailPattern = RegExp(
+      r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
+    );
+    if (!emailPattern.hasMatch(sanitized)) {
+      throw ArgumentError('Invalid email format');
+    }
+
+    // Check for maximum length (common email limit)
+    if (sanitized.length > 254) {
+      throw ArgumentError('Email address is too long');
+    }
+
+    if (_containsSqlInjection(sanitized)) {
+      throw ArgumentError('Email contains potentially malicious content');
+    }
+
+    return sanitized;
+  }
+
+  // Validate password strength
+  static String validatePassword(String? password) {
+    if (password == null || password.isEmpty) {
+      throw ArgumentError('Password cannot be null or empty');
+    }
+
+    // Check minimum length
+    if (password.length < 6) {
+      throw ArgumentError('Password must be at least 6 characters long');
+    }
+
+    // Check maximum length (common password limit)
+    if (password.length > 128) {
+      throw ArgumentError('Password is too long');
+    }
+
+    final sanitized = _sanitizeInput(password);
+
+    if (_containsSqlInjection(sanitized)) {
+      throw ArgumentError('Password contains potentially malicious content');
+    }
+
+    return sanitized;
+  }
+
+  // Validate email format without throwing (returns null if invalid)
+  static String? validateEmailOptional(String? email) {
+    if (email == null || email.isEmpty) {
+      return null;
+    }
+
+    try {
+      return validateEmail(email);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Validate password strength without throwing (returns null if invalid)
+  static String? validatePasswordOptional(String? password) {
+    if (password == null || password.isEmpty) {
+      return null;
+    }
+
+    try {
+      return validatePassword(password);
+    } catch (_) {
+      return null;
+    }
+  }
 }

@@ -75,10 +75,12 @@ class SyncService {
     }
   }
 
-  // Retry configuration
-  static const int _maxRetries = 3;
-  static const Duration _baseDelay = Duration(seconds: 2);
-  static const Duration _maxDelay = Duration(seconds: 30);
+  // Retry configuration - optimized for RLS performance issues
+  static const int _maxRetries = 2; // Reduced retries for better performance
+  static const Duration _baseDelay = Duration(
+    seconds: 1,
+  ); // Faster initial retry
+  static const Duration _maxDelay = Duration(seconds: 10); // Shorter max delay
 
   SyncService(this._ordersDao, this._supabase)
     : _imageAttachmentService = ImageAttachmentService(_ordersDao);
@@ -158,7 +160,7 @@ class SyncService {
         'Found ${pendingOrders.length} pending orders to sync',
         metadata: {
           'count': pendingOrders.length,
-          'orderNumbers': pendingOrders.map((o) => o.orderNumber).toList(),
+          'orderIds': pendingOrders.map((o) => o.id).toList(),
         },
       );
 
@@ -180,7 +182,6 @@ class SyncService {
           metadata: {
             'orderId': order.id,
             'orderNumber': order.orderNumber,
-            'customerName': order.customerName,
           },
         );
 
@@ -202,7 +203,7 @@ class SyncService {
 
           DetailedLogger.success(
             'Order synced successfully: ${order.orderNumber}',
-            metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
+            metadata: {'orderId': order.id},
           );
         } on Exception catch (e) {
           PerformanceLogger.endTiming(
@@ -215,7 +216,7 @@ class SyncService {
           DetailedLogger.error(
             'Order sync failed: ${order.orderNumber}',
             exception: e,
-            metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
+            metadata: {'orderId': order.id},
           );
         }
       }
@@ -349,12 +350,12 @@ class SyncService {
         await _writeSyncLog(
           status: 'attachment_debug',
           message:
-              'Attachment ${attachment.fileName}: uploaded=${attachment.uploaded}, syncStatus=${attachment.syncStatus}, filePath=${attachment.filePath}',
+              'Attachment ${attachment.fileName}: uploaded=${attachment.uploaded}, syncStatus=${attachment.syncStatus}',
           orderId: order.id,
         );
       }
 
-      // Get current user for RLS
+      // Get current user for RLS - cache this for the entire sync operation
       final userId = session.user.id;
 
       // Prepare payload for Supabase with owner for RLS
@@ -374,12 +375,9 @@ class SyncService {
         metadata: {
           'orderId': order.id,
           'orderNumber': order.orderNumber,
-          'originalTotal': order.total,
-          'originalPaid': order.paid,
-          'originalRemaining': order.remaining,
-          'cappedTotal': cappedTotal,
-          'cappedPaid': cappedPaid,
-          'cappedRemaining': cappedRemaining,
+          'total': cappedTotal,
+          'paid': cappedPaid,
+          'remaining': cappedRemaining,
         },
       );
 
@@ -537,9 +535,6 @@ class SyncService {
           metadata: {
             'orderId': order.id,
             'serverOrderId': serverOrderId,
-            'total': cappedTotal.toDouble(),
-            'paid': cappedPaid.toDouble(),
-            'remaining': cappedRemaining.toDouble(),
           },
         );
 
@@ -669,21 +664,27 @@ class SyncService {
       } catch (e) {
         lastException = e is Exception ? e : Exception(e.toString());
 
-        // Fail fast for schema/type errors (don't retry these)
+        // Fail fast for schema/type errors and RLS policy timeouts (don't retry these)
         if (e is PostgrestException) {
           final code = e.code;
           // 42804 = type mismatch, 42P01 = table doesn't exist, 42703 = column doesn't exist
-          // These are schema errors that won't be fixed by retrying
+          // 42P07 = duplicate key, PGRST301 = RLS policy violation
+          // These are schema/permission errors that won't be fixed by retrying
           if (code == '42804' ||
               code == '42P01' ||
               code == '42703' ||
-              code == '42P07') {
+              code == '42P07' ||
+              code == 'PGRST301') {
             ErrorHandlingService.handleError(
-              'Schema error detected (code $code), failing immediately without retry: ${e.message}',
+              'Schema/permission error detected (code $code), failing immediately without retry: ${e.message}',
               exception: e,
               type: ErrorType.sync,
               context: context ?? 'SyncService._retryWithBackoff',
-              metadata: {'errorCode': code, 'message': e.message},
+              metadata: {
+                'errorCode': code,
+                'message': e.message,
+                'isRLSError': code == 'PGRST301',
+              },
             );
             rethrow;
           }

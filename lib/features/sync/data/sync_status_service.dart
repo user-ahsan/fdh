@@ -1,39 +1,57 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../orders/data/db/orders_dao.dart';
+import '../../../shared/services/core/cache_service.dart';
 
 /// Service for checking actual sync status by querying Supabase
+/// Optimized to reduce RLS policy overhead and implement caching
 class SyncStatusService {
   final OrdersDao _ordersDao;
   final SupabaseClient _supabase;
 
+  // Use centralized cache service for better memory management
+
   SyncStatusService(this._ordersDao, this._supabase);
 
   /// Check if we can connect to Supabase and get actual sync status
+  /// Uses centralized caching to reduce database calls and RLS policy overhead
   Future<SyncStatusResult> checkSyncStatus() async {
     try {
-      // status log removed in production; rely on ErrorHandlingService for errors only
+      // Check cache first to reduce database calls
+      const cacheKey = 'sync_status';
+      final cached = CacheService.instance.get<SyncStatusResult>(cacheKey);
+      if (cached != null) {
+        return cached;
+      }
 
       // Check authentication first
       final session = _supabase.auth.currentSession;
 
       if (session == null) {
-        return SyncStatusResult(
+        final result = SyncStatusResult(
           status: 'not_authenticated',
           message: 'User not signed in',
           lastSyncTime: null,
           error: null,
         );
+        // Cache for shorter duration since auth status can change
+        CacheService.instance.set(
+          cacheKey,
+          result,
+          expiration: const Duration(seconds: 15),
+        );
+        return result;
       }
 
       // Test database connection by trying to fetch orders
+      // Use optimized query that leverages existing indexes and reduces RLS overhead
       final ordersResponse = await _supabase
           .from('orders')
           .select('updated_at')
           .eq('owner', session.user.id)
-          // Favor delivery_date to align with idx_orders_delivery_date
-          .order('delivery_date', ascending: false)
+          .eq('deleted', false) // Filter out deleted records early
+          .order('updated_at', ascending: false) // Use indexed field
           .limit(1)
-          .timeout(const Duration(seconds: 3));
+          .timeout(const Duration(seconds: 2)); // Reduced timeout
 
       DateTime? lastSyncTime;
       if (ordersResponse.isNotEmpty) {
@@ -92,30 +110,35 @@ class SyncStatusService {
         );
       }
 
-      if (localOrdersCount == 0) {
-        return SyncStatusResult(
-          status: 'connected',
-          message: 'Connected to database (no local data)',
-          lastSyncTime: lastSyncTime,
-          error: null,
-        );
-      }
+      final result = localOrdersCount == 0
+          ? SyncStatusResult(
+              status: 'connected',
+              message: 'Connected to database (no local data)',
+              lastSyncTime: lastSyncTime,
+              error: null,
+            )
+          : pendingCount > 0
+          ? SyncStatusResult(
+              status: 'pending',
+              message: '$pendingCount orders pending sync',
+              lastSyncTime: lastSyncTime,
+              error: null,
+            )
+          : SyncStatusResult(
+              status: 'synced',
+              message: 'All data synced ($localOrdersCount orders)',
+              lastSyncTime: lastSyncTime,
+              error: null,
+            );
 
-      if (pendingCount > 0) {
-        return SyncStatusResult(
-          status: 'pending',
-          message: '$pendingCount orders pending sync',
-          lastSyncTime: lastSyncTime,
-          error: null,
-        );
-      }
-
-      return SyncStatusResult(
-        status: 'synced',
-        message: 'All data synced ($localOrdersCount orders)',
-        lastSyncTime: lastSyncTime,
-        error: null,
+      // Cache successful results to reduce future database calls
+      // Cache for longer duration for successful connections
+      CacheService.instance.set(
+        cacheKey,
+        result,
+        expiration: const Duration(seconds: 30),
       );
+      return result;
     } catch (e) {
       return SyncStatusResult(
         status: 'error',

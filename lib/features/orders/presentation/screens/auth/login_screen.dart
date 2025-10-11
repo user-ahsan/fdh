@@ -17,62 +17,45 @@ class LoginScreen extends HookConsumerWidget {
     final authService = ref.read(authServiceProvider);
 
     Future<void> _handleAuth() async {
-      print('🔐 [LOGIN] Authentication attempt started');
-      print('📧 [LOGIN] Email: ${emailController.text}');
-      print('🔑 [LOGIN] Mode: ${isSignUp.value ? 'SIGN_UP' : 'SIGN_IN'}');
-
       if (emailController.text.isEmpty || passwordController.text.isEmpty) {
-        print('❌ [LOGIN] Validation failed: Empty fields');
         errorMessage.value = 'Please fill in all fields';
         return;
       }
 
       isLoading.value = true;
       errorMessage.value = null;
-      print('⏳ [LOGIN] Starting authentication process...');
 
       try {
         if (isSignUp.value) {
-          print('📝 [LOGIN] Attempting sign up...');
           await authService.signUpWithEmail(
             email: emailController.text.trim(),
             password: passwordController.text,
           );
-          print('✅ [LOGIN] Sign up successful');
         } else {
-          print('🔑 [LOGIN] Attempting sign in...');
           await authService.signInWithEmail(
             email: emailController.text.trim(),
             password: passwordController.text,
           );
-          print('✅ [LOGIN] Sign in successful');
         }
       } catch (e) {
-        print('❌ [LOGIN] Authentication failed: $e');
+        // AuthService now provides user-friendly error messages
         errorMessage.value = e.toString();
       } finally {
         isLoading.value = false;
-        print('🏁 [LOGIN] Authentication process completed');
       }
     }
 
     Future<void> _handleMagicLink() async {
-      print('🔗 [LOGIN] Magic link authentication started');
-      print('📧 [LOGIN] Email: ${emailController.text}');
-
       if (emailController.text.isEmpty) {
-        print('❌ [LOGIN] Magic link validation failed: Empty email');
         errorMessage.value = 'Please enter your email address';
         return;
       }
 
       isLoading.value = true;
       errorMessage.value = null;
-      print('⏳ [LOGIN] Sending magic link...');
 
       try {
         await authService.signInWithMagicLink(emailController.text.trim());
-        print('✅ [LOGIN] Magic link sent successfully');
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -82,11 +65,9 @@ class LoginScreen extends HookConsumerWidget {
           );
         }
       } catch (e) {
-        print('❌ [LOGIN] Magic link failed: $e');
         errorMessage.value = e.toString();
       } finally {
         isLoading.value = false;
-        print('🏁 [LOGIN] Magic link process completed');
       }
     }
 

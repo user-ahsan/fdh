@@ -166,6 +166,8 @@ class SyncEngine {
     final List<dynamic> remoteOrders = <dynamic>[];
 
     try {
+      // Optimize query to reduce RLS policy overhead
+      // Use indexed fields and limit result set
       final results = await _sp
           .from('orders')
           .select(
@@ -173,14 +175,14 @@ class SyncEngine {
           )
           .eq('owner', uid)
           .eq('deleted', false)
-          .order('updated_at', ascending: false)
-          .limit(100)
+          .order('updated_at', ascending: false) // Use indexed field
+          .limit(50) // Reduced batch size for better performance
           .timeout(
-            const Duration(seconds: 3),
+            const Duration(seconds: 2), // Reduced timeout
             onTimeout: () {
               PerformanceLogger.logNetworkOperation(
                 'Orders fetch',
-                const Duration(seconds: 3),
+                const Duration(seconds: 2),
                 endpoint: 'orders',
               );
               return [];

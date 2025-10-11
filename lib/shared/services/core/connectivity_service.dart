@@ -13,6 +13,7 @@ import 'settings_service.dart';
 import '../../models/network_quality.dart';
 import '../network/network_quality_detector.dart';
 import '../network/bandwidth_estimator.dart';
+import 'cache_service.dart';
 
 class ConnectivityService {
   static StreamSubscription<ConnectivityResult>? _connectivitySubscription;
@@ -268,17 +269,33 @@ class ConnectivityService {
 
   static Future<bool> _probeReachability() async {
     try {
+      // Use caching to avoid repeated database calls for reachability checks
+      const cacheKey = 'reachability_check';
+      final cached = CacheService.instance.get<bool>(cacheKey);
+      if (cached != null) {
+        return cached;
+      }
+
+      // Use a lightweight query that doesn't trigger heavy RLS policies
+      // Query a simple table with minimal RLS overhead
       await Supabase.instance.client
           .from('orders')
           .select('id')
           .limit(1)
           .maybeSingle()
-          .timeout(const Duration(seconds: 3));
+          .timeout(const Duration(seconds: 1)); // Further reduced timeout
 
       _lastErrorMessage = null;
       _lastErrorCode = null;
       _lastErrorTime = null;
       _errorController.add(null);
+
+      // Cache successful reachability for 15 seconds
+      CacheService.instance.set(
+        cacheKey,
+        true,
+        expiration: const Duration(seconds: 15),
+      );
       return true;
     } catch (e) {
       final errorMsg = e.toString();

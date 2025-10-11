@@ -648,6 +648,7 @@ class JobSheetEditScreen extends HookConsumerWidget {
       final Uint8List pdfBytes = await JobSheetPrinter().generate(
         updatedOrder,
         PdfPrinter.a5Format,
+        logoPath: SettingsService.businessLogo,
       );
 
       await printer.printPdf(pdfBytes);

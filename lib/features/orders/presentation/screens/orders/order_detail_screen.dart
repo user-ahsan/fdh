@@ -1659,6 +1659,7 @@ class OrderDetailScreen extends HookConsumerWidget {
             final pdfBytes = await JobSheetPrinter().generate(
               orderDetail,
               PdfPrinter.a5Format,
+              logoPath: SettingsService.businessLogo,
             );
             await printer.printPdf(pdfBytes);
 

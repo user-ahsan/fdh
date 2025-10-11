@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../shared/models/order_detail.dart';
+import '../../../shared/services/core/settings_service.dart';
 import '../domain/printers/pdf_printer.dart';
 import '../domain/printers/printer_interface.dart';
 import '../domain/printers/job_sheet_printer.dart';
@@ -181,7 +182,11 @@ class PrintPreviewScreen extends HookConsumerWidget {
           break;
         case 'tailor_sheet':
           // Route to dedicated JobSheetPrinter for generation
-          bytes = await JobSheetPrinter().generate(order, PdfPrinter.a5Format);
+          bytes = await JobSheetPrinter().generate(
+            order,
+            PdfPrinter.a5Format,
+            logoPath: SettingsService.businessLogo,
+          );
           break;
         default:
           throw Exception('Unknown print type: $printType');

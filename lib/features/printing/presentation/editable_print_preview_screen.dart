@@ -8,6 +8,7 @@ import '../../../../shared/models/order_detail.dart';
 import '../../../../shared/models/order.dart';
 import '../../../../shared/models/garment_type.dart';
 import '../../../../shared/services/orders/order_service.dart';
+import '../../../../shared/services/core/settings_service.dart';
 import '../../../../shared/providers/providers.dart';
 import '../domain/printers/pdf_printer.dart';
 import '../domain/print_data_provider.dart';
@@ -36,6 +37,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
 
     // Create advanced controller
     final advancedController = useMemoized(() => TextEditingController(), []);
+
+    // Create notes controller for job sheet notes
+    final notesController = useMemoized(() => TextEditingController(), []);
 
     // Create focus node for first rate field
     final firstRateFocus = useFocusNode();
@@ -96,6 +100,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         }
         controllers.clear();
         advancedController.dispose();
+        notesController.dispose();
       };
     }, []);
 
@@ -160,6 +165,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
                   controllers,
                   advancedController,
                   firstRateFocus,
+                  notesController,
+                  printType,
                 );
               },
             ),
@@ -175,6 +182,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
                     printData,
                     orderService,
                     ref,
+                    notesController,
                   );
                 },
               ),
@@ -202,6 +210,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     Map<String, Map<String, TextEditingController>> controllers,
     TextEditingController advancedController,
     FocusNode firstRateFocus,
+    final TextEditingController notesController,
+    String printType,
   ) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -287,6 +297,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
                     ref.read(printDataProvider.notifier),
                     theme,
                     advancedController,
+                    notesController,
                   );
                 },
               ),
@@ -652,6 +663,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     PrintDataNotifier printDataNotifier,
     ThemeData theme,
     TextEditingController advancedController,
+    TextEditingController notesController,
   ) {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -759,6 +771,39 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+
+          // Notes field for job sheet (only for tailor sheets)
+          if (printType == 'tailor_sheet') ...[
+            const Text(
+              'Job Sheet Notes',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: Colors.black,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.grey[50],
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey[300]!),
+              ),
+              child: TextField(
+                controller: notesController,
+                maxLines: 3,
+                onChanged: (value) => {}, // Update notes in real-time if needed
+                decoration: const InputDecoration(
+                  hintText: 'Enter notes for job sheet (optional)',
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -769,6 +814,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     PrintDataState printData,
     OrderService orderService,
     WidgetRef ref,
+    TextEditingController notesController,
   ) {
     final theme = Theme.of(context);
     return Container(
@@ -788,7 +834,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         children: [
           Expanded(
             child: ElevatedButton.icon(
-              onPressed: () => _handleSave(context, ref, orderService),
+              onPressed: () =>
+                  _handleSave(context, ref, orderService, notesController),
               icon: const Icon(Icons.save, size: 20),
               label: const Text('Save', style: TextStyle(fontSize: 14)),
               style: ElevatedButton.styleFrom(
@@ -802,7 +849,12 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           const SizedBox(width: 12),
           Expanded(
             child: ElevatedButton(
-              onPressed: () => _handleWhatsAppShare(context, ref, orderService),
+              onPressed: () => _handleWhatsAppShare(
+                context,
+                ref,
+                orderService,
+                notesController,
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF25D366),
                 foregroundColor: Colors.white,
@@ -824,7 +876,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           const SizedBox(width: 12),
           Expanded(
             child: ElevatedButton.icon(
-              onPressed: () => _handlePrint(context, ref, orderService),
+              onPressed: () =>
+                  _handlePrint(context, ref, orderService, notesController),
               icon: const Icon(Icons.print, size: 20),
               label: const Text('Print', style: TextStyle(fontSize: 14)),
               style: ElevatedButton.styleFrom(
@@ -844,22 +897,37 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     OrderService orderService,
+    TextEditingController notesController,
   ) async {
-    await _performAction(context, ref, orderService, 'print');
+    await _performAction(
+      context,
+      ref,
+      orderService,
+      'print',
+      notesController: notesController,
+    );
   }
 
   Future<void> _handleSave(
     BuildContext context,
     WidgetRef ref,
     OrderService orderService,
+    TextEditingController notesController,
   ) async {
-    await _performAction(context, ref, orderService, 'save');
+    await _performAction(
+      context,
+      ref,
+      orderService,
+      'save',
+      notesController: notesController,
+    );
   }
 
   Future<void> _handleWhatsAppShare(
     BuildContext context,
     WidgetRef ref,
     OrderService orderService,
+    TextEditingController notesController,
   ) async {
     final printDataNotifier = ref.read(printDataProvider.notifier);
     final printData = ref.read(printDataProvider);
@@ -885,9 +953,12 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           );
           break;
         case 'tailor_sheet':
+          final notesText = notesController.text.trim();
           pdfBytes = await JobSheetPrinter().generate(
             _createUpdatedOrderDetail(printData),
             PdfPrinter.a5Format,
+            logoPath: SettingsService.businessLogo,
+            notes: notesText.isEmpty ? null : notesText,
           );
           break;
         default:
@@ -939,8 +1010,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     OrderService orderService,
-    String action,
-  ) async {
+    String action, {
+    TextEditingController? notesController,
+  }) async {
     final printDataNotifier = ref.read(printDataProvider.notifier);
     final printData = ref.read(printDataProvider);
 
@@ -965,9 +1037,12 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           );
           break;
         case 'tailor_sheet':
+          final notesText = notesController?.text.trim() ?? '';
           pdfBytes = await JobSheetPrinter().generate(
             _createUpdatedOrderDetail(printData),
             PdfPrinter.a5Format,
+            logoPath: SettingsService.businessLogo,
+            notes: notesText.isEmpty ? null : notesText,
           );
           break;
         default:

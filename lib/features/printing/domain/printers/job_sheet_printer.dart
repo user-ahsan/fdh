@@ -39,8 +39,10 @@ class JobSheetPrinter {
 
   Future<Uint8List> generate(
     OrderDetail order,
-    PdfPageFormat pageFormat,
-  ) async {
+    PdfPageFormat pageFormat, {
+    String? logoPath,
+    String? notes,
+  }) async {
     final doc = pw.Document();
 
     // Calculate dynamic scale factor based on paper size
@@ -184,7 +186,12 @@ class JobSheetPrinter {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.SizedBox(height: 8 * finalScale),
-                      _buildTopInfoGrid(order, contentWidth, scale: finalScale),
+                      _buildTopInfoGrid(
+                        order,
+                        contentWidth,
+                        scale: finalScale,
+                        logoPath: logoPath,
+                      ),
                       pw.SizedBox(height: 12 * finalScale),
                       _buildGarmentsPills(
                         order,
@@ -200,7 +207,7 @@ class JobSheetPrinter {
                       if (hasSpaceForNotes) ...[
                         pw.SizedBox(height: 12 * finalScale),
                         pw.Expanded(
-                          child: _buildNotesSection(order, finalScale),
+                          child: _buildNotesSection(notes, finalScale),
                         ),
                       ],
                     ],
@@ -223,6 +230,7 @@ class JobSheetPrinter {
     OrderDetail order,
     double contentWidth, {
     double scale = 1.0,
+    String? logoPath,
   }) {
     final double textSize = 14 * scale;
     final double smallGap = 4 * scale;
@@ -231,17 +239,36 @@ class JobSheetPrinter {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
-        // Logo in center
-        pw.Container(
-          width: logoSize,
-          height: logoSize,
-          child: pw.Center(
-            child: pw.Text(
-              'LOGO', // Placeholder - AppLogoWidget not available in PDF context
-              style: pw.TextStyle(fontSize: 12 * scale),
+        // Logo in center - use actual logo if available
+        if (logoPath != null && logoPath.isNotEmpty)
+          pw.Container(
+            width: logoSize,
+            height: logoSize,
+            child: pw.Center(
+              child: pw.Text(
+                'LOGO', // Placeholder - would need image handling for actual logos
+                style: pw.TextStyle(fontSize: 12 * scale),
+              ),
+            ),
+          )
+        else
+          pw.Container(
+            width: logoSize,
+            height: logoSize,
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey300, width: 1),
+              borderRadius: pw.BorderRadius.circular(8 * scale),
+            ),
+            child: pw.Center(
+              child: pw.Text(
+                'No Logo',
+                style: pw.TextStyle(
+                  fontSize: 10 * scale,
+                  color: PdfColors.grey500,
+                ),
+              ),
             ),
           ),
-        ),
         pw.SizedBox(height: 12 * scale),
 
         // Order info row
@@ -479,7 +506,7 @@ class JobSheetPrinter {
               margin: pw.EdgeInsets.only(bottom: 3 * scale),
               child: pw.Text(
                 '${entry.key}: $displayValue',
-                style: pw.TextStyle(fontSize: 11 * scale),
+                style: pw.TextStyle(fontSize: 14 * scale),
               ),
             );
           }).toList(),
@@ -612,8 +639,8 @@ class JobSheetPrinter {
     return lines * lineHeight;
   }
 
-  pw.Widget _buildNotesSection(OrderDetail order, double scale) {
-    if (order.notes == null || order.notes!.isEmpty) {
+  pw.Widget _buildNotesSection(String? notes, double scale) {
+    if (notes == null || notes.isEmpty) {
       return pw.SizedBox();
     }
 
@@ -631,10 +658,7 @@ class JobSheetPrinter {
         pw.SizedBox(height: 6 * scale),
         pw.Container(
           width: double.infinity,
-          child: pw.Text(
-            order.notes!,
-            style: pw.TextStyle(fontSize: 12 * scale),
-          ),
+          child: pw.Text(notes, style: pw.TextStyle(fontSize: 12 * scale)),
         ),
       ],
     );

@@ -421,7 +421,10 @@ class OrderCardWidget extends ConsumerWidget {
                 color: const Color(0xFF25D366),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Icon(Icons.chat, size: 18, color: Colors.white),
+              child: const Text(
+                '💬',
+                style: TextStyle(fontSize: 18, color: Colors.white),
+              ),
             ),
           ),
         ],

@@ -49,7 +49,10 @@ class SettingsService {
 
   // Print settings
   static const String _printHeaderKey = 'print_header';
-  static const String _printLogoKey = 'print_logo';
+  static const String _printLogoKey =
+      'print_logo'; // Kept for backward compatibility
+  static const String _jobSheetLogoKey =
+      'job_sheet_logo'; // New setting for job sheet logos
   static const String _pdfHeaderPathKey = 'pdf_header_path';
 
   // Order numbering settings
@@ -141,6 +144,7 @@ class SettingsService {
         'business_phone': businessPhone,
         'business_logo': businessLogo,
         'print_logo': printLogo,
+        'job_sheet_logo': jobSheetLogo,
         'pdf_header_path': pdfHeaderPath,
         'order_start_counters': orderStartCounters,
         'currency': currency,
@@ -814,6 +818,8 @@ The policies ensure:
         'business_address': keys.contains('business_address'),
         'business_phone': keys.contains('business_phone'),
         'business_logo': keys.contains('business_logo'),
+        'print_logo': keys.contains('print_logo'),
+        'job_sheet_logo': keys.contains('job_sheet_logo'),
         'business_ntn': keys.contains('business_ntn'),
         'tax_rate': keys.contains('tax_rate'),
         'currency': keys.contains('currency'),
@@ -1066,6 +1072,13 @@ The policies ensure:
   static Future<void> setPrintLogo(bool enabled) async {
     await _prefs?.setBool(_printLogoKey, enabled);
     await _updateTimestamp('print_logo');
+    await _pushAllToRemote();
+  }
+
+  static bool get jobSheetLogo => _prefs?.getBool(_jobSheetLogoKey) ?? true;
+  static Future<void> setJobSheetLogo(bool enabled) async {
+    await _prefs?.setBool(_jobSheetLogoKey, enabled);
+    await _updateTimestamp('job_sheet_logo');
     await _pushAllToRemote();
   }
 
@@ -1459,6 +1472,9 @@ The policies ensure:
     }
     if (settings.containsKey('printLogo')) {
       await setPrintLogo(settings['printLogo']);
+    }
+    if (settings.containsKey('jobSheetLogo')) {
+      await setJobSheetLogo(settings['jobSheetLogo']);
     }
     if (settings.containsKey('pdfHeaderPath')) {
       await setPdfHeaderPath(settings['pdfHeaderPath']);

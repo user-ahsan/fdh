@@ -479,6 +479,9 @@ class JobSheetPrinter {
   }) {
     final isThermal = pageFormat.width < 300;
     final scale = _calculateScaleFactor(pageFormat);
+    final includeLogo = SettingsService.jobSheetLogo;
+    final logoPath = SettingsService.businessLogo;
+    final hasLogo = includeLogo && logoPath.isNotEmpty;
     final businessName = order.shopName ?? SettingsService.businessName;
     final businessAddress =
         order.shopAddress ??
@@ -492,36 +495,6 @@ class JobSheetPrinter {
             : null);
 
     final headerHeight = height ?? _headerHeight(pageFormat);
-    final content = pw.Column(
-      mainAxisAlignment: pw.MainAxisAlignment.center,
-      crossAxisAlignment: pw.CrossAxisAlignment.center,
-      children: [
-        pw.Text(
-          businessName,
-          style: pw.TextStyle(
-            fontSize: isThermal ? 14 * scale : 18 * scale,
-            fontWeight: pw.FontWeight.bold,
-          ),
-          textAlign: pw.TextAlign.center,
-        ),
-        if (!isThermal &&
-            (businessAddress != null || businessPhone != null)) ...[
-          pw.SizedBox(height: 2 * scale),
-          if (businessAddress != null && businessAddress.isNotEmpty)
-            pw.Text(
-              businessAddress,
-              style: pw.TextStyle(fontSize: 10 * scale),
-              textAlign: pw.TextAlign.center,
-            ),
-          if (businessPhone != null && businessPhone.isNotEmpty)
-            pw.Text(
-              businessPhone,
-              style: pw.TextStyle(fontSize: 10 * scale),
-              textAlign: pw.TextAlign.center,
-            ),
-        ],
-      ],
-    );
 
     return pw.SizedBox(
       width: width ?? pageFormat.width,
@@ -531,9 +504,91 @@ class JobSheetPrinter {
         decoration: pw.BoxDecoration(
           border: pw.Border.all(color: PdfColors.black, width: 1),
         ),
-        child: content,
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            if (hasLogo)
+              pw.Container(
+                width: isThermal ? 36 : 56,
+                height: isThermal ? 36 : 56,
+                alignment: pw.Alignment.center,
+                decoration: pw.BoxDecoration(
+                  border: pw.Border.all(color: PdfColors.grey),
+                ),
+                child: _buildLogoWidget(logoPath, isThermal),
+              )
+            else
+              pw.SizedBox(
+                width: isThermal ? 36 : 56,
+                height: isThermal ? 36 : 56,
+              ),
+            pw.SizedBox(width: 12),
+            pw.Expanded(
+              child: pw.Column(
+                mainAxisSize: pw.MainAxisSize.min,
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                children: [
+                  pw.Text(
+                    businessName,
+                    style: pw.TextStyle(
+                      fontSize: isThermal ? 14 * scale : 18 * scale,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                    textAlign: pw.TextAlign.center,
+                  ),
+                  if (!isThermal &&
+                      (businessAddress != null || businessPhone != null)) ...[
+                    pw.SizedBox(height: 2 * scale),
+                    if (businessAddress != null && businessAddress.isNotEmpty)
+                      pw.Text(
+                        businessAddress,
+                        style: pw.TextStyle(fontSize: 10 * scale),
+                        textAlign: pw.TextAlign.center,
+                      ),
+                    if (businessPhone != null && businessPhone.isNotEmpty)
+                      pw.Text(
+                        businessPhone,
+                        style: pw.TextStyle(fontSize: 10 * scale),
+                        textAlign: pw.TextAlign.center,
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  /// Build logo widget for PDF (handles both local files and cloud URLs)
+  pw.Widget _buildLogoWidget(String logoPath, bool isThermal) {
+    try {
+      // For PDF printing, we need the logo to be available locally
+      // If it's a cloud URL, skip it for now (can be enhanced later)
+      if (logoPath.startsWith('http')) {
+        return pw.Container();
+      }
+
+      final ext = path.extension(logoPath).toLowerCase();
+      if (ext == '.svg') {
+        final svgString = File(logoPath).readAsStringSync();
+        return pw.SvgImage(
+          svg: svgString,
+          height: isThermal ? 32 : 48,
+          fit: pw.BoxFit.contain,
+        );
+      }
+      final bytes = File(logoPath).readAsBytesSync();
+      return pw.Image(
+        pw.MemoryImage(bytes),
+        height: isThermal ? 32 : 48,
+        fit: pw.BoxFit.contain,
+      );
+    } catch (_) {
+      // Fallback to empty box if image type cannot be determined or file doesn't exist
+      return pw.SizedBox();
+    }
   }
 
   pw.Widget _buildTopInfoGrid(

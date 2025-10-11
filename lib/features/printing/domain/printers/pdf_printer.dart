@@ -410,12 +410,10 @@ class PdfPrinter implements PrinterInterface {
     }
   }
 
-  /// Build shop header section (logo on left inside box, title on right)
+  /// Build shop header section (no logo for customer receipts)
   pw.Widget _buildShopHeader(PdfPageFormat pageFormat, OrderDetail order) {
     final isThermal = pageFormat.width < 300; // Thermal format check
-    final includeLogo = SettingsService.printLogo;
-    final logoPath = SettingsService.businessLogo;
-    final hasLogo = includeLogo && logoPath.isNotEmpty;
+    // Customer receipts don't include logos
     final businessName = order.shopName ?? SettingsService.businessName;
     final businessAddress =
         order.shopAddress ??
@@ -432,32 +430,8 @@ class PdfPrinter implements PrinterInterface {
     final content = pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
-        if (hasLogo)
-          pw.Container(
-            width: isThermal ? 36 : 56,
-            height: isThermal ? 36 : 56,
-            alignment: pw.Alignment.center,
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: PdfColors.grey),
-            ),
-            child: _buildLogoWidget(logoPath, isThermal),
-          )
-        else if (includeLogo && assets.kDefaultAppLogoSvg.isNotEmpty)
-          pw.Container(
-            width: isThermal ? 36 : 56,
-            height: isThermal ? 36 : 56,
-            alignment: pw.Alignment.center,
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: PdfColors.grey),
-            ),
-            child: pw.SvgImage(
-              svg: assets.kDefaultAppLogoSvg,
-              height: isThermal ? 32 : 48,
-              fit: pw.BoxFit.contain,
-            ),
-          )
-        else
-          pw.SizedBox(width: isThermal ? 36 : 56, height: isThermal ? 36 : 56),
+        // Customer receipts don't include logos - just empty space
+        pw.SizedBox(width: isThermal ? 36 : 56, height: isThermal ? 36 : 56),
         pw.SizedBox(width: 12),
         pw.Expanded(
           child: pw.Column(

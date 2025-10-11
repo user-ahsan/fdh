@@ -172,7 +172,9 @@ class ToolsScreen extends HookConsumerWidget {
       text: SettingsService.businessName,
     );
     final logoPath = ValueNotifier<String>(SettingsService.businessLogo);
-    final printLogoEnabled = ValueNotifier<bool>(SettingsService.printLogo);
+    final jobSheetLogoEnabled = ValueNotifier<bool>(
+      SettingsService.jobSheetLogo,
+    );
     final headerPath = ValueNotifier<String>(SettingsService.pdfHeaderPath);
     final startCounterController = TextEditingController(
       text: SettingsService.getOrderStartCounterForYear(
@@ -305,13 +307,13 @@ class ToolsScreen extends HookConsumerWidget {
           ),
           const SizedBox(height: 8),
           ValueListenableBuilder<bool>(
-            valueListenable: printLogoEnabled,
+            valueListenable: jobSheetLogoEnabled,
             builder: (context, enabled, _) {
               return SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Show logo on receipts'),
+                title: const Text('Show logo on job sheets'),
                 value: enabled,
-                onChanged: (v) => printLogoEnabled.value = v,
+                onChanged: (v) => jobSheetLogoEnabled.value = v,
               );
             },
           ),
@@ -504,7 +506,9 @@ class ToolsScreen extends HookConsumerWidget {
                   nameController.text.trim(),
                 );
                 await SettingsService.setBusinessLogo(logoPath.value);
-                await SettingsService.setPrintLogo(printLogoEnabled.value);
+                await SettingsService.setJobSheetLogo(
+                  jobSheetLogoEnabled.value,
+                );
                 await SettingsService.setPdfHeaderPath(headerPath.value);
 
                 final parsed = int.tryParse(startCounterController.text.trim());
@@ -570,7 +574,7 @@ class ToolsScreen extends HookConsumerWidget {
 
     if (logoPath.value.isNotEmpty && !logoPath.value.startsWith('http')) {
       print('[ToolsScreen] Uploading logo to cloud in background');
-      final cloudUrl = await SettingsService.uploadBusinessLogoToCloud(
+      final String? cloudUrl = await SettingsService.uploadBusinessLogoToCloud(
         logoPath.value,
       );
       logoSuccess = cloudUrl != null;
@@ -579,6 +583,7 @@ class ToolsScreen extends HookConsumerWidget {
       );
 
       // If upload successful, update the logo path with the cloud URL
+      // ignore: unnecessary_null_comparison
       if (logoSuccess && cloudUrl != null) {
         print('[ToolsScreen] Updating logo path with cloud URL: $cloudUrl');
         await SettingsService.setBusinessLogo(cloudUrl);
@@ -590,7 +595,7 @@ class ToolsScreen extends HookConsumerWidget {
 
     if (headerPath.value.isNotEmpty && !headerPath.value.startsWith('http')) {
       print('[ToolsScreen] Uploading header to cloud in background');
-      final cloudUrl = await SettingsService.uploadPdfHeaderToCloud(
+      final String? cloudUrl = await SettingsService.uploadPdfHeaderToCloud(
         headerPath.value,
       );
       headerSuccess = cloudUrl != null;
@@ -599,6 +604,7 @@ class ToolsScreen extends HookConsumerWidget {
       );
 
       // If upload successful, update the header path with the cloud URL
+      // ignore: unnecessary_null_comparison
       if (headerSuccess && cloudUrl != null) {
         print('[ToolsScreen] Updating header path with cloud URL: $cloudUrl');
         await SettingsService.setPdfHeaderPath(cloudUrl);

@@ -325,7 +325,10 @@ class OrderDetailScreen extends HookConsumerWidget {
                   color: const Color(0xFF25D366),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.chat, size: 20, color: Colors.white),
+                child: const Text(
+                  '💬',
+                  style: TextStyle(fontSize: 20, color: Colors.white),
+                ),
               ),
             ),
           ],

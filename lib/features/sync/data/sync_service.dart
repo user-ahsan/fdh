@@ -170,6 +170,33 @@ class SyncService {
         metadata: {'count': pendingOrders.length},
       );
 
+      // Handle deleted orders that need to be synced to server
+      PerformanceLogger.startTiming('getDeletedOrdersPendingSync');
+      final deletedOrders = await _ordersDao.getDeletedOrdersPendingSync();
+      PerformanceLogger.endTiming(
+        'getDeletedOrdersPendingSync',
+        context: '${deletedOrders.length} deleted orders',
+      );
+
+      if (deletedOrders.isNotEmpty) {
+        DetailedLogger.sync(
+          'Found ${deletedOrders.length} deleted orders to sync',
+          metadata: {
+            'count': deletedOrders.length,
+            'orderNumbers': deletedOrders.map((o) => o.orderNumber).toList(),
+          },
+        );
+
+        await _writeSyncLog(
+          status: 'deleted_queue',
+          message: 'Found ${deletedOrders.length} deleted orders to sync',
+          metadata: {'count': deletedOrders.length},
+        );
+
+        // Add deleted orders to the sync queue
+        pendingOrders.addAll(deletedOrders);
+      }
+
       int failedCount = 0;
       int successCount = 0;
       final List<String> syncedOrderIds = [];
@@ -194,7 +221,14 @@ class SyncService {
 
         try {
           PerformanceLogger.startTiming('syncOrder_${order.id}');
-          await _syncOrder(order);
+
+          // Handle deleted orders differently
+          if (order.deleted) {
+            await _syncDeletedOrder(order);
+          } else {
+            await _syncOrder(order);
+          }
+
           PerformanceLogger.endTiming(
             'syncOrder_${order.id}',
             context: 'success',
@@ -203,7 +237,9 @@ class SyncService {
           syncedOrderIds.add(order.id);
 
           DetailedLogger.success(
-            'Order synced successfully: ${order.orderNumber}',
+            order.deleted
+                ? 'Deleted order synced successfully: ${order.orderNumber}'
+                : 'Order synced successfully: ${order.orderNumber}',
             metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
           );
         } on Exception catch (e) {
@@ -901,6 +937,97 @@ class SyncService {
         orderId: localOrderId,
       );
       // Do not rethrow; keep overall sync resilient
+    }
+  }
+
+  Future<void> _syncDeletedOrder(Order order) async {
+    try {
+      // Check authentication before syncing deletion
+      final session = Supabase.instance.client.auth.currentSession;
+      if (session == null) {
+        ErrorHandlingService.handleError(
+          'Deleted order sync skipped: User not authenticated',
+          type: ErrorType.authentication,
+          context: 'SyncService._syncDeletedOrder',
+        );
+        return;
+      }
+
+      await _writeSyncLog(
+        status: 'deletion_start',
+        message: 'Syncing deleted order ${order.orderNumber} to server',
+        orderId: order.id,
+      );
+
+      final userId = session.user.id;
+
+      // If order has a remote ID, soft delete on server
+      if (order.remoteId != null) {
+        await _writeSyncLog(
+          status: 'soft_delete_server',
+          message: 'Soft deleting order ${order.orderNumber} on server',
+          orderId: order.id,
+        );
+
+        try {
+          await _retryWithBackoff(
+            () => _supabase
+                .from('orders')
+                .update({
+                  'deleted': true,
+                  'updated_at': DateTime.now().toUtc().toIso8601String(),
+                })
+                .eq('id', order.remoteId!)
+                .eq('owner', userId)
+                .select('id')
+                .maybeSingle(),
+            context: 'SyncService._syncDeletedOrder.softDelete',
+            timeout: const Duration(seconds: 20),
+          );
+
+          await _writeSyncLog(
+            status: 'soft_delete_success',
+            message: 'Order ${order.orderNumber} soft deleted on server',
+            orderId: order.id,
+          );
+        } catch (e) {
+          await _writeSyncLog(
+            status: 'soft_delete_failed',
+            message:
+                'Failed to soft delete order ${order.orderNumber} on server: $e',
+            orderId: order.id,
+          );
+          rethrow;
+        }
+      } else {
+        // Order was never synced to server, no need to delete on server
+        await _writeSyncLog(
+          status: 'local_only_deletion',
+          message:
+              'Order ${order.orderNumber} was never synced, no server deletion needed',
+          orderId: order.id,
+        );
+      }
+
+      // Mark as synced after successful server deletion
+      await _ordersDao.markOrderSynced(
+        order.id,
+        order.remoteId ?? 'local-only',
+        DateTime.now().toUtc(),
+      );
+
+      await _writeSyncLog(
+        status: 'deletion_synced',
+        message: 'Deleted order ${order.orderNumber} synced successfully',
+        orderId: order.id,
+      );
+    } catch (e) {
+      await _writeSyncLog(
+        status: 'deletion_failed',
+        message: 'Failed to sync deleted order ${order.orderNumber}: $e',
+        orderId: order.id,
+      );
+      rethrow;
     }
   }
 }

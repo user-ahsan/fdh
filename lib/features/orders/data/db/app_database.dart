@@ -21,6 +21,7 @@ part 'app_database.g.dart';
     HeaderCells,
     NetworkOperationsQueue,
     NotificationLogs,
+    AuditLogs,
   ],
   daos: [OrdersDao, HeaderDao, NotificationLogsDao],
 )

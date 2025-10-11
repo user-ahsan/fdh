@@ -182,3 +182,22 @@ class NotificationLogs extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+// Audit logs table for tracking all operations
+class AuditLogs extends Table {
+  TextColumn get id => text()();
+  TextColumn get operationType =>
+      text()(); // 'create', 'update', 'delete', 'sync'
+  TextColumn get entityType =>
+      text()(); // 'order', 'garment', 'attachment', etc.
+  TextColumn get entityId => text()();
+  TextColumn get userId =>
+      text().nullable()(); // User who performed the operation
+  TextColumn get oldValues => text().nullable()(); // JSON of previous values
+  TextColumn get newValues => text().nullable()(); // JSON of new values
+  TextColumn get metadata => text().nullable()(); // Additional context
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

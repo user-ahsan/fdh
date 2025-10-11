@@ -1480,12 +1480,59 @@ class OrderDetailScreen extends HookConsumerWidget {
   }
 
   Future<void> _deleteOrder(BuildContext context, WidgetRef ref) async {
+    // Get order details for better user feedback
+    final order = await ref.read(orderServiceProvider).getOrderById(orderId);
+    if (order == null) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Order not found')));
+      }
+      return;
+    }
+
+    // Check if order has been synced and provide appropriate warning
+    final isSynced = order.syncStatus == 'synced' && order.remoteId != null;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Order'),
-        content: const Text(
-          'Are you sure you want to delete this order? This action cannot be undone.',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Are you sure you want to delete order "${order.orderNumber}"?',
+            ),
+            const SizedBox(height: 8),
+            if (isSynced) ...[
+              const Text(
+                '⚠️ This order has been synced to the server.',
+                style: TextStyle(
+                  color: Colors.orange,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Text(
+                'It will be marked as deleted on the server and can be recovered within 7 days.',
+              ),
+            ] else ...[
+              const Text(
+                'ℹ️ This order has not been synced to the server yet.',
+                style: TextStyle(
+                  color: Colors.blue,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Text('It will be permanently removed from local storage.'),
+            ],
+            // Attachment warning removed for simplification - can be re-added later
+            const SizedBox(height: 8),
+            const Text(
+              'This action can be undone within 7 days by going to Settings > Recovery.',
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -1493,27 +1540,65 @@ class OrderDetailScreen extends HookConsumerWidget {
             child: const Text('Cancel'),
           ),
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: const Text('Delete Order'),
           ),
         ],
       ),
     );
 
     if (confirmed == true) {
+      // Show loading indicator
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Deleting order...'),
+            duration: Duration(seconds: 1),
+          ),
+        );
+      }
+
       try {
         await ref.read(orderServiceProvider).deleteOrder(orderId);
+
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Order deleted successfully')),
+            SnackBar(
+              content: Text(
+                isSynced
+                    ? 'Order marked for deletion and will sync to server'
+                    : 'Order deleted from local storage',
+              ),
+              backgroundColor: Colors.green,
+            ),
           );
           Navigator.of(context).pop();
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Error deleting order: $e')));
+          // Provide more specific error messages based on error type
+          String errorMessage = 'Failed to delete order';
+
+          if (e.toString().contains('already deleted')) {
+            errorMessage = 'Order is already deleted';
+          } else if (e.toString().contains('not found')) {
+            errorMessage = 'Order not found';
+          } else if (e.toString().contains('high-value') ||
+              e.toString().contains('completed')) {
+            errorMessage =
+                'Cannot delete high-value or completed orders. Contact admin for assistance.';
+          }
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '$errorMessage: ${e.toString().split(':').last.trim()}',
+              ),
+              backgroundColor: Colors.red,
+              duration: const Duration(seconds: 4),
+            ),
+          );
         }
       }
     }

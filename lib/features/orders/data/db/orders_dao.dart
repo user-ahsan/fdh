@@ -11,10 +11,50 @@ import 'drift_tables.dart';
 part 'orders_dao.g.dart';
 
 @DriftAccessor(
-  tables: [Orders, Garments, Attachments, SyncLogs, NetworkOperationsQueue],
+  tables: [
+    Orders,
+    Garments,
+    Attachments,
+    SyncLogs,
+    NetworkOperationsQueue,
+    AuditLogs,
+  ],
 )
 class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   OrdersDao(super.db);
+
+  // Helper method to serialize order data for audit logging
+  String _serializeOrderForAudit(Order order) {
+    try {
+      return jsonEncode({
+        'id': order.id,
+        'orderNumber': order.orderNumber,
+        'customerName': order.customerName,
+        'phone': order.phone,
+        'address': order.address,
+        'orderReceivedAt': order.orderReceivedAt.toIso8601String(),
+        'deliveryDate': order.deliveryDate.toIso8601String(),
+        'status': order.status,
+        'notes': order.notes,
+        'measurements': order.measurements,
+        'total': order.total,
+        'paid': order.paid,
+        'remaining': order.remaining,
+        'syncStatus': order.syncStatus,
+        'remoteId': order.remoteId,
+        'deleted': order.deleted,
+        'createdAt': order.createdAt.toIso8601String(),
+        'updatedAt': order.updatedAt.toIso8601String(),
+      });
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to serialize order for audit logging',
+        exception: e,
+        metadata: {'orderId': order.id},
+      );
+      return jsonEncode({'id': order.id, 'error': 'Serialization failed'});
+    }
+  }
 
   Map<String, String> decodeOrderMeasurements(Order order) {
     final measurements = order.measurements;
@@ -190,16 +230,100 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     final validatedId = InputValidationService.validateOrderId(orderId);
     await db.safeExecute(() async {
       await transaction(() async {
+        // Get the order data for audit logging before deletion
+        final order = await getOrderById(validatedId);
+        if (order != null) {
+          // Log the deletion in audit logs
+          await insertAuditLog(
+            AuditLogsCompanion(
+              id: Value(InputValidationService.generateSafeId()),
+              operationType: const Value('delete'),
+              entityType: const Value('order'),
+              entityId: Value(validatedId),
+              oldValues: Value(_serializeOrderForAudit(order)),
+              newValues: const Value(null), // No new values for deletion
+              metadata: Value(
+                jsonEncode({
+                  'orderNumber': order.orderNumber,
+                  'customerName': order.customerName,
+                  'total': order.total,
+                  'status': order.status,
+                  'deletedAt': DateTime.now().toUtc().toIso8601String(),
+                }),
+              ),
+              createdAt: Value(DateTime.now().toUtc()),
+            ),
+          );
+        }
+
+        // First, delete all related data
+        await deleteGarmentsForOrder(validatedId);
+        await deleteAttachmentsForOrder(validatedId);
+
+        // Delete notification logs - handled at the service level for better error handling
+
+        // Delete sync logs for this order
+        await (delete(
+          syncLogs,
+        )..where((s) => s.orderId.equals(validatedId))).go();
+
+        // Finally, delete the order itself
         await (delete(orders)..where((o) => o.id.equals(validatedId))).go();
+
+        // Log deletion for operational purposes
+        DetailedLogger.db(
+          'Order deleted completely with all related data',
+          metadata: {'orderId': validatedId},
+        );
       });
+    });
+  }
+
+  Future<void> deleteAttachmentsForOrder(String orderId) async {
+    final validatedId = InputValidationService.validateOrderId(orderId);
+    await db.safeExecute(() async {
+      await (delete(
+        attachments,
+      )..where((a) => a.orderId.equals(validatedId))).go();
     });
   }
 
   Future<void> markOrderDeleted(String orderId) async {
     final validatedId = InputValidationService.validateOrderId(orderId);
     await db.safeExecute(() async {
+      // Get the order data for audit logging before marking as deleted
+      final order = await getOrderById(validatedId);
+      if (order != null) {
+        // Log the soft deletion in audit logs
+        await insertAuditLog(
+          AuditLogsCompanion(
+            id: Value(InputValidationService.generateSafeId()),
+            operationType: const Value('soft_delete'),
+            entityType: const Value('order'),
+            entityId: Value(validatedId),
+            oldValues: Value(_serializeOrderForAudit(order)),
+            newValues: Value(
+              _serializeOrderForAudit(order.copyWith(deleted: true)),
+            ),
+            metadata: Value(
+              jsonEncode({
+                'reason': 'User requested soft deletion',
+                'deletedAt': DateTime.now().toUtc().toIso8601String(),
+              }),
+            ),
+            createdAt: Value(DateTime.now().toUtc()),
+          ),
+        );
+      }
+
       await (update(orders)..where((o) => o.id.equals(validatedId))).write(
         OrdersCompanion(deleted: const Value(true)),
+      );
+
+      // Log soft deletion for operational purposes
+      DetailedLogger.db(
+        'Order marked as deleted (soft delete)',
+        metadata: {'orderId': validatedId},
       );
     });
   }
@@ -474,6 +598,86 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     )..where((o) => o.syncStatus.isIn(['pending', 'failed']))).get();
   }
 
+  Future<List<Order>> getDeletedOrdersPendingSync() async {
+    return await (select(orders)..where(
+          (o) => o.deleted.equals(true) & o.syncStatus.equals('pending'),
+        ))
+        .get();
+  }
+
+  Future<List<Order>> getDeletedOrders({DateTime? since, int? limit}) async {
+    var query = select(orders)..where((o) => o.deleted.equals(true));
+
+    if (since != null) {
+      query = query..where((o) => o.updatedAt.isBiggerThanValue(since));
+    }
+
+    query = query
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+      ]);
+
+    if (limit != null) {
+      query = query..limit(limit);
+    }
+
+    return await query.get();
+  }
+
+  Future<void> recoverOrder(String orderId) async {
+    final validatedId = InputValidationService.validateOrderId(orderId);
+    await db.safeExecute(() async {
+      // Get the order data for audit logging before recovery
+      final order = await getOrderById(validatedId);
+      if (order != null) {
+        // Log the recovery in audit logs
+        await insertAuditLog(
+          AuditLogsCompanion(
+            id: Value(InputValidationService.generateSafeId()),
+            operationType: const Value('recover'),
+            entityType: const Value('order'),
+            entityId: Value(validatedId),
+            oldValues: Value(_serializeOrderForAudit(order)),
+            newValues: Value(
+              _serializeOrderForAudit(order.copyWith(deleted: false)),
+            ),
+            metadata: Value(
+              jsonEncode({
+                'reason': 'User requested order recovery',
+                'recoveredAt': DateTime.now().toUtc().toIso8601String(),
+              }),
+            ),
+            createdAt: Value(DateTime.now().toUtc()),
+          ),
+        );
+      }
+
+      await (update(orders)..where((o) => o.id.equals(validatedId))).write(
+        OrdersCompanion(
+          deleted: const Value(false),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+
+      // Log recovery for operational purposes
+      DetailedLogger.db(
+        'Order recovered from deletion',
+        metadata: {'orderId': validatedId},
+      );
+    });
+  }
+
+  Future<bool> canRecoverOrder(String orderId) async {
+    final order = await getOrderById(orderId);
+    if (order == null || !order.deleted) {
+      return false;
+    }
+
+    // Check if order was deleted within recovery window (7 days)
+    final recoveryWindow = DateTime.now().subtract(const Duration(days: 7));
+    return order.updatedAt.isAfter(recoveryWindow);
+  }
+
   Future<void> markOrderSyncing(String id) async {
     final validatedId = InputValidationService.validateOrderId(id);
     await db.safeExecute(() async {
@@ -652,6 +856,53 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   // Sync log operations
   Future<void> insertSyncLog(SyncLogsCompanion syncLog) async {
     await into(syncLogs).insert(syncLog);
+  }
+
+  // Audit log operations
+  Future<void> insertAuditLog(AuditLogsCompanion auditLog) async {
+    await into(auditLogs).insert(auditLog);
+  }
+
+  Future<List<AuditLog>> getAuditLogs({
+    String? entityType,
+    String? entityId,
+    String? operationType,
+    DateTime? fromDate,
+    DateTime? toDate,
+  }) async {
+    var query = select(auditLogs);
+
+    if (entityType != null) {
+      query = query..where((a) => a.entityType.equals(entityType));
+    }
+    if (entityId != null) {
+      query = query..where((a) => a.entityId.equals(entityId));
+    }
+    if (operationType != null) {
+      query = query..where((a) => a.operationType.equals(operationType));
+    }
+    if (fromDate != null) {
+      query = query..where((a) => a.createdAt.isBiggerOrEqualValue(fromDate));
+    }
+    if (toDate != null) {
+      query = query..where((a) => a.createdAt.isSmallerOrEqualValue(toDate));
+    }
+
+    return await (query..orderBy([
+          (a) => OrderingTerm(expression: a.createdAt, mode: OrderingMode.desc),
+        ]))
+        .get();
+  }
+
+  Future<List<AuditLog>> getAuditLogsForOrder(String orderId) async {
+    return await getAuditLogs(entityId: orderId, entityType: 'order');
+  }
+
+  Future<List<AuditLog>> getAllAuditLogs() async {
+    return await (select(auditLogs)..orderBy([
+          (a) => OrderingTerm(expression: a.createdAt, mode: OrderingMode.desc),
+        ]))
+        .get();
   }
 
   Future<List<SyncLog>> getSyncLogs() async {

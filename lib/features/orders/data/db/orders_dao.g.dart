@@ -10,4 +10,5 @@ mixin _$OrdersDaoMixin on DatabaseAccessor<AppDatabase> {
   $SyncLogsTable get syncLogs => attachedDatabase.syncLogs;
   $NetworkOperationsQueueTable get networkOperationsQueue =>
       attachedDatabase.networkOperationsQueue;
+  $AuditLogsTable get auditLogs => attachedDatabase.auditLogs;
 }

@@ -4,20 +4,20 @@ import '../../../../shared/models/order_detail.dart';
 /// State for editable print preview data
 class PrintDataState {
   final List<EditableGarmentItem> garments;
-  final double advanced;
+  final int advanced;
   final bool isLoading;
   final String? error;
 
   const PrintDataState({
     required this.garments,
-    this.advanced = 0.0,
+    this.advanced = 0,
     this.isLoading = false,
     this.error,
   });
 
   PrintDataState copyWith({
     List<EditableGarmentItem>? garments,
-    double? advanced,
+    int? advanced,
     bool? isLoading,
     String? error,
   }) {
@@ -30,12 +30,12 @@ class PrintDataState {
   }
 
   /// Calculate total amount from all garments
-  double get total {
-    return garments.fold(0.0, (sum, garment) => sum + garment.subTotal);
+  int get total {
+    return garments.fold(0, (sum, garment) => sum + garment.subTotal);
   }
 
   /// Calculate balance (total - advanced)
-  double get balance {
+  int get balance {
     return total - advanced;
   }
 }
@@ -46,7 +46,7 @@ class EditableGarmentItem {
   final String type;
   final String displayName;
   int quantity;
-  double rate;
+  int rate;
   final String? notes;
 
   EditableGarmentItem({
@@ -54,19 +54,19 @@ class EditableGarmentItem {
     required this.type,
     required this.displayName,
     required this.quantity,
-    this.rate = 0.0,
+    this.rate = 0,
     this.notes,
   });
 
   /// Calculate subtotal (quantity × rate)
-  double get subTotal => quantity * rate;
+  int get subTotal => quantity * rate;
 
   EditableGarmentItem copyWith({
     String? id,
     String? type,
     String? displayName,
     int? quantity,
-    double? rate,
+    int? rate,
     String? notes,
   }) {
     return EditableGarmentItem(
@@ -99,7 +99,7 @@ class PrintDataNotifier extends StateNotifier<PrintDataState> {
             type: garment.type,
             displayName: garment.displayName,
             quantity: garment.quantity,
-            rate: garment.rate,
+            rate: garment.rate.toInt(),
             notes: garment.notes,
           ),
         )
@@ -107,14 +107,14 @@ class PrintDataNotifier extends StateNotifier<PrintDataState> {
 
     state = state.copyWith(
       garments: garments,
-      advanced: order.paid, // Initialize from order.paid
+      advanced: order.paid.toInt(), // Initialize from order.paid
       isLoading: false,
       error: null,
     );
   }
 
   /// Update garment rate
-  void updateGarmentRate(String garmentId, double rate) {
+  void updateGarmentRate(String garmentId, int rate) {
     final updatedGarments = state.garments.map((garment) {
       if (garment.id == garmentId) {
         return garment.copyWith(rate: rate);
@@ -138,7 +138,7 @@ class PrintDataNotifier extends StateNotifier<PrintDataState> {
   }
 
   /// Update advanced amount
-  void updateAdvanced(double advanced) {
+  void updateAdvanced(int advanced) {
     state = state.copyWith(advanced: advanced);
   }
 

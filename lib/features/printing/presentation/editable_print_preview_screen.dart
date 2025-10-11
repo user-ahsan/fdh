@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../shared/models/order_detail.dart';
 import '../../../../shared/models/order.dart';
 import '../../../../shared/models/garment_type.dart';
@@ -36,10 +37,43 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     // Create advanced controller
     final advancedController = useMemoized(() => TextEditingController(), []);
 
+    // Create focus node for first rate field
+    final firstRateFocus = useFocusNode();
+
     // Initialize with order data on first build - delay to avoid build cycle modification
     useEffect(() {
       Future(() {
-        ref.read(printDataProvider.notifier).initializeWithOrder(order);
+        final printDataNotifier = ref.read(printDataProvider.notifier);
+        printDataNotifier.initializeWithOrder(order);
+
+        // Initialize rates from order total if rates are 0
+        Future.delayed(const Duration(milliseconds: 100), () {
+          final printData = ref.read(printDataProvider);
+          final allRatesZero = printData.garments.every((g) => g.rate == 0);
+
+          if (allRatesZero && order.total > 0) {
+            final totalQuantity = printData.garments.fold(
+              0,
+              (sum, g) => sum + g.quantity,
+            );
+            if (totalQuantity > 0) {
+              final orderTotalInt = order.total.toInt();
+              for (final garment in printData.garments) {
+                final proportionalRate =
+                    (orderTotalInt * garment.quantity / totalQuantity).round();
+                printDataNotifier.updateGarmentRate(
+                  garment.id,
+                  proportionalRate,
+                );
+              }
+            }
+          }
+
+          // Auto-focus first rate field after initialization
+          Future.delayed(const Duration(milliseconds: 300), () {
+            firstRateFocus.requestFocus();
+          });
+        });
       });
       return null;
     }, []);
@@ -48,7 +82,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     useEffect(() {
       final printData = ref.read(printDataProvider);
       if (advancedController.text.isEmpty) {
-        advancedController.text = printData.advanced.toStringAsFixed(2);
+        advancedController.text = printData.advanced.toString();
       }
       return null;
     }, []);
@@ -125,6 +159,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
                   theme,
                   controllers,
                   advancedController,
+                  firstRateFocus,
                 );
               },
             ),
@@ -166,170 +201,166 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     ThemeData theme,
     Map<String, Map<String, TextEditingController>> controllers,
     TextEditingController advancedController,
+    FocusNode firstRateFocus,
   ) {
     return Container(
-      margin: const EdgeInsets.all(8),
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
       decoration: BoxDecoration(
-        border: Border.all(color: theme.colorScheme.outline),
+        border: Border.all(color: Colors.black),
         borderRadius: BorderRadius.circular(12),
-        color: theme.colorScheme.surface,
+        color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: theme.shadowColor.withOpacity(0.1),
+            color: Colors.black.withOpacity(0.1),
             spreadRadius: 1,
             blurRadius: 3,
             offset: const Offset(0, 1),
           ),
         ],
       ),
-      child: Column(
-        children: [
-          // Fixed header with horizontal scroll
-          _buildScrollableHeader(theme),
-          // Optimized table rows with horizontal scroll
-          Expanded(
-            child: Consumer(
-              builder: (context, ref, child) {
-                final printData = ref.watch(printDataProvider);
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: _getTableWidth(),
+          child: Column(
+            children: [
+              // Fixed header
+              _buildScrollableHeader(theme),
+              // Optimized table rows
+              Expanded(
+                child: Consumer(
+                  builder: (context, ref, child) {
+                    final printData = ref.watch(printDataProvider);
 
-                // Show loading skeleton while data is loading
-                if (printData.isLoading) {
-                  return _buildLoadingSkeleton(theme);
-                }
+                    // Show loading skeleton while data is loading
+                    if (printData.isLoading) {
+                      return _buildLoadingSkeleton(theme);
+                    }
 
-                // Show error state if there's an error
-                if (printData.error != null) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.error_outline,
-                          size: 48,
-                          color: theme.colorScheme.error,
+                    // Show error state if there's an error
+                    if (printData.error != null) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              size: 48,
+                              color: Colors.red,
+                            ),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Error loading data',
+                              style: TextStyle(fontSize: 16, color: Colors.red),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              printData.error!,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Colors.black54,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Error loading data',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          printData.error!,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: theme.colorScheme.onSurface.withOpacity(0.7),
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
+                      );
+                    }
+
+                    // Show optimized table rows
+                    return _buildOptimizedTableRows(
+                      printData,
+                      ref.read(printDataProvider.notifier),
+                      theme,
+                      controllers,
+                      firstRateFocus,
+                    );
+                  },
+                ),
+              ),
+              // Summary section
+              Consumer(
+                builder: (context, ref, child) {
+                  final printData = ref.watch(printDataProvider);
+                  return _buildSummarySection(
+                    printData,
+                    ref.read(printDataProvider.notifier),
+                    theme,
+                    advancedController,
                   );
-                }
-
-                // Show optimized table rows
-                return _buildOptimizedTableRows(
-                  printData,
-                  ref.read(printDataProvider.notifier),
-                  theme,
-                  controllers,
-                );
-              },
-            ),
+                },
+              ),
+            ],
           ),
-          // Summary section
-          Consumer(
-            builder: (context, ref, child) {
-              final printData = ref.watch(printDataProvider);
-              return _buildSummarySection(
-                printData,
-                ref.read(printDataProvider.notifier),
-                theme,
-                advancedController,
-              );
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildScrollableHeader(ThemeData theme) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceVariant,
+        color: Colors.grey[300],
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(12),
           topRight: Radius.circular(12),
         ),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SizedBox(
-            width: _getTableWidth(),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 80,
-                  child: Text(
-                    'QTY',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                SizedBox(
-                  width: 200,
-                  child: Text(
-                    'ITEM NAME',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                SizedBox(
-                  width: 100,
-                  child: Text(
-                    'RATE',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.right,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                SizedBox(
-                  width: 100,
-                  child: Text(
-                    'SUBTOTAL',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.right,
-                  ),
-                ),
-              ],
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 60,
+            child: Text(
+              'QTY',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: Colors.black,
+              ),
+              textAlign: TextAlign.center,
             ),
           ),
-        ),
+          const SizedBox(width: 8),
+          const SizedBox(
+            width: 180,
+            child: Text(
+              'ITEM NAME',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: Colors.black,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(width: 8),
+          const SizedBox(
+            width: 90,
+            child: Text(
+              'RATE',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: Colors.black,
+              ),
+              textAlign: TextAlign.right,
+            ),
+          ),
+          const SizedBox(width: 8),
+          const SizedBox(
+            width: 90,
+            child: Text(
+              'SUBTOTAL',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: Colors.black,
+              ),
+              textAlign: TextAlign.right,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -339,6 +370,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     PrintDataNotifier printDataNotifier,
     ThemeData theme,
     Map<String, Map<String, TextEditingController>> controllers,
+    FocusNode firstRateFocus,
   ) {
     // Performance optimization: Use ListView.builder for large lists
     return ListView.builder(
@@ -358,6 +390,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           theme,
           controllers,
           index,
+          index == 0 ? firstRateFocus : null,
         );
 
         stopwatch.stop();
@@ -376,6 +409,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     ThemeData theme,
     Map<String, Map<String, TextEditingController>> controllers,
     int index,
+    FocusNode? focusNode,
   ) {
     // Ensure controllers exist for this garment
     if (!controllers.containsKey(garment.id)) {
@@ -393,185 +427,150 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
       quantityController.text = garment.quantity.toString();
     }
     if (rateController.text.isEmpty) {
-      rateController.text = garment.rate.toStringAsFixed(2);
+      rateController.text = garment.rate.toString();
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: theme.colorScheme.outline.withOpacity(0.3)),
-        ),
-        color: theme.colorScheme.surface,
+        border: Border(bottom: BorderSide(color: Colors.grey[300]!)),
+        color: Colors.white,
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SizedBox(
-            width: _getTableWidth(),
-            child: Row(
-              children: [
-                // Quantity (editable)
-                SizedBox(
-                  width: 80,
-                  child: TextFormField(
-                    controller: quantityController,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: theme.colorScheme.outline,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: theme.colorScheme.primary,
-                          width: 2,
-                        ),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 8,
-                      ),
-                      isDense: true,
-                      filled: true,
-                      fillColor: theme.colorScheme.surfaceVariant.withOpacity(
-                        0.3,
-                      ),
-                    ),
-                    onTap: () {
-                      quantityController.selection = TextSelection(
-                        baseOffset: 0,
-                        extentOffset: quantityController.text.length,
-                      );
-                    },
-                    onChanged: (value) {
-                      final quantity = int.tryParse(value) ?? 1;
-                      printDataNotifier.updateGarmentQuantity(
-                        garment.id,
-                        quantity,
-                      );
-                    },
-                  ),
+      child: Row(
+        children: [
+          // Quantity (editable)
+          SizedBox(
+            width: 60,
+            child: TextFormField(
+              controller: quantityController,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: Colors.black,
+              ),
+              decoration: InputDecoration(
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: Colors.grey[300]!),
                 ),
-                const SizedBox(width: 16),
-                // Item name (fixed)
-                SizedBox(
-                  width: 200,
-                  child: Text(
-                    garment.displayName,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: const BorderSide(color: Colors.blue, width: 2),
                 ),
-                const SizedBox(width: 16),
-                // Rate (editable)
-                SizedBox(
-                  width: 100,
-                  child: TextFormField(
-                    controller: rateController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*$')),
-                    ],
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: theme.colorScheme.outline,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: theme.colorScheme.primary,
-                          width: 2,
-                        ),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 8,
-                      ),
-                      isDense: true,
-                      filled: true,
-                      fillColor: theme.colorScheme.surfaceVariant.withOpacity(
-                        0.3,
-                      ),
-                    ),
-                    onTap: () {
-                      rateController.selection = TextSelection(
-                        baseOffset: 0,
-                        extentOffset: rateController.text.length,
-                      );
-                    },
-                    onChanged: (value) {
-                      final rate = double.tryParse(value) ?? 0.0;
-                      printDataNotifier.updateGarmentRate(garment.id, rate);
-                    },
-                  ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
                 ),
-                const SizedBox(width: 16),
-                // Sub-total (calculated)
-                SizedBox(
-                  width: 100,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer.withOpacity(
-                        0.3,
-                      ),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: theme.colorScheme.primary.withOpacity(0.3),
-                      ),
-                    ),
-                    child: Text(
-                      garment.subTotal.toStringAsFixed(2),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.primary,
-                      ),
-                      textAlign: TextAlign.right,
-                    ),
-                  ),
-                ),
-              ],
+                isDense: true,
+                filled: true,
+                fillColor: Colors.grey[100],
+              ),
+              onTap: () {
+                quantityController.selection = TextSelection(
+                  baseOffset: 0,
+                  extentOffset: quantityController.text.length,
+                );
+              },
+              onChanged: (value) {
+                final quantity = int.tryParse(value) ?? 1;
+                printDataNotifier.updateGarmentQuantity(garment.id, quantity);
+              },
             ),
           ),
-        ),
+          const SizedBox(width: 8),
+          // Item name (fixed)
+          SizedBox(
+            width: 180,
+            child: Text(
+              garment.displayName,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: Colors.black,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Rate (editable)
+          SizedBox(
+            width: 90,
+            child: TextFormField(
+              controller: rateController,
+              focusNode: focusNode,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: Colors.black,
+              ),
+              decoration: InputDecoration(
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: Colors.grey[300]!),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: const BorderSide(color: Colors.blue, width: 2),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
+                ),
+                isDense: true,
+                filled: true,
+                fillColor: Colors.grey[100],
+              ),
+              onTap: () {
+                rateController.selection = TextSelection(
+                  baseOffset: 0,
+                  extentOffset: rateController.text.length,
+                );
+              },
+              onChanged: (value) {
+                final rate = int.tryParse(value) ?? 0;
+                printDataNotifier.updateGarmentRate(garment.id, rate);
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Sub-total (calculated)
+          SizedBox(
+            width: 90,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey[300]!),
+              ),
+              child: Text(
+                garment.subTotal.toString(),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black,
+                ),
+                textAlign: TextAlign.right,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   // Calculate table width for horizontal scrolling
   double _getTableWidth() {
-    // Fixed column widths + spacing: 80 + 16 + 200 + 16 + 100 + 16 + 100 = 528px
-    return 80 + 16 + 200 + 16 + 100 + 16 + 100;
+    // Fixed column widths + spacing: 60 + 8 + 180 + 8 + 90 + 8 + 90 = 444px
+    return 60 + 8 + 180 + 8 + 90 + 8 + 90;
   }
 
   // Performance monitoring and debugging
@@ -657,14 +656,12 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceVariant.withOpacity(0.3),
+        color: Colors.white,
         borderRadius: const BorderRadius.only(
           bottomLeft: Radius.circular(12),
           bottomRight: Radius.circular(12),
         ),
-        border: Border(
-          top: BorderSide(color: theme.colorScheme.outline.withOpacity(0.3)),
-        ),
+        border: Border(top: BorderSide(color: Colors.grey[300]!)),
       ),
       child: Column(
         children: [
@@ -672,29 +669,27 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer.withOpacity(0.3),
+              color: Colors.grey[100],
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: theme.colorScheme.primary.withOpacity(0.3),
-              ),
+              border: Border.all(color: Colors.grey[300]!),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
+                const Text(
                   'TOTAL',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
-                    color: theme.colorScheme.primary,
+                    color: Colors.black,
                   ),
                 ),
                 Text(
-                  printData.total.toStringAsFixed(2),
-                  style: TextStyle(
+                  printData.total.toString(),
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
-                    color: theme.colorScheme.primary,
+                    color: Colors.black,
                   ),
                 ),
               ],
@@ -705,29 +700,27 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: theme.colorScheme.secondaryContainer.withOpacity(0.3),
+              color: Colors.grey[100],
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: theme.colorScheme.secondary.withOpacity(0.3),
-              ),
+              border: Border.all(color: Colors.grey[300]!),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
+                const Text(
                   'ADVANCED',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
-                    color: theme.colorScheme.secondary,
+                    color: Colors.black,
                   ),
                 ),
                 Text(
-                  printData.advanced.toStringAsFixed(2),
-                  style: TextStyle(
+                  printData.advanced.toString(),
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
-                    color: theme.colorScheme.secondary,
+                    color: Colors.black,
                   ),
                 ),
               ],
@@ -738,14 +731,10 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: printData.balance < 0
-                  ? theme.colorScheme.errorContainer.withOpacity(0.3)
-                  : theme.colorScheme.tertiaryContainer.withOpacity(0.3),
+              color: printData.balance < 0 ? Colors.red[50] : Colors.grey[100],
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: printData.balance < 0
-                    ? theme.colorScheme.error.withOpacity(0.3)
-                    : theme.colorScheme.tertiary.withOpacity(0.3),
+                color: printData.balance < 0 ? Colors.red : Colors.grey[300]!,
               ),
             ),
             child: Row(
@@ -756,19 +745,15 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
-                    color: printData.balance < 0
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.tertiary,
+                    color: printData.balance < 0 ? Colors.red : Colors.black,
                   ),
                 ),
                 Text(
-                  printData.balance.toStringAsFixed(2),
+                  printData.balance.toString(),
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
-                    color: printData.balance < 0
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.tertiary,
+                    color: printData.balance < 0 ? Colors.red : Colors.black,
                   ),
                 ),
               ],
@@ -803,9 +788,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         children: [
           Expanded(
             child: ElevatedButton.icon(
-              onPressed: () => _handlePrint(context, ref, orderService),
-              icon: const Icon(Icons.print, size: 20),
-              label: const Text('Print', style: TextStyle(fontSize: 14)),
+              onPressed: () => _handleSave(context, ref, orderService),
+              icon: const Icon(Icons.save, size: 20),
+              label: const Text('Save', style: TextStyle(fontSize: 14)),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
@@ -814,12 +799,34 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ElevatedButton(
+              onPressed: () => _handleWhatsAppShare(context, ref, orderService),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF25D366),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: const [
+                  Icon(Icons.share, size: 20),
+                  SizedBox(width: 8),
+                  Text('WhatsApp', style: TextStyle(fontSize: 14)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: ElevatedButton.icon(
-              onPressed: () => _handleSave(context, ref, orderService),
-              icon: const Icon(Icons.save, size: 20),
-              label: const Text('Save', style: TextStyle(fontSize: 14)),
+              onPressed: () => _handlePrint(context, ref, orderService),
+              icon: const Icon(Icons.print, size: 20),
+              label: const Text('Print', style: TextStyle(fontSize: 14)),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
@@ -847,6 +854,85 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     OrderService orderService,
   ) async {
     await _performAction(context, ref, orderService, 'save');
+  }
+
+  Future<void> _handleWhatsAppShare(
+    BuildContext context,
+    WidgetRef ref,
+    OrderService orderService,
+  ) async {
+    final printDataNotifier = ref.read(printDataProvider.notifier);
+    final printData = ref.read(printDataProvider);
+
+    // Validate inputs
+    if (!printDataNotifier.validateInputs()) {
+      return;
+    }
+
+    try {
+      printDataNotifier.setLoading(true);
+
+      // Update order in database
+      await _updateOrderInDatabase(orderService, printData);
+
+      // Generate PDF
+      final printer = PdfPrinter();
+      Uint8List pdfBytes;
+      switch (printType) {
+        case 'customer_receipt':
+          pdfBytes = await printer.generateCustomerPdf(
+            _createUpdatedOrderDetail(printData),
+          );
+          break;
+        case 'tailor_sheet':
+          pdfBytes = await JobSheetPrinter().generate(
+            _createUpdatedOrderDetail(printData),
+            PdfPrinter.a5Format,
+          );
+          break;
+        default:
+          throw Exception('Unknown print type: $printType');
+      }
+
+      // Save PDF temporarily
+      final filename = _getFileName();
+      final filePath = await printer.savePdfToFile(pdfBytes, filename);
+
+      // Share via WhatsApp
+      final whatsappUrl =
+          'whatsapp://send?text=${Uri.encodeComponent('Receipt for ${order.customerName} - Order ${order.orderNumber}')}';
+
+      if (await canLaunchUrl(Uri.parse(whatsappUrl))) {
+        await launchUrl(Uri.parse(whatsappUrl));
+
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('PDF saved to: $filePath\nOpening WhatsApp...'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } else {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('WhatsApp is not installed'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+      }
+
+      printDataNotifier.setLoading(false);
+    } catch (e) {
+      printDataNotifier.setError('Error sharing to WhatsApp: $e');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 
   Future<void> _performAction(
@@ -928,7 +1014,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         orderId: order.id,
         type: GarmentType.fromString(editableGarment.type),
         quantity: editableGarment.quantity,
-        rate: editableGarment.rate,
+        rate: editableGarment.rate.toDouble(),
         notes: editableGarment.notes,
       );
     }).toList();
@@ -941,8 +1027,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
       address: order.address,
       deliveryDate: order.deliveryDate,
       notes: order.notes,
-      total: printData.total,
-      paid: printData.advanced,
+      total: printData.total.toDouble(),
+      paid: printData.advanced.toDouble(),
       garments: updatedGarments,
     );
   }
@@ -954,7 +1040,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         type: editableGarment.type,
         displayName: editableGarment.displayName,
         quantity: editableGarment.quantity,
-        rate: editableGarment.rate,
+        rate: editableGarment.rate.toDouble(),
         notes: editableGarment.notes,
         measurements:
             const {}, // Will be populated from original order if needed
@@ -976,7 +1062,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
       shopName: order.shopName,
       shopAddress: order.shopAddress,
       shopPhone: order.shopPhone,
-      paid: printData.advanced,
+      paid: printData.advanced.toDouble(),
     );
   }
 

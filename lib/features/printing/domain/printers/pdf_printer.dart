@@ -10,7 +10,6 @@ import '../../../../shared/models/order_detail.dart';
 import '../../../../shared/services/core/settings_service.dart';
 import '../../../../shared/services/core/error_handling_service.dart';
 import 'printer_interface.dart';
-import '../../../../shared/assets/fdh_svg.dart' as assets;
 import 'job_sheet_printer.dart';
 
 /// PDF printer implementation using pdf and printing packages
@@ -380,36 +379,6 @@ class PdfPrinter implements PrinterInterface {
     }
   }
 
-  /// Build logo widget for PDF (handles both local files and cloud URLs)
-  pw.Widget _buildLogoWidget(String logoPath, bool isThermal) {
-    try {
-      // For PDF printing, we need the logo to be available locally
-      // If it's a cloud URL, skip it for now (can be enhanced later)
-      if (logoPath.startsWith('http')) {
-        return pw.Container();
-      }
-
-      final ext = path.extension(logoPath).toLowerCase();
-      if (ext == '.svg') {
-        final svgString = File(logoPath).readAsStringSync();
-        return pw.SvgImage(
-          svg: svgString,
-          height: isThermal ? 32 : 48,
-          fit: pw.BoxFit.contain,
-        );
-      }
-      final bytes = File(logoPath).readAsBytesSync();
-      return pw.Image(
-        pw.MemoryImage(bytes),
-        height: isThermal ? 32 : 48,
-        fit: pw.BoxFit.contain,
-      );
-    } catch (_) {
-      // Fallback to empty box if image type cannot be determined or file doesn't exist
-      return pw.SizedBox();
-    }
-  }
-
   /// Build shop header section (no logo for customer receipts)
   pw.Widget _buildShopHeader(PdfPageFormat pageFormat, OrderDetail order) {
     final isThermal = pageFormat.width < 300; // Thermal format check
@@ -652,7 +621,7 @@ class PdfPrinter implements PrinterInterface {
                 pw.Expanded(
                   flex: 2,
                   child: pw.Text(
-                    garment.rate.toStringAsFixed(2),
+                    garment.rate.toInt().toString(),
                     style: pw.TextStyle(fontSize: 10),
                     textAlign: pw.TextAlign.center,
                   ),
@@ -660,7 +629,7 @@ class PdfPrinter implements PrinterInterface {
                 pw.Expanded(
                   flex: 2,
                   child: pw.Text(
-                    subTotal.toStringAsFixed(2),
+                    subTotal.toInt().toString(),
                     style: pw.TextStyle(fontSize: 10),
                     textAlign: pw.TextAlign.center,
                   ),
@@ -689,7 +658,7 @@ class PdfPrinter implements PrinterInterface {
                     ),
                   ),
                   pw.Text(
-                    total.toStringAsFixed(2),
+                    total.toInt().toString(),
                     style: pw.TextStyle(
                       fontSize: 12,
                       fontWeight: pw.FontWeight.bold,
@@ -709,7 +678,7 @@ class PdfPrinter implements PrinterInterface {
                     ),
                   ),
                   pw.Text(
-                    advanced.toStringAsFixed(2),
+                    advanced.toInt().toString(),
                     style: pw.TextStyle(
                       fontSize: 12,
                       fontWeight: pw.FontWeight.bold,
@@ -729,7 +698,7 @@ class PdfPrinter implements PrinterInterface {
                     ),
                   ),
                   pw.Text(
-                    balance.toStringAsFixed(2),
+                    balance.toInt().toString(),
                     style: pw.TextStyle(
                       fontSize: 12,
                       fontWeight: pw.FontWeight.bold,

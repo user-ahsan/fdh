@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../shared/models/order_detail.dart';
 import '../domain/printers/pdf_printer.dart';
 import '../domain/printers/printer_interface.dart';
+import '../domain/printers/job_sheet_printer.dart';
 
 class PrintPreviewScreen extends HookConsumerWidget {
   final OrderDetail order;
@@ -179,7 +180,8 @@ class PrintPreviewScreen extends HookConsumerWidget {
           bytes = await printer.generateCustomerPdf(order);
           break;
         case 'tailor_sheet':
-          bytes = await printer.generateTailorPdf(order);
+          // Route to dedicated JobSheetPrinter for generation
+          bytes = await JobSheetPrinter().generate(order, PdfPrinter.a5Format);
           break;
         default:
           throw Exception('Unknown print type: $printType');

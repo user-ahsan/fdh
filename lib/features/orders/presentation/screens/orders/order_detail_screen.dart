@@ -8,6 +8,8 @@ import '../../../../../shared/models/garment_type.dart';
 import '../../../../../shared/models/order_detail.dart';
 import 'create_order_screen.dart';
 import '../../../../printing/presentation/editable_print_preview_screen.dart';
+import '../../../../printing/domain/printers/pdf_printer.dart';
+import '../../../../printing/domain/printers/job_sheet_printer.dart';
 import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/services/core/detailed_logger.dart';
 import '../../../../../shared/constants/measurement_fields.dart';
@@ -1561,16 +1563,46 @@ class OrderDetailScreen extends HookConsumerWidget {
         orderMeasurements: orderMeasurements,
       );
 
-      // Navigate to editable print preview
       if (context.mounted) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) => EditablePrintPreviewScreen(
-              order: orderDetail,
-              printType: printType,
+        if (printType == 'tailor_sheet') {
+          // For job sheets: print directly without preview
+          try {
+            final printer = PdfPrinter();
+            final pdfBytes = await JobSheetPrinter().generate(
+              orderDetail,
+              PdfPrinter.a5Format,
+            );
+            await printer.printPdf(pdfBytes);
+
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Job sheet sent to printer'),
+                  backgroundColor: Colors.green,
+                ),
+              );
+            }
+          } catch (e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Error printing job sheet: $e'),
+                  backgroundColor: Colors.red,
+                ),
+              );
+            }
+          }
+        } else {
+          // For customer receipts: show editable preview
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => EditablePrintPreviewScreen(
+                order: orderDetail,
+                printType: printType,
+              ),
             ),
-          ),
-        );
+          );
+        }
       }
     } catch (e) {
       if (context.mounted) {

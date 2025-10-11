@@ -7,11 +7,11 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:image/image.dart' as img;
 import '../../../../shared/models/order_detail.dart';
-import '../../../../shared/models/garment_type.dart';
 import '../../../../shared/services/core/settings_service.dart';
 import '../../../../shared/services/core/error_handling_service.dart';
 import 'printer_interface.dart';
 import '../../../../shared/assets/fdh_svg.dart' as assets;
+import 'job_sheet_printer.dart';
 
 /// PDF printer implementation using pdf and printing packages
 class PdfPrinter implements PrinterInterface {
@@ -19,9 +19,29 @@ class PdfPrinter implements PrinterInterface {
   static const String _shopAddress = '123 Fashion Street, City Center';
   static const String _shopPhone = '+1 (555) 123-4567';
 
+  /// PDF header height percentage (10-30% range, default 20%)
+  static const double _pdfHeaderHeightPercent = 0.20;
+
+  /// Clamp helper for doubles
+  double _clampDouble(double value, double min, double max) {
+    if (value < min) return min;
+    if (value > max) return max;
+    return value;
+  }
+
+  /// Returns the fixed header height used across all header variants
+  double _headerHeight(PdfPageFormat pageFormat) =>
+      pageFormat.height * _pdfHeaderHeightPercent;
+
+  // Job-sheet-specific height estimations moved into JobSheetPrinter
+
   /// Convert millimeters to PDF points
   /// 1 mm = 2.8346456693 PDF points (72 DPI)
   static double mmToPdfPoints(double mm) => mm * 2.8346456693;
+
+  /// Convert inches to PDF points
+  /// 1 inch = 72 PDF points (72 DPI)
+  static double inchesToPdfPoints(double inches) => inches * 72.0;
 
   /// Thermal roll page format (80mm width)
   static final PdfPageFormat thermal80mm = PdfPageFormat(
@@ -30,15 +50,46 @@ class PdfPrinter implements PrinterInterface {
     marginAll: mmToPdfPoints(5),
   );
 
-  /// A4 page format for desktop printing
-  static const PdfPageFormat a4Format = PdfPageFormat.a4;
+  /// A4 page format for desktop printing with proper margins
+  static final PdfPageFormat a4Format = PdfPageFormat(
+    PdfPageFormat.a4.width,
+    PdfPageFormat.a4.height,
+    marginAll: 1.5 * PdfPageFormat.cm,
+  );
 
-  // A5 page format for customer receipt
+  /// A5 page format for customer receipt
   static final PdfPageFormat a5Format = PdfPageFormat(
     PdfPageFormat.a5.width,
     PdfPageFormat.a5.height,
-    marginAll: 20,
+    marginAll: mmToPdfPoints(3),
   );
+
+  /// Letter page format (8.5" x 11")
+  static final PdfPageFormat letterFormat = PdfPageFormat(
+    inchesToPdfPoints(8.5),
+    inchesToPdfPoints(11),
+    marginAll: 1.5 * PdfPageFormat.cm,
+  );
+
+  /// Legal page format (8.5" x 14")
+  static final PdfPageFormat legalFormat = PdfPageFormat(
+    inchesToPdfPoints(8.5),
+    inchesToPdfPoints(14),
+    marginAll: 1.5 * PdfPageFormat.cm,
+  );
+
+  /// Create custom page format from dimensions in inches
+  static PdfPageFormat customFormat(
+    double widthInches,
+    double heightInches, {
+    double marginInches = 0.6,
+  }) {
+    return PdfPageFormat(
+      inchesToPdfPoints(widthInches),
+      inchesToPdfPoints(heightInches),
+      marginAll: inchesToPdfPoints(marginInches),
+    );
+  }
 
   @override
   Future<Uint8List> generateCustomerPdf(OrderDetail order) async {
@@ -46,7 +97,7 @@ class PdfPrinter implements PrinterInterface {
   }
 
   /// Very light business name watermark
-  pw.Widget _buildWatermark(OrderDetail order) {
+  pw.Widget _buildWatermark(OrderDetail order, PdfPageFormat pageFormat) {
     final businessName = order.shopName ?? SettingsService.businessName;
     if (businessName.isEmpty) return pw.SizedBox();
 
@@ -58,7 +109,7 @@ class PdfPrinter implements PrinterInterface {
           pw.Positioned(
             left: 0,
             right: 0,
-            top: 200,
+            top: _clampDouble(pageFormat.height * 0.45, 120, 220),
             child: pw.Center(
               child: pw.Opacity(
                 opacity: 0.05,
@@ -95,7 +146,6 @@ class PdfPrinter implements PrinterInterface {
   ) async {
     final doc = pw.Document();
 
-    // Check if there's a custom PDF header
     final pdfHeaderPath = SettingsService.pdfHeaderPath;
     final hasCustomPdfHeader =
         pdfHeaderPath.isNotEmpty &&
@@ -108,25 +158,37 @@ class PdfPrinter implements PrinterInterface {
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              // Custom PDF header or default shop header
               if (hasCustomPdfHeader)
                 _buildPdfHeader(pageFormat, pdfHeaderPath)
               else
                 _buildShopHeader(pageFormat, order),
 
-              _buildWatermark(order),
-              pw.SizedBox(height: 16),
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(left: 24, right: 24, top: 8),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    _buildWatermark(order, pageFormat),
+                    pw.SizedBox(height: 16),
 
-              // Top info layout (two columns): left (order, customer, phone), right (dates)
-              _buildTopInfoGrid(order),
-              pw.SizedBox(height: 16),
+                    _buildTopInfoGrid(order, pageFormat, scale: 1.0),
+                    pw.SizedBox(height: 16),
 
-              // Garments summary (no measurements)
-              _buildGarmentsSummary(order),
+                    _buildGarmentsSummary(order),
+                  ],
+                ),
+              ),
 
-              // Footer
               pw.Spacer(),
-              _buildCustomerFooter(),
+
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(
+                  left: 24,
+                  right: 24,
+                  bottom: 8,
+                ),
+                child: _buildCustomerFooter(),
+              ),
             ],
           );
         },
@@ -138,7 +200,9 @@ class PdfPrinter implements PrinterInterface {
 
   @override
   Future<Uint8List> generateTailorPdf(OrderDetail order) async {
-    return _generateTailorPdf(order, a4Format);
+    // Delegate to dedicated JobSheetPrinter for clearer separation
+    final js = JobSheetPrinter();
+    return js.generate(order, a5Format);
   }
 
   /// Generate tailor PDF with specific page format
@@ -146,101 +210,8 @@ class PdfPrinter implements PrinterInterface {
     OrderDetail order,
     PdfPageFormat pageFormat,
   ) async {
-    return _generateTailorPdf(order, pageFormat);
-  }
-
-  Future<Uint8List> _generateTailorPdf(
-    OrderDetail order,
-    PdfPageFormat pageFormat,
-  ) async {
-    final doc = pw.Document();
-
-    // Check if there's a custom PDF header
-    final pdfHeaderPath = SettingsService.pdfHeaderPath;
-    final hasCustomPdfHeader =
-        pdfHeaderPath.isNotEmpty &&
-        (pdfHeaderPath.startsWith('http') || File(pdfHeaderPath).existsSync());
-
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: pageFormat,
-        margin: pw.EdgeInsets.zero,
-        build: (pw.Context context) {
-          return [
-            // Custom PDF header or default shop header (max 10% height, full width)
-            if (hasCustomPdfHeader)
-              _buildPdfHeader(pageFormat, pdfHeaderPath)
-            else
-              _buildShopHeader(pageFormat, order),
-
-            // Content with margins
-            pw.Padding(
-              padding: const pw.EdgeInsets.only(left: 16, right: 16, top: 8),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  _buildWatermark(order),
-                  pw.SizedBox(height: 8),
-
-                  // Order information
-                  _buildOrderInfo(order),
-                  pw.SizedBox(height: 6),
-
-                  // Customer information
-                  _buildCustomerInfo(order),
-                  pw.SizedBox(height: 6),
-
-                  // Delivery information
-                  _buildDeliveryInfo(order),
-                  pw.SizedBox(height: 8),
-
-                  // Garments as pills
-                  _buildGarmentsPills(order),
-                  pw.SizedBox(height: 8),
-
-                  // Measurements as pills
-                  _buildMeasurementsPills(order),
-                  pw.SizedBox(height: 12),
-
-                  // Notes section with flexible height
-                  pw.Container(
-                    constraints: pw.BoxConstraints(minHeight: 100),
-                    width: double.infinity,
-                    padding: const pw.EdgeInsets.all(8),
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(color: PdfColors.grey300),
-                      borderRadius: pw.BorderRadius.circular(4),
-                    ),
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      mainAxisSize: pw.MainAxisSize.min,
-                      children: [
-                        pw.Text(
-                          'Notes:',
-                          style: pw.TextStyle(
-                            fontSize: 12,
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                        pw.SizedBox(height: 4),
-                        if (order.notes != null && order.notes!.isNotEmpty)
-                          pw.Text(
-                            order.notes!,
-                            style: pw.TextStyle(fontSize: 10),
-                          ),
-                      ],
-                    ),
-                  ),
-                  pw.SizedBox(height: 16),
-                ],
-              ),
-            ),
-          ];
-        },
-      ),
-    );
-
-    return doc.save();
+    final js = JobSheetPrinter();
+    return js.generate(order, pageFormat);
   }
 
   @override
@@ -261,28 +232,19 @@ class PdfPrinter implements PrinterInterface {
   /// Build PDF header from uploaded file (supports PNG, JPG, SVG, PDF)
   /// Renders edge-to-edge (full width, no margins)
   pw.Widget _buildPdfHeader(PdfPageFormat pageFormat, String filePath) {
-    print('[PdfPrinter] Building PDF header from: $filePath');
-
     try {
-      // Cloud URLs should have been downloaded and cached already via pullFromRemote
-      // If filePath is still a cloud URL, throw to trigger fallback to default header
       if (filePath.startsWith('http')) {
-        print('[PdfPrinter] WARNING: Cloud URL not yet cached locally');
         throw Exception('PDF header not cached locally yet');
       }
 
       final file = File(filePath);
       if (!file.existsSync()) {
-        print('[PdfPrinter] ERROR: Header file not found');
         throw Exception('Header file not found');
       }
 
       final ext = path.extension(filePath).toLowerCase();
-      print('[PdfPrinter] Header file extension: $ext');
 
       if (ext == '.pdf') {
-        print('[PdfPrinter] PDF detected, looking for converted image');
-
         final appDocDir = file.parent;
         final cacheDir = Directory(
           path.join(appDocDir.path, 'pdf_header_cache'),
@@ -295,114 +257,101 @@ class PdfPrinter implements PrinterInterface {
             if (cachedFile is File &&
                 cachedFile.path.endsWith('.png') &&
                 cachedFile.path.contains(pdfName.hashCode.toString())) {
-              print(
-                '[PdfPrinter] Using cached converted image: ${cachedFile.path}',
-              );
-
               try {
                 final bytes = cachedFile.readAsBytesSync();
-                final maxHeaderHeight = pageFormat.height * 0.1;
-                return pw.Container(
+                final maxHeaderHeight =
+                    pageFormat.height * _pdfHeaderHeightPercent;
+                return pw.SizedBox(
                   width: pageFormat.width,
                   height: maxHeaderHeight,
-                  child: pw.Image(
-                    pw.MemoryImage(bytes),
-                    fit: pw.BoxFit.contain,
-                    alignment: pw.Alignment.center,
+                  child: pw.Center(
+                    child: pw.Image(
+                      pw.MemoryImage(bytes),
+                      fit: pw.BoxFit.contain,
+                      width: pageFormat.width,
+                      height: maxHeaderHeight,
+                    ),
                   ),
                 );
               } catch (e) {
-                print('[PdfPrinter] Error loading converted image: $e');
+                continue;
               }
             }
           }
         }
 
-        print(
-          '[PdfPrinter] PDF conversion not available, using default header',
-        );
-
         throw Exception(
           'PDF headers require conversion - using default header',
         );
       } else if (ext == '.svg') {
-        print('[PdfPrinter] Rendering SVG header');
-
         try {
           final svgString = file.readAsStringSync();
-          final maxHeaderHeight = pageFormat.height * 0.1;
-          return pw.Container(
+          final maxHeaderHeight = pageFormat.height * _pdfHeaderHeightPercent;
+          return pw.SizedBox(
             width: pageFormat.width,
             height: maxHeaderHeight,
-            child: pw.SvgImage(svg: svgString, fit: pw.BoxFit.contain),
+            child: pw.Center(
+              child: pw.SvgImage(
+                svg: svgString,
+                fit: pw.BoxFit.contain,
+                width: pageFormat.width,
+                height: maxHeaderHeight,
+              ),
+            ),
           );
         } catch (e) {
-          print('[PdfPrinter] SVG load error: $e');
           throw Exception('Failed to load SVG: $e');
         }
       } else if (['.png', '.jpg', '.jpeg'].contains(ext)) {
-        print('[PdfPrinter] Rendering image header');
-
         try {
           final bytes = file.readAsBytesSync();
-
-          // Decode image to get dimensions
           final image = img.decodeImage(bytes);
+
           if (image != null) {
             final imageWidth = image.width;
             final imageHeight = image.height;
             final aspectRatio = imageWidth / imageHeight;
 
-            // Calculate optimal height based on aspect ratio with 10% max constraint
-            final maxHeaderHeight = pageFormat.height * 0.1;
+            final maxHeaderHeight = pageFormat.height * _pdfHeaderHeightPercent;
             final calculatedHeight = pageFormat.width / aspectRatio;
             final headerHeight = calculatedHeight > maxHeaderHeight
                 ? maxHeaderHeight
                 : calculatedHeight;
 
-            print(
-              '[PdfPrinter] Image: ${imageWidth}x${imageHeight}px, aspect: ${aspectRatio.toStringAsFixed(2)}',
-            );
-            print(
-              '[PdfPrinter] Header will render at: ${pageFormat.width.toStringAsFixed(2)}x${headerHeight.toStringAsFixed(2)}pt (max: ${maxHeaderHeight.toStringAsFixed(2)}pt)',
-            );
-
-            return pw.Container(
+            return pw.SizedBox(
               width: pageFormat.width,
               height: headerHeight,
-              child: pw.Image(
-                pw.MemoryImage(bytes),
-                fit: pw.BoxFit.contain,
-                alignment: pw.Alignment.center,
+              child: pw.Center(
+                child: pw.Image(
+                  pw.MemoryImage(bytes),
+                  fit: pw.BoxFit.contain,
+                  width: pageFormat.width,
+                  height: headerHeight,
+                ),
               ),
             );
           } else {
-            // Fallback if image decode fails with 10% max constraint
-            final maxHeaderHeight = pageFormat.height * 0.1;
-            print(
-              '[PdfPrinter] Could not decode image, using default sizing with max height',
-            );
-            return pw.Container(
+            final maxHeaderHeight = pageFormat.height * _pdfHeaderHeightPercent;
+            return pw.SizedBox(
               width: pageFormat.width,
               height: maxHeaderHeight,
-              child: pw.Image(
-                pw.MemoryImage(bytes),
-                fit: pw.BoxFit.contain,
-                alignment: pw.Alignment.center,
+              child: pw.Center(
+                child: pw.Image(
+                  pw.MemoryImage(bytes),
+                  fit: pw.BoxFit.contain,
+                  width: pageFormat.width,
+                  height: maxHeaderHeight,
+                ),
               ),
             );
           }
         } catch (e) {
-          print('[PdfPrinter] Image load error: $e');
           throw Exception('Failed to load image: $e');
         }
       } else {
-        print('[PdfPrinter] Unsupported format: $ext');
         throw Exception('Unsupported file format: $ext');
       }
     } catch (e, stackTrace) {
-      print('[PdfPrinter] Header build error: $e');
-
       ErrorHandlingService.handleError(
         'Failed to build PDF header: $e',
         exception: e is Exception ? e : Exception(e.toString()),
@@ -411,7 +360,6 @@ class PdfPrinter implements PrinterInterface {
         context: 'PdfPrinter._buildPdfHeader',
       );
 
-      // Fallback to default header
       return _buildShopHeader(
         pageFormat,
         OrderDetail(
@@ -451,122 +399,120 @@ class PdfPrinter implements PrinterInterface {
             ? SettingsService.businessPhone
             : null);
 
-    return pw.Container(
-      width: pageFormat.width,
-      padding: const pw.EdgeInsets.all(8),
-      decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: PdfColors.black, width: 1),
-      ),
-      child: pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.center,
-        children: [
-          if (hasLogo)
-            pw.Container(
-              width: isThermal ? 36 : 56,
-              height: isThermal ? 36 : 56,
-              alignment: pw.Alignment.center,
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: PdfColors.grey),
-              ),
-              child: () {
-                try {
-                  final ext = path.extension(logoPath).toLowerCase();
-                  if (ext == '.svg') {
-                    final svgString = File(logoPath).readAsStringSync();
-                    return pw.SvgImage(
-                      svg: svgString,
-                      height: isThermal ? 32 : 48,
-                      fit: pw.BoxFit.contain,
-                    );
-                  }
-                  final bytes = File(logoPath).readAsBytesSync();
-                  return pw.Image(
-                    pw.MemoryImage(bytes),
+    final headerHeight = _headerHeight(pageFormat);
+    final content = pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.center,
+      children: [
+        if (hasLogo)
+          pw.Container(
+            width: isThermal ? 36 : 56,
+            height: isThermal ? 36 : 56,
+            alignment: pw.Alignment.center,
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey),
+            ),
+            child: () {
+              try {
+                final ext = path.extension(logoPath).toLowerCase();
+                if (ext == '.svg') {
+                  final svgString = File(logoPath).readAsStringSync();
+                  return pw.SvgImage(
+                    svg: svgString,
                     height: isThermal ? 32 : 48,
                     fit: pw.BoxFit.contain,
                   );
-                } catch (_) {
-                  // Fallback to empty box if image type cannot be determined
-                  return pw.SizedBox();
                 }
-              }(),
-            )
-          else if (includeLogo && assets.kDefaultAppLogoSvg.isNotEmpty)
-            pw.Container(
-              width: isThermal ? 36 : 56,
-              height: isThermal ? 36 : 56,
-              alignment: pw.Alignment.center,
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: PdfColors.grey),
-              ),
-              child: pw.SvgImage(
-                svg: assets.kDefaultAppLogoSvg,
-                height: isThermal ? 32 : 48,
-                fit: pw.BoxFit.contain,
-              ),
-            )
-          else
-            pw.SizedBox(
-              width: isThermal ? 36 : 56,
-              height: isThermal ? 36 : 56,
+                final bytes = File(logoPath).readAsBytesSync();
+                return pw.Image(
+                  pw.MemoryImage(bytes),
+                  height: isThermal ? 32 : 48,
+                  fit: pw.BoxFit.contain,
+                );
+              } catch (_) {
+                // Fallback to empty box if image type cannot be determined
+                return pw.SizedBox();
+              }
+            }(),
+          )
+        else if (includeLogo && assets.kDefaultAppLogoSvg.isNotEmpty)
+          pw.Container(
+            width: isThermal ? 36 : 56,
+            height: isThermal ? 36 : 56,
+            alignment: pw.Alignment.center,
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey),
             ),
-          pw.SizedBox(width: 12),
-          pw.Expanded(
-            child: pw.Column(
-              mainAxisSize: pw.MainAxisSize.min,
-              crossAxisAlignment: pw.CrossAxisAlignment.center,
-              children: [
+            child: pw.SvgImage(
+              svg: assets.kDefaultAppLogoSvg,
+              height: isThermal ? 32 : 48,
+              fit: pw.BoxFit.contain,
+            ),
+          )
+        else
+          pw.SizedBox(width: isThermal ? 36 : 56, height: isThermal ? 36 : 56),
+        pw.SizedBox(width: 12),
+        pw.Expanded(
+          child: pw.Column(
+            mainAxisSize: pw.MainAxisSize.min,
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: [
+              pw.Text(
+                businessName.isNotEmpty ? businessName : _shopName,
+                style: pw.TextStyle(
+                  fontSize: isThermal ? 14 : 18,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+                textAlign: pw.TextAlign.center,
+              ),
+              if (!isThermal) ...[
+                pw.SizedBox(height: 2),
                 pw.Text(
-                  businessName.isNotEmpty ? businessName : _shopName,
-                  style: pw.TextStyle(
-                    fontSize: isThermal ? 14 : 18,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
+                  businessAddress ?? _shopAddress,
+                  style: pw.TextStyle(fontSize: 10),
                   textAlign: pw.TextAlign.center,
                 ),
-                if (!isThermal) ...[
-                  pw.SizedBox(height: 2),
-                  pw.Text(
-                    businessAddress ?? _shopAddress,
-                    style: pw.TextStyle(fontSize: 10),
-                    textAlign: pw.TextAlign.center,
-                  ),
-                  pw.Text(
-                    businessPhone ?? _shopPhone,
-                    style: pw.TextStyle(fontSize: 10),
-                    textAlign: pw.TextAlign.center,
-                  ),
-                ],
+                pw.Text(
+                  businessPhone ?? _shopPhone,
+                  style: pw.TextStyle(fontSize: 10),
+                  textAlign: pw.TextAlign.center,
+                ),
               ],
-            ),
+            ],
           ),
-        ],
-      ),
-    );
-  }
-
-  /// Build order information section
-  pw.Widget _buildOrderInfo(OrderDetail order) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'Order: ${order.orderNumber}',
-          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
-        ),
-        // Do not show status on print
-        pw.Text(
-          'Created: ${_formatDateTime(order.createdAt)}',
-          style: pw.TextStyle(fontSize: 10),
         ),
       ],
+    );
+
+    return pw.SizedBox(
+      width: pageFormat.width,
+      height: headerHeight,
+      child: pw.Container(
+        padding: const pw.EdgeInsets.all(8),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: PdfColors.black, width: 1),
+        ),
+        child: content,
+      ),
     );
   }
 
   /// Top info grid combining order/customer/dates per requested layout
-  pw.Widget _buildTopInfoGrid(OrderDetail order) {
+  pw.Widget _buildTopInfoGrid(
+    OrderDetail order,
+    PdfPageFormat pageFormat, {
+    double scale = 1.0,
+  }) {
     // Left: order number, customer name (larger), phone
     // Right: order date, delivery date
+    final double rightColWidth = _clampDouble(
+      pageFormat.width * 0.28,
+      120,
+      180,
+    );
+    final double titleSize = 12 * scale;
+    final double nameSize = 16 * scale;
+    final double smallGap = 4 * scale;
+    final double medGap = 6 * scale;
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
@@ -577,84 +523,47 @@ class PdfPrinter implements PrinterInterface {
               pw.Text(
                 'Order: ${order.orderNumber}',
                 style: pw.TextStyle(
-                  fontSize: 12,
+                  fontSize: titleSize,
                   fontWeight: pw.FontWeight.bold,
                 ),
               ),
-              pw.SizedBox(height: 6),
+              pw.SizedBox(height: medGap),
               pw.Text(
                 order.customerName,
                 style: pw.TextStyle(
-                  fontSize: 16,
+                  fontSize: nameSize,
                   fontWeight: pw.FontWeight.bold,
                 ),
               ),
-              pw.SizedBox(height: 4),
+              pw.SizedBox(height: smallGap),
               if (order.phone.isNotEmpty)
                 pw.Text(
                   'Phone: ${order.phone}',
-                  style: pw.TextStyle(fontSize: 12),
+                  style: pw.TextStyle(fontSize: titleSize),
                 ),
             ],
           ),
         ),
-        pw.SizedBox(width: 12),
+        pw.SizedBox(width: 12 * scale),
         pw.SizedBox(
-          width: 180,
+          width: rightColWidth,
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.Text(
                 'Order Date: ${_formatDate(order.createdAt)}',
-                style: pw.TextStyle(fontSize: 12),
+                style: pw.TextStyle(fontSize: titleSize),
               ),
-              pw.SizedBox(height: 4),
+              pw.SizedBox(height: smallGap),
               pw.Text(
                 'Delivery Date: ${_formatDate(order.deliveryDate)}',
                 style: pw.TextStyle(
-                  fontSize: 12,
+                  fontSize: titleSize,
                   fontWeight: pw.FontWeight.bold,
                 ),
               ),
             ],
           ),
-        ),
-      ],
-    );
-  }
-
-  /// Build customer information section
-  pw.Widget _buildCustomerInfo(OrderDetail order) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'Customer Information',
-          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
-        ),
-        pw.SizedBox(height: 4),
-        pw.Text(
-          'Name: ${order.customerName}',
-          style: pw.TextStyle(fontSize: 10),
-        ),
-        // Address intentionally omitted
-      ],
-    );
-  }
-
-  /// Build delivery information section
-  pw.Widget _buildDeliveryInfo(OrderDetail order) {
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'Delivery Information',
-          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
-        ),
-        pw.SizedBox(height: 4),
-        pw.Text(
-          'Delivery Date: ${_formatDate(order.deliveryDate)}',
-          style: pw.TextStyle(fontSize: 10),
         ),
       ],
     );
@@ -854,123 +763,15 @@ class PdfPrinter implements PrinterInterface {
     );
   }
 
-  /// Build garments as compact pills
-  pw.Widget _buildGarmentsPills(OrderDetail order) {
-    if (order.garments.isEmpty) {
-      return pw.SizedBox();
-    }
+  // Job-sheet-specific pills moved into JobSheetPrinter
 
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'Garments:',
-          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
-        ),
-        pw.SizedBox(height: 6),
-        pw.Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: order.garments.map((garment) {
-            final display = garment.displayName.isNotEmpty
-                ? garment.displayName
-                : GarmentType.fromString(garment.type).displayName;
+  // Job-sheet-specific pills moved into JobSheetPrinter
 
-            return pw.Container(
-              padding: const pw.EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 6,
-              ),
-              decoration: pw.BoxDecoration(
-                color: PdfColors.grey100,
-                borderRadius: pw.BorderRadius.circular(4),
-                border: pw.Border.all(color: PdfColors.grey300),
-              ),
-              child: pw.Text(
-                '${garment.quantity} × $display',
-                style: pw.TextStyle(
-                  fontSize: 10,
-                  fontWeight: pw.FontWeight.normal,
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  /// Build measurements as compact pills
-  pw.Widget _buildMeasurementsPills(OrderDetail order) {
-    // Collect all measurements: order-level first, then garment-level
-    final allMeasurements = <String, String>{};
-
-    // Add order-level measurements first
-    if (order.orderMeasurements.isNotEmpty) {
-      allMeasurements.addAll(order.orderMeasurements);
-    }
-
-    // Then add garment-level measurements
-    for (final garment in order.garments) {
-      if (garment.measurements.isNotEmpty) {
-        allMeasurements.addAll(garment.measurements);
-      }
-    }
-
-    print(
-      '[PdfPrinter] Order measurements: ${order.orderMeasurements.length}, Garment measurements: ${allMeasurements.length - order.orderMeasurements.length}, Total: ${allMeasurements.length}',
-    );
-
-    if (allMeasurements.isEmpty) {
-      return pw.SizedBox();
-    }
-
-    return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          'Measurements:',
-          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
-        ),
-        pw.SizedBox(height: 6),
-        pw.Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: allMeasurements.entries.map((entry) {
-            final value = entry.value;
-            final isNumeric = double.tryParse(value) != null;
-            final displayValue = isNumeric ? '$value"' : value;
-
-            return pw.Container(
-              padding: const pw.EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 6,
-              ),
-              decoration: pw.BoxDecoration(
-                color: PdfColors.grey100,
-                borderRadius: pw.BorderRadius.circular(4),
-                border: pw.Border.all(color: PdfColors.grey300),
-              ),
-              child: pw.Text(
-                '${entry.key}: $displayValue',
-                style: pw.TextStyle(
-                  fontSize: 10,
-                  fontWeight: pw.FontWeight.normal,
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  // Tailor signature section intentionally removed
+  // Job-sheet-specific notes moved into JobSheetPrinter
 
   /// Build customer footer
   pw.Widget _buildCustomerFooter() {
     return pw.Container(
-      width: double.infinity,
       padding: const pw.EdgeInsets.all(8),
       decoration: pw.BoxDecoration(
         border: pw.Border.all(color: PdfColors.black, width: 1),
@@ -987,11 +788,5 @@ class PdfPrinter implements PrinterInterface {
   String _formatDate(DateTime date) {
     final localDate = date.isUtc ? date.toLocal() : date;
     return '${localDate.day}/${localDate.month}/${localDate.year}';
-  }
-
-  /// Format date and time for display
-  String _formatDateTime(DateTime dateTime) {
-    final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
-    return '${localTime.day}/${localTime.month}/${localTime.year} ${localTime.hour}:${localTime.minute.toString().padLeft(2, '0')}';
   }
 }

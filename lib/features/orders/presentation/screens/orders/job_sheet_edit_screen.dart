@@ -9,6 +9,7 @@ import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/providers/providers.dart';
 import '../../../../../shared/constants/ui_constants.dart';
 import '../../../../printing/domain/printers/pdf_printer.dart';
+import '../../../../printing/domain/printers/job_sheet_printer.dart';
 
 class JobSheetEditScreen extends HookConsumerWidget {
   final OrderDetail order;
@@ -644,7 +645,10 @@ class JobSheetEditScreen extends HookConsumerWidget {
       );
 
       final printer = PdfPrinter();
-      final Uint8List pdfBytes = await printer.generateTailorPdf(updatedOrder);
+      final Uint8List pdfBytes = await JobSheetPrinter().generate(
+        updatedOrder,
+        PdfPrinter.a5Format,
+      );
 
       await printer.printPdf(pdfBytes);
 

@@ -10,6 +10,7 @@ import '../../../../shared/services/orders/order_service.dart';
 import '../../../../shared/providers/providers.dart';
 import '../domain/printers/pdf_printer.dart';
 import '../domain/print_data_provider.dart';
+import '../domain/printers/job_sheet_printer.dart';
 
 class EditablePrintPreviewScreen extends HookConsumerWidget {
   final OrderDetail order;
@@ -878,8 +879,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           );
           break;
         case 'tailor_sheet':
-          pdfBytes = await printer.generateTailorPdf(
+          pdfBytes = await JobSheetPrinter().generate(
             _createUpdatedOrderDetail(printData),
+            PdfPrinter.a5Format,
           );
           break;
         default:

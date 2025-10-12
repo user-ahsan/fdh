@@ -10,6 +10,7 @@ import 'app_logo_widget.dart';
 import '../../features/orders/presentation/screens/tools/tools_screen.dart';
 import '../../features/orders/presentation/screens/settings/settings_screen.dart';
 import '../../features/orders/presentation/screens/settings/profile_screen.dart';
+import '../../features/analytics/presentation/screens/analytics_dashboard_screen.dart';
 // Removed ExportImportScreen navigation per request
 // No imports of screens that would create circular dependencies
 
@@ -226,6 +227,20 @@ class AppDrawer extends HookConsumerWidget {
                           );
                         }
                       },
+                    );
+                  },
+                ),
+
+                // Analytics Dashboard (below Tools, before Sync)
+                ListTile(
+                  leading: const Icon(Icons.analytics),
+                  title: const Text('Analytics Dashboard'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) => const AnalyticsDashboardScreen(),
+                      ),
                     );
                   },
                 ),

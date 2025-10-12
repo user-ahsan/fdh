@@ -63,7 +63,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
           _nav(
             context,
             'Delete ALL Data (Local + Cloud)',
-            'Deletes all orders, garments, attachments, and garment types (incl. defaults) locally and in Supabase',
+            'Deletes all orders and attachments locally and in the cloud',
             Icons.delete_forever,
             () async {
               final confirmed = await showDialog<bool>(
@@ -71,7 +71,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
                 builder: (ctx) => AlertDialog(
                   title: const Text('Delete ALL data?'),
                   content: const Text(
-                    'This will permanently delete all orders, garments, and attachments locally and in the cloud. This cannot be undone.',
+                    'This will permanently delete all orders and attachments locally and in the cloud. This cannot be undone.',
                   ),
                   actions: [
                     TextButton(
@@ -102,19 +102,6 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
                 final session = sp.auth.currentSession;
                 if (session != null) {
                   try {
-                    // Delete cloud garment types (owner)
-                    await sp
-                        .from('garment_types')
-                        .delete()
-                        .eq('owner', session.user.id);
-                    // Attempt clearing built-ins if owned null (best effort; RLS may block)
-                    try {
-                      await sp
-                          .from('garment_types')
-                          .delete()
-                          .isFilter('owner', null)
-                          .eq('is_built_in', true);
-                    } catch (_) {}
                     await sp
                         .from('orders')
                         .delete()
@@ -134,17 +121,11 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
 
                 // Delete local DB data
                 await ref.read(ordersDaoProvider).deleteAllOrdersAndRelated();
-                // Clear local garment type caches and disable built-ins
-                await SettingsService.setCachedRemoteGarmentTypes([]);
-                await SettingsService.setCustomGarmentTypes([]);
-                await SettingsService.setBuiltInsEnabled(false);
 
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text(
-                        'All data deleted (orders, attachments, garment types)',
-                      ),
+                      content: Text('All data deleted (orders, attachments)'),
                       backgroundColor: Colors.red,
                     ),
                   );

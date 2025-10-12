@@ -486,12 +486,16 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       }
 
       await (update(orders)..where((o) => o.id.equals(validatedId))).write(
-        OrdersCompanion(deleted: const Value(true)),
+        OrdersCompanion(
+          deleted: const Value(true),
+          syncStatus: const Value('pending'),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
       );
 
       // Log soft deletion for operational purposes
       DetailedLogger.db(
-        'Order marked as deleted (soft delete)',
+        'Order marked as deleted (soft delete), sync status set to pending',
         metadata: {'orderId': validatedId},
       );
     });

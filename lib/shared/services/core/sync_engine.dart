@@ -183,13 +183,13 @@ class SyncEngine {
     try {
       // Optimize query to reduce RLS policy overhead
       // Use indexed fields and limit result set
+      // NOTE: We now fetch both deleted and non-deleted orders to handle deletions properly
       final results = await _sp
           .from('orders')
           .select(
             'id, local_id, order_number, customer_name, phone, address, order_received_at, delivery_date, status, notes, total, paid, remaining, created_at, updated_at, deleted',
           )
           .eq('owner', uid)
-          .eq('deleted', false)
           .order('updated_at', ascending: false) // Use indexed field
           .limit(50) // Reduced batch size for better performance
           .timeout(
@@ -236,7 +236,8 @@ class SyncEngine {
     final List<Order> localChanged = localAll.where((o) {
       final changedSince = since == null || o.updatedAt.isAfter(since);
       final pending = o.syncStatus != 'synced';
-      return changedSince || pending;
+      final notDeleted = !o.deleted;
+      return (changedSince || pending) && notDeleted;
     }).toList();
     PerformanceLogger.endTiming(
       'sync.fetchLocalOrders',

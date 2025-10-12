@@ -22,6 +22,18 @@ class PdfPrinter implements PrinterInterface {
   /// PDF header height percentage (10-30% range, default 20%)
   static const double _pdfHeaderHeightPercent = 0.20;
 
+  /// Cache for loaded fonts
+  static pw.Font? _regularFont;
+  static pw.Font? _boldFont;
+
+  /// Load Unicode-compatible fonts
+  static Future<void> _loadFonts() async {
+    if (_regularFont == null || _boldFont == null) {
+      _regularFont = await PdfGoogleFonts.notoSansRegular();
+      _boldFont = await PdfGoogleFonts.notoSansBold();
+    }
+  }
+
   /// Clamp helper for doubles
   double _clampDouble(double value, double min, double max) {
     if (value < min) return min;
@@ -126,7 +138,7 @@ class PdfPrinter implements PrinterInterface {
                     businessName,
                     style: pw.TextStyle(
                       fontSize: 72,
-                      fontWeight: pw.FontWeight.bold,
+                      font: _boldFont,
                       color: PdfColors.grey,
                     ),
                   ),
@@ -152,6 +164,9 @@ class PdfPrinter implements PrinterInterface {
     PdfPageFormat pageFormat,
   ) async {
     try {
+      // Load fonts first to support Unicode characters
+      await _loadFonts();
+
       final doc = pw.Document();
 
       final pdfHeaderPath = SettingsService.pdfHeaderPath;
@@ -496,7 +511,7 @@ class PdfPrinter implements PrinterInterface {
                 businessName.isNotEmpty ? businessName : _shopName,
                 style: pw.TextStyle(
                   fontSize: isThermal ? 14 : 18,
-                  fontWeight: pw.FontWeight.bold,
+                  font: _boldFont,
                 ),
                 textAlign: pw.TextAlign.center,
               ),
@@ -504,12 +519,12 @@ class PdfPrinter implements PrinterInterface {
                 pw.SizedBox(height: 2),
                 pw.Text(
                   businessAddress ?? _shopAddress,
-                  style: pw.TextStyle(fontSize: 10),
+                  style: pw.TextStyle(fontSize: 10, font: _regularFont),
                   textAlign: pw.TextAlign.center,
                 ),
                 pw.Text(
                   businessPhone ?? _shopPhone,
-                  style: pw.TextStyle(fontSize: 10),
+                  style: pw.TextStyle(fontSize: 10, font: _regularFont),
                   textAlign: pw.TextAlign.center,
                 ),
               ],
@@ -558,24 +573,18 @@ class PdfPrinter implements PrinterInterface {
             children: [
               pw.Text(
                 'Order: ${order.orderNumber}',
-                style: pw.TextStyle(
-                  fontSize: titleSize,
-                  fontWeight: pw.FontWeight.bold,
-                ),
+                style: pw.TextStyle(fontSize: titleSize, font: _boldFont),
               ),
               pw.SizedBox(height: medGap),
               pw.Text(
                 order.customerName,
-                style: pw.TextStyle(
-                  fontSize: nameSize,
-                  fontWeight: pw.FontWeight.bold,
-                ),
+                style: pw.TextStyle(fontSize: nameSize, font: _boldFont),
               ),
               pw.SizedBox(height: smallGap),
               if (order.phone.isNotEmpty)
                 pw.Text(
                   'Phone: ${order.phone}',
-                  style: pw.TextStyle(fontSize: titleSize),
+                  style: pw.TextStyle(fontSize: titleSize, font: _regularFont),
                 ),
             ],
           ),
@@ -588,15 +597,12 @@ class PdfPrinter implements PrinterInterface {
             children: [
               pw.Text(
                 'Order Date: ${_formatDate(order.createdAt)}',
-                style: pw.TextStyle(fontSize: titleSize),
+                style: pw.TextStyle(fontSize: titleSize, font: _regularFont),
               ),
               pw.SizedBox(height: smallGap),
               pw.Text(
                 'Delivery Date: ${_formatDate(order.deliveryDate)}',
-                style: pw.TextStyle(
-                  fontSize: titleSize,
-                  fontWeight: pw.FontWeight.bold,
-                ),
+                style: pw.TextStyle(fontSize: titleSize, font: _boldFont),
               ),
             ],
           ),
@@ -632,10 +638,7 @@ class PdfPrinter implements PrinterInterface {
                 flex: 1,
                 child: pw.Text(
                   'QT',
-                  style: pw.TextStyle(
-                    fontSize: 10,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
+                  style: pw.TextStyle(fontSize: 10, font: _boldFont),
                   textAlign: pw.TextAlign.center,
                   overflow: pw.TextOverflow.clip,
                 ),
@@ -644,10 +647,7 @@ class PdfPrinter implements PrinterInterface {
                 flex: 4,
                 child: pw.Text(
                   'ITEM',
-                  style: pw.TextStyle(
-                    fontSize: 10,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
+                  style: pw.TextStyle(fontSize: 10, font: _boldFont),
                   textAlign: pw.TextAlign.center,
                   overflow: pw.TextOverflow.clip,
                 ),
@@ -656,10 +656,7 @@ class PdfPrinter implements PrinterInterface {
                 flex: 2,
                 child: pw.Text(
                   'RATE',
-                  style: pw.TextStyle(
-                    fontSize: 10,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
+                  style: pw.TextStyle(fontSize: 10, font: _boldFont),
                   textAlign: pw.TextAlign.right,
                   overflow: pw.TextOverflow.clip,
                 ),
@@ -668,10 +665,7 @@ class PdfPrinter implements PrinterInterface {
                 flex: 3,
                 child: pw.Text(
                   'Sub-Total',
-                  style: pw.TextStyle(
-                    fontSize: 10,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
+                  style: pw.TextStyle(fontSize: 10, font: _boldFont),
                   textAlign: pw.TextAlign.right,
                   overflow: pw.TextOverflow.clip,
                 ),
@@ -695,7 +689,7 @@ class PdfPrinter implements PrinterInterface {
                   flex: 1,
                   child: pw.Text(
                     garment.quantity.toString(),
-                    style: pw.TextStyle(fontSize: 10),
+                    style: pw.TextStyle(fontSize: 10, font: _regularFont),
                     textAlign: pw.TextAlign.center,
                     overflow: pw.TextOverflow.clip,
                   ),
@@ -704,7 +698,7 @@ class PdfPrinter implements PrinterInterface {
                   flex: 4,
                   child: pw.Text(
                     garment.displayName,
-                    style: pw.TextStyle(fontSize: 10),
+                    style: pw.TextStyle(fontSize: 10, font: _regularFont),
                     textAlign: pw.TextAlign.center,
                     overflow: pw.TextOverflow.clip,
                     maxLines: 2,
@@ -714,7 +708,7 @@ class PdfPrinter implements PrinterInterface {
                   flex: 2,
                   child: pw.Text(
                     garment.rate.toInt().toString(),
-                    style: pw.TextStyle(fontSize: 10),
+                    style: pw.TextStyle(fontSize: 10, font: _regularFont),
                     textAlign: pw.TextAlign.right,
                     overflow: pw.TextOverflow.clip,
                   ),
@@ -723,7 +717,7 @@ class PdfPrinter implements PrinterInterface {
                   flex: 3,
                   child: pw.Text(
                     subTotal.toInt().toString(),
-                    style: pw.TextStyle(fontSize: 10),
+                    style: pw.TextStyle(fontSize: 10, font: _regularFont),
                     textAlign: pw.TextAlign.right,
                     overflow: pw.TextOverflow.clip,
                   ),
@@ -746,17 +740,11 @@ class PdfPrinter implements PrinterInterface {
                 children: [
                   pw.Text(
                     'TOTAL',
-                    style: pw.TextStyle(
-                      fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
+                    style: pw.TextStyle(fontSize: 12, font: _boldFont),
                   ),
                   pw.Text(
                     total.toInt().toString(),
-                    style: pw.TextStyle(
-                      fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
+                    style: pw.TextStyle(fontSize: 12, font: _boldFont),
                   ),
                 ],
               ),
@@ -766,17 +754,11 @@ class PdfPrinter implements PrinterInterface {
                 children: [
                   pw.Text(
                     'ADVANCED',
-                    style: pw.TextStyle(
-                      fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
+                    style: pw.TextStyle(fontSize: 12, font: _boldFont),
                   ),
                   pw.Text(
                     advanced.toInt().toString(),
-                    style: pw.TextStyle(
-                      fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
+                    style: pw.TextStyle(fontSize: 12, font: _boldFont),
                   ),
                 ],
               ),
@@ -786,16 +768,13 @@ class PdfPrinter implements PrinterInterface {
                 children: [
                   pw.Text(
                     'BALANCE',
-                    style: pw.TextStyle(
-                      fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
+                    style: pw.TextStyle(fontSize: 12, font: _boldFont),
                   ),
                   pw.Text(
                     balance.toInt().toString(),
                     style: pw.TextStyle(
                       fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
+                      font: _boldFont,
                       color: balance < 0 ? PdfColors.red : PdfColors.black,
                     ),
                   ),
@@ -823,7 +802,7 @@ class PdfPrinter implements PrinterInterface {
       ),
       child: pw.Text(
         'Please keep this receipt for pickup.\nThank you for your business!',
-        style: pw.TextStyle(fontSize: 10),
+        style: pw.TextStyle(fontSize: 10, font: _regularFont),
         textAlign: pw.TextAlign.center,
       ),
     );

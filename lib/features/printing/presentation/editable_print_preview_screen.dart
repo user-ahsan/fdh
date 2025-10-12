@@ -373,7 +373,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           ),
           const SizedBox(width: 8),
           const SizedBox(
-            width: 90,
+            width: 100,
             child: Text(
               'RATE',
               style: TextStyle(
@@ -607,8 +607,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
 
   // Calculate table width for horizontal scrolling
   double _getTableWidth() {
-    // Fixed column widths + spacing: 60 + 8 + 180 + 8 + 90 + 8 + 90 = 444px
-    return 60 + 8 + 180 + 8 + 90 + 8 + 90;
+    // Fixed column widths + spacing: 60 + 8 + 180 + 8 + 100 + 8 + 90 = 454px
+    return 60 + 8 + 180 + 8 + 100 + 8 + 90;
   }
 
   // Performance monitoring and debugging

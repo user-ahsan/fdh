@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import '../constants/measurement_fields.dart';
 import '../services/core/detailed_logger.dart';
@@ -40,19 +41,45 @@ class OrderMeasurementsEditor extends HookWidget {
           ctrlMap[field] = TextEditingController(
             text: initialMeasurements[field] ?? '',
           );
-        } else {
-          // Update text if it changed externally
-          final currentText = ctrlMap[field]!.text;
-          final newText = initialMeasurements[field] ?? '';
-          if (currentText != newText) {
-            ctrlMap[field]!.text = newText;
-          }
         }
 
         // Initialize focus nodes
         if (!focusMap.containsKey(field)) {
           focusMap[field] = externalFocusNodes?[field] ?? FocusNode();
         }
+      }
+
+      return null;
+    }, []); // Remove initialMeasurements dependency
+
+    // Update controller text after build is complete
+    useEffect(() {
+      void updateControllers() {
+        final ctrlMap = controllers.value;
+
+        for (final field in allMeasurementFields) {
+          if (ctrlMap.containsKey(field)) {
+            // Update text if it changed externally
+            final currentText = ctrlMap[field]!.text;
+            final newText = initialMeasurements[field] ?? '';
+            if (currentText != newText) {
+              // Use value setter instead of text setter to avoid triggering listeners during build
+              ctrlMap[field]!.value = ctrlMap[field]!.value.copyWith(
+                text: newText,
+                selection: TextSelection.collapsed(offset: newText.length),
+              );
+            }
+          }
+        }
+      }
+
+      // Update immediately if build is complete, otherwise schedule for after build
+      if (WidgetsBinding.instance.schedulerPhase == SchedulerPhase.idle) {
+        updateControllers();
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => updateControllers(),
+        );
       }
 
       return null;

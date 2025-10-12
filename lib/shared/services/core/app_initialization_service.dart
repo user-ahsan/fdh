@@ -37,8 +37,26 @@ class AppInitializationService {
 
       PerformanceLogger.startTiming('AppInitialization.settingsSync');
       try {
-        // Enable file downloads to sync business logo and header from cloud
-        await SettingsService.pullFromRemote(skipFileDownloads: false);
+        // Pull settings but handle file downloads asynchronously to avoid blocking startup
+        await SettingsService.pullFromRemote(skipFileDownloads: true);
+
+        // Start file downloads in background if needed
+        if (SettingsService.businessLogo.startsWith('http') ||
+            SettingsService.pdfHeaderPath.startsWith('http')) {
+          print(
+            '[AppInitializationService] Starting background file downloads',
+          );
+          // Fire and forget - don't await to avoid blocking startup
+          SettingsService.pullFilesFromRemote().catchError((e) {
+            ErrorHandlingService.handleError(
+              'Background file sync failed: $e',
+              exception: e,
+              type: ErrorType.sync,
+              context: 'AppInitializationService.backgroundFileSync',
+            );
+          });
+        }
+
         PerformanceLogger.endTiming('AppInitialization.settingsSync');
       } catch (e) {
         PerformanceLogger.endTiming(

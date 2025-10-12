@@ -54,8 +54,8 @@ WITH CHECK (
   bucket_id = 'public' AND
   auth.role() = 'authenticated' AND
   (
-    -- Allow uploads to user_id/ folder (for any subfolder structure)
-    (storage.foldername(name))[1] = auth.uid()::text
+    -- Allow uploads to user_id/ folder (corrected index - user ID is at [2])
+    (storage.foldername(name))[2] = auth.uid()::text
   )
 );
 
@@ -72,12 +72,12 @@ TO authenticated
 USING (
   bucket_id = 'public' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 )
 WITH CHECK (
   bucket_id = 'public' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 );
 
 -- Policy: Allow users to delete their own files
@@ -87,7 +87,7 @@ TO authenticated
 USING (
   bucket_id = 'public' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 );
 
 -- =====================================================
@@ -101,7 +101,7 @@ TO authenticated
 WITH CHECK (
   bucket_id = 'attachments' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 );
 
 -- Policy: Allow users to view their own attachments
@@ -111,7 +111,7 @@ TO authenticated
 USING (
   bucket_id = 'attachments' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 );
 
 -- Policy: Allow users to update their own attachments
@@ -121,12 +121,12 @@ TO authenticated
 USING (
   bucket_id = 'attachments' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 )
 WITH CHECK (
   bucket_id = 'attachments' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 );
 
 -- Policy: Allow users to delete their own attachments
@@ -136,7 +136,7 @@ TO authenticated
 USING (
   bucket_id = 'attachments' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 );
 
 -- =====================================================
@@ -150,7 +150,7 @@ TO authenticated
 WITH CHECK (
   bucket_id = 'user_files' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 );
 
 -- Policy: Allow users to view their own files
@@ -160,7 +160,7 @@ TO authenticated
 USING (
   bucket_id = 'user_files' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 );
 
 -- Policy: Allow users to update their own files
@@ -170,12 +170,12 @@ TO authenticated
 USING (
   bucket_id = 'user_files' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 )
 WITH CHECK (
   bucket_id = 'user_files' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 );
 
 -- Policy: Allow users to delete their own files
@@ -185,7 +185,7 @@ TO authenticated
 USING (
   bucket_id = 'user_files' AND
   auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
+  (storage.foldername(name))[2] = auth.uid()::text
 );
 
 -- =====================================================
@@ -210,25 +210,24 @@ ORDER BY policyname;
 SELECT
   'headers/d017eca1-5356-4278-a55d-e6aa9f4c5308/header_1760228448827.png' as test_path,
   storage.foldername('headers/d017eca1-5356-4278-a55d-e6aa9f4c5308/header_1760228448827.png') as folders,
-  (storage.foldername('headers/d017eca1-5356-4278-a55d-e6aa9f4c5308/header_1760228448827.png'))[0] as first_folder,
-  (storage.foldername('headers/d017eca1-5356-4278-a55d-e6aa9f4c5308/header_1760228448827.png'))[1] as second_folder;
+  (storage.foldername('headers/d017eca1-5356-4278-a55d-e6aa9f4c5308/header_1760228448827.png'))[2] as user_id_folder;
 
 -- Also test other common patterns
 SELECT
   'business_logos/d017eca1-5356-4278-a55d-e6aa9f4c5308/logo.png' as business_logo_path,
   storage.foldername('business_logos/d017eca1-5356-4278-a55d-e6aa9f4c5308/logo.png') as logo_folders,
-  (storage.foldername('business_logos/d017eca1-5356-4278-a55d-e6aa9f4c5308/logo.png'))[0] as logo_first,
-  (storage.foldername('business_logos/d017eca1-5356-4278-a55d-e6aa9f4c5308/logo.png'))[1] as logo_second;
+  (storage.foldername('business_logos/d017eca1-5356-4278-a55d-e6aa9f4c5308/logo.png'))[2] as user_id_folder;
 
 -- =====================================================
 -- NOTES
 -- =====================================================
--- 1. Updated policies to be more permissive - now allows any subfolder under user_id
--- 2. Added policies for storage.buckets table to prevent access issues
--- 3. Added comprehensive policy cleanup to remove conflicting policies
--- 4. Added debugging queries to help troubleshoot issues
--- 5. Run this script in your Supabase SQL Editor
--- 6. Test file uploads after applying these policies
--- 7. If still failing, use the debug-storage-setup.sql for troubleshooting
+-- 1. Fixed folder index issue - user ID is at [2], not [1]
+-- 2. Updated policies to use correct folder parsing
+-- 3. Added policies for storage.buckets table to prevent access issues
+-- 4. Added comprehensive policy cleanup to remove conflicting policies
+-- 5. Added debugging queries to help troubleshoot issues
+-- 6. Run this script in your Supabase SQL Editor
+-- 7. Test file uploads after applying these policies
+-- 8. If still failing, use the debug-storage-setup.sql for troubleshooting
 -- =====================================================
 

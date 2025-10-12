@@ -166,7 +166,62 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
           _businessProfileSection(context),
           const Divider(),
           _section('Diagnostics'),
-          // Diagnostics removed per request
+          _nav(
+            context,
+            'Force Pull Files from Cloud',
+            'Manually pull business logo and header from cloud storage',
+            Icons.cloud_download,
+            () async {
+              try {
+                await SettingsService.pullFilesFromRemote();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Files pulled from cloud'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to pull files: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
+            },
+          ),
+          _nav(
+            context,
+            'Retry Failed Downloads',
+            'Retry downloading files that previously failed',
+            Icons.refresh,
+            () async {
+              try {
+                await SettingsService.retryFailedFileDownloads();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Retry completed'),
+                      backgroundColor: Colors.blue,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Retry failed: $e'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              }
+            },
+          ),
           const SizedBox(height: 16),
         ],
       ),
@@ -568,9 +623,14 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
                     '[ToolsScreen] Network available, starting background sync',
                   );
 
+                  // Sync settings first to ensure remote has latest data
+                  await SettingsService.syncToRemote();
+
                   _syncToCloudInBackground(logoPath, headerPath, context);
                 } else {
                   print('[ToolsScreen] Offline mode, sync will happen later');
+                  // Still sync settings to ensure local changes are saved
+                  await SettingsService.syncToRemote();
                 }
               },
             ),
@@ -604,46 +664,55 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
     bool logoSuccess = true;
     bool headerSuccess = true;
 
-    if (logoPath.value.isNotEmpty && !logoPath.value.startsWith('http')) {
-      print('[ToolsScreen] Uploading logo to cloud in background');
-      final String? cloudUrl = await SettingsService.uploadBusinessLogoToCloud(
-        logoPath.value,
-      );
-      logoSuccess = cloudUrl != null;
-      print(
-        '[ToolsScreen] Logo upload result: ${logoSuccess ? "success" : "failed"}',
-      );
+    try {
+      if (logoPath.value.isNotEmpty && !logoPath.value.startsWith('http')) {
+        print('[ToolsScreen] Uploading logo to cloud in background');
+        final String? cloudUrl =
+            await SettingsService.uploadBusinessLogoToCloud(
+              logoPath.value,
+            ).timeout(const Duration(seconds: 30));
+        logoSuccess = cloudUrl != null;
+        print(
+          '[ToolsScreen] Logo upload result: ${logoSuccess ? "success" : "failed"}',
+        );
 
-      // If upload successful, update the logo path with the cloud URL
-      // ignore: unnecessary_null_comparison
-      if (logoSuccess && cloudUrl != null) {
-        print('[ToolsScreen] Updating logo path with cloud URL: $cloudUrl');
-        await SettingsService.setBusinessLogo(cloudUrl);
+        // If upload successful, update the logo path with the cloud URL
+        if (logoSuccess) {
+          print('[ToolsScreen] Updating logo path with cloud URL: $cloudUrl');
+          await SettingsService.setBusinessLogo(cloudUrl);
 
-        // Update the ValueNotifier so the UI reflects the change immediately
-        logoPath.value = cloudUrl;
+          // Update the ValueNotifier so the UI reflects the change immediately
+          logoPath.value = cloudUrl;
+        }
       }
-    }
 
-    if (headerPath.value.isNotEmpty && !headerPath.value.startsWith('http')) {
-      print('[ToolsScreen] Uploading header to cloud in background');
-      final String? cloudUrl = await SettingsService.uploadHeaderToCloud(
-        headerPath.value,
-      );
-      headerSuccess = cloudUrl != null;
-      print(
-        '[ToolsScreen] Header upload result: ${headerSuccess ? "success" : "failed"}',
-      );
+      if (headerPath.value.isNotEmpty && !headerPath.value.startsWith('http')) {
+        print('[ToolsScreen] Uploading header to cloud in background');
+        final String? cloudUrl = await SettingsService.uploadHeaderToCloud(
+          headerPath.value,
+        ).timeout(const Duration(seconds: 30));
+        headerSuccess = cloudUrl != null;
+        print(
+          '[ToolsScreen] Header upload result: ${headerSuccess ? "success" : "failed"}',
+        );
 
-      // If upload successful, update the header path with the cloud URL
-      // ignore: unnecessary_null_comparison
-      if (headerSuccess && cloudUrl != null) {
-        print('[ToolsScreen] Updating header path with cloud URL: $cloudUrl');
-        await SettingsService.setPdfHeaderPath(cloudUrl);
+        // If upload successful, update the header path with the cloud URL
+        if (headerSuccess) {
+          print('[ToolsScreen] Updating header path with cloud URL: $cloudUrl');
+          await SettingsService.setPdfHeaderPath(cloudUrl);
 
-        // Update the ValueNotifier so the UI reflects the change immediately
-        headerPath.value = cloudUrl;
+          // Update the ValueNotifier so the UI reflects the change immediately
+          headerPath.value = cloudUrl;
+        }
       }
+
+      // Ensure settings are synced to remote after file uploads
+      print('[ToolsScreen] Ensuring settings are synced to remote');
+      await SettingsService.syncToRemote().timeout(const Duration(seconds: 10));
+    } catch (e) {
+      print('[ToolsScreen] Sync error: $e');
+      logoSuccess = false;
+      headerSuccess = false;
     }
 
     if (context.mounted) {

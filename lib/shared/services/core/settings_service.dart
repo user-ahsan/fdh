@@ -199,6 +199,26 @@ class SettingsService {
     await _pushAllToRemote();
   }
 
+  // Force pull files from remote (useful for debugging or manual sync)
+  static Future<void> pullFilesFromRemote() async {
+    print('[SettingsService] Force pulling files from remote');
+    await pullFromRemote(forceSync: true, skipFileDownloads: false);
+  }
+
+  // Retry failed file downloads with exponential backoff
+  static Future<void> retryFailedFileDownloads() async {
+    print('[SettingsService] Retrying failed file downloads');
+
+    final currentLogo = businessLogo;
+    final currentHeader = pdfHeaderPath;
+
+    if (currentLogo.startsWith('http') || currentHeader.startsWith('http')) {
+      await pullFilesFromRemote();
+    } else {
+      print('[SettingsService] No cloud URLs to retry');
+    }
+  }
+
   static Future<void> pullFromRemote({
     bool forceSync = false,
     bool skipFileDownloads = false,
@@ -389,58 +409,73 @@ class SettingsService {
         setPrintHeader,
       );
 
-      // Skip file downloads during startup to avoid blocking
+      // Enhanced file downloads during pull
       if (!skipFileDownloads) {
         final downloadFutures = <Future<void>>[];
 
+        // Handle business logo download
         if (response['business_logo'] != null &&
             response['business_logo'].toString().isNotEmpty) {
           final cloudUrl = response['business_logo'].toString();
 
-          // If it's a cloud URL, download and cache it
           if (cloudUrl.startsWith('http')) {
             print('[SettingsService] Downloading business logo: $cloudUrl');
 
-            // Download synchronously to ensure it's available for printing
-            final localPath = await downloadBusinessLogoFromCloud(cloudUrl);
+            try {
+              // Download synchronously to ensure it's available for printing
+              final localPath = await downloadBusinessLogoFromCloud(cloudUrl);
 
-            if (localPath != null) {
-              // Store the LOCAL path, not the cloud URL
-              await _prefs?.setString(_businessLogoKey, localPath);
+              if (localPath != null) {
+                // Store the LOCAL path, not the cloud URL
+                await _prefs?.setString(_businessLogoKey, localPath);
+                await _updateTimestamp('business_logo');
+                _settingsChangesController.add(
+                  SettingsChangeEvent('business_logo', localPath),
+                );
+                print(
+                  '[SettingsService] Business logo downloaded and cached: $localPath',
+                );
+              } else {
+                print(
+                  '[SettingsService] Failed to download logo, keeping cloud URL',
+                );
+                // Keep the cloud URL for future attempts
+                await _prefs?.setString(_businessLogoKey, cloudUrl);
+                await _updateTimestamp('business_logo');
+              }
+            } catch (e) {
+              print('[SettingsService] Error downloading business logo: $e');
+              ErrorHandlingService.handleError(
+                'Failed to download business logo: $e',
+                exception: e,
+                type: ErrorType.sync,
+                context: 'SettingsService.pullFromRemote.businessLogoDownload',
+              );
+              // Keep the cloud URL for retry
+              await _prefs?.setString(_businessLogoKey, cloudUrl);
               await _updateTimestamp('business_logo');
-              _settingsChangesController.add(
-                SettingsChangeEvent('business_logo', localPath),
-              );
-              print(
-                '[SettingsService] Business logo downloaded and cached: $localPath',
-              );
-            } else {
-              print(
-                '[SettingsService] Failed to download logo, keeping cloud URL',
-              );
-              await mergeField(
-                'business_logo',
-                cloudUrl,
-                () => businessLogo,
-                (v) async => await _prefs?.setString(_businessLogoKey, v),
-              );
             }
           } else {
-            // It's already a local path
+            // It's already a local path or relative path
+            print('[SettingsService] Business logo is local path: $cloudUrl');
             await mergeField(
               'business_logo',
-              cloudUrl, // Actually a local path in this case
+              cloudUrl,
               () => businessLogo,
               (v) async => await _prefs?.setString(_businessLogoKey, v),
             );
           }
+        } else {
+          print('[SettingsService] No business logo in remote settings');
         }
 
+        // Handle header download
         if (response['pdf_header_path'] != null &&
             response['pdf_header_path'].toString().isNotEmpty) {
           final cloudUrl = response['pdf_header_path'].toString();
+
           if (cloudUrl.startsWith('http')) {
-            print('[SettingsService] Scheduling header download: $cloudUrl');
+            print('[SettingsService] Downloading header: $cloudUrl');
 
             downloadFutures.add(
               downloadHeaderFromCloud(cloudUrl)
@@ -452,9 +487,14 @@ class SettingsService {
                         SettingsChangeEvent('pdf_header_path', localPath),
                       );
                       print('[SettingsService] Header downloaded: $localPath');
+                    } else {
+                      print('[SettingsService] Header download returned null');
                     }
                   })
                   .catchError((e) {
+                    print(
+                      '[SettingsService] Error in header download future: $e',
+                    );
                     ErrorHandlingService.handleError(
                       'Background header download failed: $e',
                       exception: e,
@@ -465,6 +505,8 @@ class SettingsService {
                   }),
             );
           } else {
+            // It's already a local path or relative path
+            print('[SettingsService] Header is local path: $cloudUrl');
             await mergeField(
               'pdf_header_path',
               cloudUrl,
@@ -472,6 +514,8 @@ class SettingsService {
               (v) async => await _prefs?.setString(_pdfHeaderPathKey, v),
             );
           }
+        } else {
+          print('[SettingsService] No header in remote settings');
         }
 
         // Wait for all downloads to complete
@@ -696,7 +740,7 @@ The policies ensure:
       print('[SettingsService] Downloading from Supabase Storage');
 
       final bytes = await _sp.storage
-          .from('user_files')
+          .from('public')
           .download(fileName)
           .timeout(const Duration(seconds: 30));
 

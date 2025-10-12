@@ -22,7 +22,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
 
     // Memoize currency format (constant, no need to recreate)
     final currencyFormat = useMemoized(
-      () => NumberFormat.currency(symbol: 'PKR ', decimalDigits: 0),
+      () => NumberFormat.currency(symbol: 'Rs ', decimalDigits: 0),
       [],
     );
 
@@ -256,7 +256,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
             Expanded(
               child: _buildMetricCard(
                 context,
-                title: 'Total Revenue',
+                title: 'Total',
                 value: currencyFormat.format(analytics.totalRevenue),
                 icon: Icons.attach_money,
                 color: Colors.blue,
@@ -266,7 +266,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
             Expanded(
               child: _buildMetricCard(
                 context,
-                title: 'Total Paid',
+                title: 'Total Advance',
                 value: currencyFormat.format(analytics.totalPaid),
                 icon: Icons.payment,
                 color: Colors.green,
@@ -280,7 +280,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
             Expanded(
               child: _buildMetricCard(
                 context,
-                title: 'Remaining',
+                title: 'Total Balance',
                 value: currencyFormat.format(analytics.totalRemaining),
                 icon: Icons.pending_actions,
                 color: Colors.orange,
@@ -586,7 +586,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                         reservedSize: 50,
                         getTitlesWidget: (value, meta) {
                           return Text(
-                            currencyFormat.format(value).replaceAll('PKR ', ''),
+                            currencyFormat.format(value).replaceAll('Rs ', ''),
                             style: const TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,

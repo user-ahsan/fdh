@@ -20,9 +20,9 @@ This release introduces a comprehensive **Analytics Dashboard** with real-time b
 A complete business intelligence module providing:
 
 - **Financial Overview**
-  - Total revenue tracking
-  - Total payments received
-  - Outstanding balance
+  - Total amount tracking
+  - Total advance payments received
+  - Total balance (outstanding)
   - Average order value
 
 - **Order Statistics**

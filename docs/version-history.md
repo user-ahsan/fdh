@@ -4,6 +4,45 @@ This document tracks all versions and their major changes.
 
 ---
 
+## Version 1.1.1+3 (2025-10-12)
+
+### 🎨 UI Improvements
+
+#### Label Updates
+- **Currency Symbol**: Changed from "PKR" to "Rs" throughout analytics dashboard
+- **Financial Metrics Labels**: Updated for better clarity and conciseness
+  - "Total Revenue" → "Total"
+  - "Total Paid" → "Total Advance"  
+  - "Remaining" → "Total Balance"
+
+#### Benefits
+- More concise and professional labels
+- Clearer indication of payment types
+- Standard currency abbreviation
+- Better user understanding
+
+### 📝 Documentation Updates
+- Updated analytics dashboard user guide
+- Updated all formulas with new label names
+- Updated changelog and version history
+- Created comprehensive label update documentation
+
+### 🔧 Technical Details
+- **Type**: Patch release (UI labels only)
+- **Breaking Changes**: None
+- **Migration Required**: No
+- **Database Changes**: None
+- **Performance Impact**: None
+
+### Build Information
+- Version Name: 1.1.1
+- Build Number: 3
+- Release Date: October 12, 2025
+- Flutter SDK: ^3.24.0
+- Dart SDK: ^3.8.1
+
+---
+
 ## Version 1.1.0+2 (2025-10-12)
 
 ### 🎯 Major Features
@@ -182,19 +221,21 @@ Presentation → Business Logic → Data Layer → Backend
 
 ### Feature Matrix
 
-| Feature | v1.0.0 | v1.1.0 | Change |
+| Feature | v1.0.0 | v1.1.0 | v1.1.1 | Change |
 |---------|--------|--------|--------|
-| Order Management | ✅ | ✅ | Same |
-| Offline Support | ✅ | ✅ | Enhanced caching |
-| Real-time Sync | ✅ | ✅ | Same |
-| PDF Generation | ✅ | ✅ | Same |
-| Data Export | ✅ | ✅ | Same |
-| **Analytics Dashboard** | ❌ | ✅ | **NEW** |
-| **Financial Analytics** | ❌ | ✅ | **NEW** |
-| **Revenue Charts** | ❌ | ✅ | **NEW** |
-| **CSV Export** | ❌ | ✅ | **NEW** |
-| **Performance Optimization** | Good | Excellent | **Enhanced** |
-| **Caching Strategy** | Basic | Intelligent | **Enhanced** |
+| Order Management | ✅ | ✅ | ✅ | Same |
+| Offline Support | ✅ | ✅ | ✅ | Enhanced caching |
+| Real-time Sync | ✅ | ✅ | ✅ | Same |
+| PDF Generation | ✅ | ✅ | ✅ | Same |
+| Data Export | ✅ | ✅ | ✅ | Same |
+| **Analytics Dashboard** | ❌ | ✅ | ✅ | Added v1.1.0 |
+| **Financial Analytics** | ❌ | ✅ | ✅ | Added v1.1.0 |
+| **Revenue Charts** | ❌ | ✅ | ✅ | Added v1.1.0 |
+| **CSV Export** | ❌ | ✅ | ✅ | Added v1.1.0 |
+| **UI Labels** | Basic | Basic | **Improved** | **Enhanced v1.1.1** |
+| **Currency Display** | PKR | PKR | **Rs** | **Updated v1.1.1** |
+| **Performance Optimization** | Good | Excellent | Excellent | Enhanced v1.1.0 |
+| **Caching Strategy** | Basic | Intelligent | Intelligent | Enhanced v1.1.0 |
 
 ### Performance Comparison
 
@@ -209,16 +250,42 @@ Presentation → Business Logic → Data Layer → Backend
 
 ### Lines of Code
 
-| Component | v1.0.0 | v1.1.0 | Added |
-|-----------|--------|--------|-------|
-| Core Features | ~12,500 | ~12,500 | 0 |
-| Analytics Module | 0 | ~2,500 | +2,500 |
-| Documentation | ~5,000 | ~8,000 | +3,000 |
-| **Total** | **~17,500** | **~23,000** | **+5,500** |
+| Component | v1.0.0 | v1.1.0 | v1.1.1 | Change |
+|-----------|--------|--------|--------|--------|
+| Core Features | ~12,500 | ~12,500 | ~12,500 | 0 |
+| Analytics Module | 0 | ~2,500 | ~2,500 | +2,500 (v1.1.0) |
+| Documentation | ~5,000 | ~8,000 | ~9,000 | +4,000 total |
+| **Total** | **~17,500** | **~23,000** | **~24,000** | **+6,500** |
 
 ---
 
 ## Upgrade Path
+
+### From v1.1.0 to v1.1.1
+
+#### What's Changed
+- ✅ Analytics dashboard label improvements
+- ✅ Currency symbol updated to "Rs"
+- ✅ Documentation updates
+
+#### Breaking Changes
+- None. Fully backward compatible.
+
+#### Database Migrations
+- None required. UI changes only.
+
+#### Steps to Upgrade
+1. Update to version 1.1.1+3
+2. No code changes needed
+3. Labels automatically updated
+4. Enjoy improved clarity!
+
+#### Post-Upgrade
+- Analytics labels now clearer and more concise
+- Currency displays as "Rs" instead of "PKR"
+- All existing data works unchanged
+
+---
 
 ### From v1.0.0 to v1.1.0
 
@@ -275,6 +342,19 @@ Presentation → Business Logic → Data Layer → Backend
 
 ## Release Notes Archive
 
+### v1.1.1 Release Notes
+**Title**: UI Label Improvements & Currency Update  
+**Date**: October 12, 2025  
+**Type**: Patch Release
+
+**Highlights**:
+- Clearer financial metric labels in analytics
+- Standard currency symbol (Rs instead of PKR)
+- Improved user experience
+- No breaking changes
+
+**Download**: See release page for APK/IPA
+
 ### v1.1.0 Release Notes
 **Title**: Analytics Dashboard & Performance Enhancements  
 **Date**: October 12, 2025  
@@ -321,7 +401,7 @@ Presentation → Business Logic → Data Layer → Backend
 
 **Maintained By**: Development Team  
 **Last Updated**: October 12, 2025  
-**Current Version**: 1.1.0+2
+**Current Version**: 1.1.1+3
 
 ---
 

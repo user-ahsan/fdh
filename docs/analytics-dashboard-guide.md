@@ -7,9 +7,9 @@ The Analytics Dashboard provides comprehensive financial and operational insight
 ## Features
 
 ### 1. **Financial Overview**
-- **Total Revenue**: Sum of all order totals
-- **Total Paid**: Total payments collected from customers
-- **Remaining Amount**: Outstanding payments pending
+- **Total**: Sum of all order totals
+- **Total Advance**: Total advance payments collected from customers
+- **Total Balance**: Outstanding payments pending
 - **Average Order Value**: Mean order value across all orders
 - **Period-based Revenue**: Today, this week, and this month revenue snapshots
 
@@ -99,7 +99,7 @@ The dashboard supports multiple date range options:
 ### Report Contents
 The exported CSV includes:
 - Generated timestamp
-- Financial metrics (revenue, paid, remaining, collection rate)
+- Financial metrics (total amount, advance, balance, collection rate)
 - Order counts (total, active, completed, overdue)
 - Completion rate
 - Top customers with detailed breakdowns
@@ -116,7 +116,7 @@ After generation, you can:
 
 ### Collection Rate
 ```
-Collection Rate = (Total Paid / Total Revenue) × 100
+Collection Rate = (Total Advance / Total) × 100
 ```
 - **Good**: > 80% (most payments collected)
 - **Average**: 60-80% (some pending payments)
@@ -132,7 +132,7 @@ Completion Rate = (Completed Orders / Total Orders) × 100
 
 ### Average Order Value
 ```
-Average Order Value = Total Revenue / Total Orders
+Average Order Value = Total Amount / Total Orders
 ```
 - Helps identify pricing trends
 - Track business growth over time

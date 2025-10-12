@@ -1,6 +1,6 @@
 # DulhaHouse Order Management System
 
-**Version**: 1.1.0+2  
+**Version**: 1.1.1+3  
 **Build Date**: October 12, 2025  
 **Platform**: Flutter (Multi-platform)
 
@@ -383,6 +383,7 @@ See our [project board](#) for detailed roadmap.
 
 ## 📅 Version History
 
+- **v1.1.1** (2025-10-12) - UI Label Improvements & Currency Update
 - **v1.1.0** (2025-10-12) - Analytics Dashboard & Performance Optimizations
 - **v1.0.0** (2024-01-15) - Initial Release
 

@@ -1,6 +1,6 @@
 # DulhaHouse Order Management - Documentation
 
-**Version**: 1.1.0  
+**Version**: 1.1.1  
 **Last Updated**: October 12, 2025
 
 Welcome to the complete documentation for the DulhaHouse Order Management System.
@@ -42,9 +42,16 @@ Welcome to the complete documentation for the DulhaHouse Order Management System
 
 ---
 
-## 🆕 What's New in Version 1.1.0
+## 🆕 What's New in Version 1.1.1
 
-### Analytics Dashboard
+### UI Improvements (v1.1.1)
+- **Currency Symbol**: Changed from "PKR" to "Rs" throughout the app
+- **Clearer Labels**: Updated analytics financial metrics for better clarity
+  - "Total Revenue" → "Total"
+  - "Total Paid" → "Total Advance"
+  - "Remaining" → "Total Balance"
+
+### Analytics Dashboard (v1.1.0)
 - **Comprehensive Business Insights**: Real-time financial and operational analytics
 - **Interactive Charts**: 30-day revenue trends, payment collection visualizations
 - **Top Customers**: Identify and track your best customers
@@ -313,5 +320,5 @@ See [CHANGELOG.md](../CHANGELOG.md) for detailed changes.
 ---
 
 **Last Updated**: October 12, 2025  
-**Documentation Version**: 1.1.0  
-**App Version**: 1.1.0+2
+**Documentation Version**: 1.1.1  
+**App Version**: 1.1.1+3

@@ -5,13 +5,37 @@ All notable changes to the DulhaHouse Order Management application will be docum
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2025-10-12
+
+### Changed
+
+#### 🎨 UI Improvements
+- **Currency Symbol**: Changed from "PKR" to "Rs" for better readability and standard formatting
+- **Financial Labels**: Updated analytics dashboard labels for clarity:
+  - "Total Revenue" → "Total"
+  - "Total Paid" → "Total Advance"
+  - "Remaining" → "Total Balance"
+
+#### 📝 Documentation
+- Updated analytics dashboard guide with new terminology
+- Updated all formulas to reflect new label names
+- Updated version history and release notes
+
+### Technical Details
+- Version bumped to 1.1.1+3
+- UI-only changes, no breaking changes
+- Fully backward compatible
+- No database migrations required
+
+---
+
 ## [1.1.0] - 2025-10-12
 
 ### Added
 
 #### 🎯 Analytics Dashboard
 - **Comprehensive Analytics Dashboard** with real-time business insights
-  - Financial overview (total revenue, paid amounts, remaining balance)
+  - Financial overview (total amount, total advance, total balance)
   - Order statistics (total, active, completed, overdue)
   - 30-day revenue trend chart with interactive tooltips
   - Payment collection rate with pie chart visualization
@@ -139,6 +163,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Version History
 
+- **1.1.1** (2025-10-12) - UI Label Improvements & Currency Update
 - **1.1.0** (2025-10-12) - Analytics Dashboard & Performance Optimizations
 - **1.0.0** (2024-01-15) - Initial Release
 

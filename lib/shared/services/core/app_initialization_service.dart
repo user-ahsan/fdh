@@ -4,7 +4,6 @@ import 'detailed_logger.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../features/orders/data/db/app_database.dart';
-import '../../../features/orders/data/db/orders_dao.dart';
 import '../../models/garment_type.dart';
 import 'settings_service.dart';
 import 'sync_engine.dart';
@@ -15,8 +14,7 @@ class AppInitializationService {
   factory AppInitializationService() => _instance;
   AppInitializationService._internal();
 
-  AppDatabase? _database;
-  OrdersDao? _ordersDao;
+  late AppDatabase _database;
 
   // Sync remote settings in background (non-blocking)
   void _syncRemoteSettingsInBackground() {
@@ -48,7 +46,6 @@ class AppInitializationService {
       PerformanceLogger.startTiming('AppInitialization.total');
 
       _database = AppDatabase.instance;
-      _ordersDao = _database!.ordersDao;
 
       final session = Supabase.instance.client.auth.currentSession;
       if (session == null) {

@@ -94,6 +94,16 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     // Dispose controllers when widget is disposed
     useEffect(() {
       return () {
+        // Clear provider state first
+        try {
+          final printDataNotifier = ref.read(printDataProvider.notifier);
+          printDataNotifier.clearError();
+          printDataNotifier.setLoading(false);
+        } catch (e) {
+          // Provider might already be disposed
+        }
+
+        // Then dispose controllers
         for (final garmentControllers in controllers.values) {
           garmentControllers['quantity']?.dispose();
           garmentControllers['rate']?.dispose();
@@ -105,7 +115,23 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     }, []);
 
     return Scaffold(
-      appBar: AppBar(title: Text(_getTitle())),
+      appBar: AppBar(
+        title: Text(_getTitle()),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            // Clear provider state before popping
+            try {
+              final printDataNotifier = ref.read(printDataProvider.notifier);
+              printDataNotifier.clearError();
+              printDataNotifier.setLoading(false);
+            } catch (e) {
+              // Provider might already be disposed
+            }
+            Navigator.of(context).pop();
+          },
+        ),
+      ),
       backgroundColor: theme.scaffoldBackgroundColor,
       body: Column(
         children: [
@@ -968,7 +994,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         }
       } catch (e) {
         printDataNotifier.setLoading(false);
-        throw Exception('Failed to generate PDF: ${e.toString().replaceAll('Exception: ', '')}');
+        throw Exception(
+          'Failed to generate PDF: ${e.toString().replaceAll('Exception: ', '')}',
+        );
       }
 
       // Share PDF using share_plus (works offline and attaches the file)
@@ -1044,7 +1072,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         }
       } catch (e) {
         printDataNotifier.setLoading(false);
-        throw Exception('Failed to generate PDF: ${e.toString().replaceAll('Exception: ', '')}');
+        throw Exception(
+          'Failed to generate PDF: ${e.toString().replaceAll('Exception: ', '')}',
+        );
       }
 
       // Perform the requested action
@@ -1086,7 +1116,10 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
               if (shouldSave == true && context.mounted) {
                 // Auto-save the PDF instead
                 final filename = _getFileName();
-                final filePath = await printer.savePdfToFile(pdfBytes, filename);
+                final filePath = await printer.savePdfToFile(
+                  pdfBytes,
+                  filename,
+                );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
@@ -1120,7 +1153,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: ${e.toString().replaceAll('Exception: ', '')}'),
+            content: Text(
+              'Error: ${e.toString().replaceAll('Exception: ', '')}',
+            ),
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 5),
           ),
@@ -1192,14 +1227,22 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
   }
 
   String _getFileName() {
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    // Sanitize customer name for filename
+    final sanitizedCustomerName = order.customerName
+        .replaceAll(
+          RegExp(r'[<>:"/\\|?*]'),
+          '',
+        ) // Remove invalid filename chars
+        .replaceAll(' ', '-') // Replace spaces with hyphens
+        .trim();
+
     switch (printType) {
       case 'customer_receipt':
-        return 'receipt_${order.orderNumber}_$timestamp.pdf';
+        return '${sanitizedCustomerName}-${order.orderNumber}-receipt.pdf';
       case 'tailor_sheet':
-        return 'tailor_sheet_${order.orderNumber}_$timestamp.pdf';
+        return '${sanitizedCustomerName}-${order.orderNumber}-jobsheet.pdf';
       default:
-        return 'order_${order.orderNumber}_$timestamp.pdf';
+        return '${sanitizedCustomerName}-${order.orderNumber}.pdf';
     }
   }
 }

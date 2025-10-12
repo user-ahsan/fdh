@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'dart:io';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -15,11 +16,42 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 // ignore: unused_import
 import '../garments/garment_type_management_screen.dart';
 
-class ToolsScreen extends HookConsumerWidget {
+class ToolsScreen extends StatefulHookConsumerWidget {
   const ToolsScreen({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ToolsScreen> createState() => _ToolsScreenState();
+}
+
+class _ToolsScreenState extends ConsumerState<ToolsScreen> {
+  StreamSubscription<SettingsChangeEvent>? _settingsSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    // Listen for settings changes to refresh UI
+    _settingsSubscription = SettingsService.settingsChanges
+        .where(
+          (event) =>
+              event.key == 'business_logo' || event.key == 'pdf_header_path',
+        )
+        .listen((_) {
+          if (mounted) {
+            setState(() {
+              // Trigger rebuild to show new images
+            });
+          }
+        });
+  }
+
+  @override
+  void dispose() {
+    _settingsSubscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Tools')),
       body: ListView(

@@ -48,8 +48,12 @@ class JobSheetPrinter {
     String? notes,
   }) async {
     try {
-      return await _generateInternal(order, pageFormat, logoPath: logoPath, notes: notes)
-          .timeout(
+      return await _generateInternal(
+        order,
+        pageFormat,
+        logoPath: logoPath,
+        notes: notes,
+      ).timeout(
         const Duration(seconds: 10),
         onTimeout: () {
           throw TimeoutException('Job sheet generation timed out');
@@ -353,102 +357,61 @@ class JobSheetPrinter {
   /// Build logo image widget for PDF
   pw.Widget _buildLogoImage(String logoPath, double logoSize, double scale) {
     try {
-      // Handle both local file paths and URLs
+      // If it's a cloud URL, it should have been downloaded during sync
+      // But as a safeguard, show a helpful message
       if (logoPath.startsWith('http')) {
-        // For URLs, we would need to download the image first
-        // For now, show a placeholder
-        return pw.Container(
+        return _buildLogoPlaceholder(logoSize, scale, 'Logo\nDownloading...');
+      }
+
+      final file = File(logoPath);
+      if (!file.existsSync()) {
+        return _buildLogoPlaceholder(logoSize, scale, 'File Not Found');
+      }
+
+      // Read and validate file size
+      final fileSize = file.lengthSync();
+      if (fileSize > 5 * 1024 * 1024) {
+        // 5MB limit
+        return _buildLogoPlaceholder(logoSize, scale, 'File Too Large');
+      }
+
+      final bytes = file.readAsBytesSync();
+      final ext = logoPath.toLowerCase().split('.').last;
+
+      // Support PNG, JPG, JPEG
+      if (ext == 'png' || ext == 'jpg' || ext == 'jpeg') {
+        return pw.Image(
+          pw.MemoryImage(bytes),
           width: logoSize,
           height: logoSize,
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.grey300, width: 1),
-            borderRadius: pw.BorderRadius.circular(8 * scale),
-          ),
-          child: pw.Center(
-            child: pw.Text(
-              'Logo',
-              style: pw.TextStyle(
-                fontSize: 12 * scale,
-                color: PdfColors.grey600,
-              ),
-            ),
-          ),
+          fit: pw.BoxFit.contain,
         );
       } else {
-        // Handle local file path
-        final file = File(logoPath);
-        if (file.existsSync()) {
-          final bytes = file.readAsBytesSync();
-          final ext = logoPath.toLowerCase().split('.').last;
-
-          if (ext == 'png' || ext == 'jpg' || ext == 'jpeg') {
-            return pw.Image(
-              pw.MemoryImage(bytes),
-              width: logoSize,
-              height: logoSize,
-              fit: pw.BoxFit.contain,
-            );
-          } else {
-            // Unsupported format
-            return pw.Container(
-              width: logoSize,
-              height: logoSize,
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(color: PdfColors.grey300, width: 1),
-                borderRadius: pw.BorderRadius.circular(8 * scale),
-              ),
-              child: pw.Center(
-                child: pw.Text(
-                  'Unsupported\nFormat',
-                  style: pw.TextStyle(
-                    fontSize: 8 * scale,
-                    color: PdfColors.grey600,
-                  ),
-                  textAlign: pw.TextAlign.center,
-                ),
-              ),
-            );
-          }
-        } else {
-          // File doesn't exist
-          return pw.Container(
-            width: logoSize,
-            height: logoSize,
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: PdfColors.grey300, width: 1),
-              borderRadius: pw.BorderRadius.circular(8 * scale),
-            ),
-            child: pw.Center(
-              child: pw.Text(
-                'File Not\nFound',
-                style: pw.TextStyle(
-                  fontSize: 8 * scale,
-                  color: PdfColors.grey600,
-                ),
-                textAlign: pw.TextAlign.center,
-              ),
-            ),
-          );
-        }
+        return _buildLogoPlaceholder(logoSize, scale, 'Unsupported\nFormat');
       }
     } catch (e) {
-      // Error loading image
-      return pw.Container(
-        width: logoSize,
-        height: logoSize,
-        decoration: pw.BoxDecoration(
-          border: pw.Border.all(color: PdfColors.grey300, width: 1),
-          borderRadius: pw.BorderRadius.circular(8 * scale),
-        ),
-        child: pw.Center(
-          child: pw.Text(
-            'Error\nLoading',
-            style: pw.TextStyle(fontSize: 8 * scale, color: PdfColors.grey600),
-            textAlign: pw.TextAlign.center,
-          ),
-        ),
-      );
+      print('[JobSheetPrinter] Error loading logo: $e');
+      return _buildLogoPlaceholder(logoSize, scale, 'Error\nLoading');
     }
+  }
+
+  pw.Widget _buildLogoPlaceholder(double logoSize, double scale, String text) {
+    return pw.Container(
+      width: logoSize,
+      height: logoSize,
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: PdfColors.grey300, width: 1),
+        borderRadius: pw.BorderRadius.circular(8 * scale),
+      ),
+      child: pw.Center(
+        child: pw.Text(
+          text,
+          style: pw.TextStyle(fontSize: 8 * scale, color: PdfColors.grey600),
+          textAlign: pw.TextAlign.center,
+          maxLines: 2,
+        ),
+      ),
+    );
   }
 
   pw.Widget _buildGarmentsPills(

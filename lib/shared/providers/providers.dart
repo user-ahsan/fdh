@@ -30,6 +30,7 @@ import '../services/database/database_integrity_service.dart';
 import '../services/sync/sync_error_recovery.dart';
 import '../services/sync/priority_sync_service.dart';
 import '../services/network/network_cost_manager.dart';
+import '../repositories/order_repository.dart';
 
 bool _ordersListsEqual(List<app_db.Order> a, List<app_db.Order> b) {
   if (a.length != b.length) return false;
@@ -104,6 +105,12 @@ final ordersDaoProvider = Provider<OrdersDao>((ref) {
   return db.ordersDao;
 });
 
+// Repository providers
+final orderRepositoryProvider = Provider<OrderRepository>((ref) {
+  final ordersDao = ref.read(ordersDaoProvider);
+  return OrderRepository(ordersDao);
+});
+
 // Supabase client provider
 final supabaseClientProvider = Provider<SupabaseClient>((ref) {
   return Supabase.instance.client;
@@ -162,12 +169,13 @@ final imageAttachmentServiceProvider = Provider<ImageAttachmentService>((ref) {
   return ImageAttachmentService(ordersDao);
 });
 
-// Lightweight attachments preview (first up to 3 attachments) per order
-final attachmentsPreviewProvider =
-    FutureProvider.family<List<app_db.Attachment>, String>((
-      ref,
-      orderId,
-    ) async {
+// Lightweight attachments preview (first up to 3 attachments) per order - optimized with auto-dispose
+final attachmentsPreviewProvider = FutureProvider.autoDispose
+    .family<List<app_db.Attachment>, String>((ref, orderId) async {
+      ref.onDispose(() {
+        print('[Provider] Disposing attachmentsPreviewProvider for: $orderId');
+      });
+
       final ordersDao = ref.read(ordersDaoProvider);
       final all = await ordersDao.getAttachmentsForOrder(orderId);
       if (all.isEmpty) return const <app_db.Attachment>[];
@@ -175,19 +183,27 @@ final attachmentsPreviewProvider =
       return all.sublist(0, limit);
     });
 
-// Garment count per order (cached per orderId)
-final garmentCountProvider = FutureProvider.family<int, String>((
+// Garment count per order - optimized with auto-dispose
+final garmentCountProvider = FutureProvider.autoDispose.family<int, String>((
   ref,
   orderId,
 ) async {
+  ref.onDispose(() {
+    print('[Provider] Disposing garmentCountProvider for: $orderId');
+  });
+
   final ordersDao = ref.read(ordersDaoProvider);
   final garments = await ordersDao.getGarmentsForOrder(orderId);
   return garments.length;
 });
 
-// Garments for order (full details including type and quantity)
-final garmentsForOrderProvider =
-    FutureProvider.family<List<app_db.Garment>, String>((ref, orderId) async {
+// Garments for order (full details including type and quantity) - optimized with auto-dispose
+final garmentsForOrderProvider = FutureProvider.autoDispose
+    .family<List<app_db.Garment>, String>((ref, orderId) async {
+      ref.onDispose(() {
+        print('[Provider] Disposing garmentsForOrderProvider for: $orderId');
+      });
+
       final ordersDao = ref.read(ordersDaoProvider);
       return await ordersDao.getGarmentsForOrder(orderId);
     });
@@ -260,58 +276,84 @@ final isAuthenticatedProvider = Provider<bool>((ref) {
   return user != null;
 });
 
-// Order data providers with distinct to prevent duplicate emissions
-final activeOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
-  ref,
-) async* {
-  try {
-    final dbInitialized = await ref.watch(databaseInitializedProvider.future);
-    if (!dbInitialized) {
-      yield <app_db.Order>[];
-      return;
-    }
+// Order data providers with distinct to prevent duplicate emissions and throttling
+final activeOrdersStreamProvider =
+    StreamProvider.autoDispose<List<app_db.Order>>((ref) async* {
+      try {
+        final dbInitialized = await ref.watch(
+          databaseInitializedProvider.future,
+        );
+        if (!dbInitialized) {
+          yield <app_db.Order>[];
+          return;
+        }
 
-    final ordersDao = ref.read(ordersDaoProvider);
-    List<app_db.Order>? previousOrders;
+        final ordersDao = ref.read(ordersDaoProvider);
+        List<app_db.Order>? previousOrders;
+        DateTime? lastEmit;
 
-    await for (final orders in ordersDao.watchActiveOrders()) {
-      if (previousOrders != null && _ordersListsEqual(previousOrders, orders)) {
-        continue;
+        await for (final orders in ordersDao.watchActiveOrders()) {
+          // Throttle emissions to 500ms to reduce rebuilds
+          final now = DateTime.now();
+          if (lastEmit != null &&
+              now.difference(lastEmit) < const Duration(milliseconds: 500)) {
+            continue;
+          }
+
+          // Skip duplicate emissions
+          if (previousOrders != null &&
+              _ordersListsEqual(previousOrders, orders)) {
+            continue;
+          }
+
+          previousOrders = List.from(orders);
+          lastEmit = now;
+          yield orders;
+        }
+      } catch (e) {
+        yield <app_db.Order>[];
       }
-      previousOrders = List.from(orders);
-      yield orders;
-    }
-  } catch (e) {
-    yield <app_db.Order>[];
-  }
-});
+    });
 
-final completedOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
-  ref,
-) async* {
-  try {
-    final dbInitialized = await ref.watch(databaseInitializedProvider.future);
-    if (!dbInitialized) {
-      yield <app_db.Order>[];
-      return;
-    }
+final completedOrdersStreamProvider =
+    StreamProvider.autoDispose<List<app_db.Order>>((ref) async* {
+      try {
+        final dbInitialized = await ref.watch(
+          databaseInitializedProvider.future,
+        );
+        if (!dbInitialized) {
+          yield <app_db.Order>[];
+          return;
+        }
 
-    final ordersDao = ref.read(ordersDaoProvider);
-    List<app_db.Order>? previousOrders;
+        final ordersDao = ref.read(ordersDaoProvider);
+        List<app_db.Order>? previousOrders;
+        DateTime? lastEmit;
 
-    await for (final orders in ordersDao.watchCompletedOrders()) {
-      if (previousOrders != null && _ordersListsEqual(previousOrders, orders)) {
-        continue;
+        await for (final orders in ordersDao.watchCompletedOrders()) {
+          // Throttle emissions to 500ms
+          final now = DateTime.now();
+          if (lastEmit != null &&
+              now.difference(lastEmit) < const Duration(milliseconds: 500)) {
+            continue;
+          }
+
+          // Skip duplicate emissions
+          if (previousOrders != null &&
+              _ordersListsEqual(previousOrders, orders)) {
+            continue;
+          }
+
+          previousOrders = List.from(orders);
+          lastEmit = now;
+          yield orders;
+        }
+      } catch (e) {
+        yield <app_db.Order>[];
       }
-      previousOrders = List.from(orders);
-      yield orders;
-    }
-  } catch (e) {
-    yield <app_db.Order>[];
-  }
-});
+    });
 
-final allOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
+final allOrdersStreamProvider = StreamProvider.autoDispose<List<app_db.Order>>((
   ref,
 ) async* {
   try {
@@ -323,12 +365,23 @@ final allOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
 
     final ordersDao = ref.read(ordersDaoProvider);
     List<app_db.Order>? previousOrders;
+    DateTime? lastEmit;
 
     await for (final orders in ordersDao.watchAllOrders()) {
+      // Throttle emissions to 500ms
+      final now = DateTime.now();
+      if (lastEmit != null &&
+          now.difference(lastEmit) < const Duration(milliseconds: 500)) {
+        continue;
+      }
+
+      // Skip duplicate emissions
       if (previousOrders != null && _ordersListsEqual(previousOrders, orders)) {
         continue;
       }
+
       previousOrders = List.from(orders);
+      lastEmit = now;
       yield orders;
     }
   } catch (e) {
@@ -336,13 +389,16 @@ final allOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
   }
 });
 
-final orderByIdProvider = FutureProvider.family<app_db.Order?, String>((
-  ref,
-  orderId,
-) async {
-  final ordersDao = ref.read(ordersDaoProvider);
-  return await ordersDao.getOrderById(orderId);
-});
+// Optimized with auto-dispose to prevent memory leaks
+final orderByIdProvider = FutureProvider.autoDispose
+    .family<app_db.Order?, String>((ref, orderId) async {
+      ref.onDispose(() {
+        print('[Provider] Disposing orderByIdProvider for: $orderId');
+      });
+
+      final ordersDao = ref.read(ordersDaoProvider);
+      return await ordersDao.getOrderById(orderId);
+    });
 
 // Statistics providers
 final totalOrdersCountProvider = FutureProvider<int>((ref) {

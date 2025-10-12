@@ -70,6 +70,12 @@ class SettingsService {
 
   static SharedPreferences? _prefs;
 
+  // Settings change notification system
+  static final _settingsChangesController =
+      StreamController<SettingsChangeEvent>.broadcast();
+  static Stream<SettingsChangeEvent> get settingsChanges =>
+      _settingsChangesController.stream;
+
   static Future<void> initialize() async {
     try {
       // Add timeout to prevent blocking on slow SharedPreferences initialization
@@ -197,7 +203,12 @@ class SettingsService {
     bool forceSync = false,
     bool skipFileDownloads = false,
   }) async {
+    print(
+      '[SettingsService] pullFromRemote called (skipFileDownloads: $skipFileDownloads, forceSync: $forceSync)',
+    );
+
     if (_pullInFlight && !forceSync) {
+      print('[SettingsService] Settings sync already in progress, skipping');
       PerformanceLogger.logMemoryUsage(
         context: 'Settings sync already in progress',
       );
@@ -380,32 +391,45 @@ class SettingsService {
 
       // Skip file downloads during startup to avoid blocking
       if (!skipFileDownloads) {
+        final downloadFutures = <Future<void>>[];
+
         if (response['business_logo'] != null &&
             response['business_logo'].toString().isNotEmpty) {
           final cloudUrl = response['business_logo'].toString();
+
+          // If it's a cloud URL, download and cache it
           if (cloudUrl.startsWith('http')) {
-            // Download in background to avoid blocking startup
-            Future.microtask(() async {
-              try {
-                final localPath = await downloadBusinessLogoFromCloud(cloudUrl);
-                if (localPath != null) {
-                  await _prefs?.setString(_businessLogoKey, localPath);
-                  await _updateTimestamp('business_logo');
-                }
-              } catch (e) {
-                ErrorHandlingService.handleError(
-                  'Background logo download failed: $e',
-                  exception: e,
-                  type: ErrorType.network,
-                  context:
-                      'SettingsService.pullFromRemote.backgroundLogoDownload',
-                );
-              }
-            });
+            print('[SettingsService] Downloading business logo: $cloudUrl');
+
+            // Download synchronously to ensure it's available for printing
+            final localPath = await downloadBusinessLogoFromCloud(cloudUrl);
+
+            if (localPath != null) {
+              // Store the LOCAL path, not the cloud URL
+              await _prefs?.setString(_businessLogoKey, localPath);
+              await _updateTimestamp('business_logo');
+              _settingsChangesController.add(
+                SettingsChangeEvent('business_logo', localPath),
+              );
+              print(
+                '[SettingsService] Business logo downloaded and cached: $localPath',
+              );
+            } else {
+              print(
+                '[SettingsService] Failed to download logo, keeping cloud URL',
+              );
+              await mergeField(
+                'business_logo',
+                cloudUrl,
+                () => businessLogo,
+                (v) async => await _prefs?.setString(_businessLogoKey, v),
+              );
+            }
           } else {
+            // It's already a local path
             await mergeField(
               'business_logo',
-              cloudUrl,
+              cloudUrl, // Actually a local path in this case
               () => businessLogo,
               (v) async => await _prefs?.setString(_businessLogoKey, v),
             );
@@ -416,24 +440,30 @@ class SettingsService {
             response['pdf_header_path'].toString().isNotEmpty) {
           final cloudUrl = response['pdf_header_path'].toString();
           if (cloudUrl.startsWith('http')) {
-            // Download in background to avoid blocking startup
-            Future.microtask(() async {
-              try {
-                final localPath = await downloadHeaderFromCloud(cloudUrl);
-                if (localPath != null) {
-                  await _prefs?.setString(_pdfHeaderPathKey, localPath);
-                  await _updateTimestamp('pdf_header_path');
-                }
-              } catch (e) {
-                ErrorHandlingService.handleError(
-                  'Background header download failed: $e',
-                  exception: e,
-                  type: ErrorType.network,
-                  context:
-                      'SettingsService.pullFromRemote.backgroundHeaderDownload',
-                );
-              }
-            });
+            print('[SettingsService] Scheduling header download: $cloudUrl');
+
+            downloadFutures.add(
+              downloadHeaderFromCloud(cloudUrl)
+                  .then((localPath) async {
+                    if (localPath != null) {
+                      await _prefs?.setString(_pdfHeaderPathKey, localPath);
+                      await _updateTimestamp('pdf_header_path');
+                      _settingsChangesController.add(
+                        SettingsChangeEvent('pdf_header_path', localPath),
+                      );
+                      print('[SettingsService] Header downloaded: $localPath');
+                    }
+                  })
+                  .catchError((e) {
+                    ErrorHandlingService.handleError(
+                      'Background header download failed: $e',
+                      exception: e,
+                      type: ErrorType.network,
+                      context:
+                          'SettingsService.pullFromRemote.backgroundHeaderDownload',
+                    );
+                  }),
+            );
           } else {
             await mergeField(
               'pdf_header_path',
@@ -443,6 +473,21 @@ class SettingsService {
             );
           }
         }
+
+        // Wait for all downloads to complete
+        if (downloadFutures.isNotEmpty) {
+          print(
+            '[SettingsService] Waiting for ${downloadFutures.length} file downloads to complete',
+          );
+          await Future.wait(downloadFutures, eagerError: false);
+          print('[SettingsService] All file downloads completed');
+        } else {
+          print('[SettingsService] No files to download from cloud');
+        }
+      } else {
+        print(
+          '[SettingsService] File downloads skipped (skipFileDownloads=true)',
+        );
       }
 
       if (response['order_start_counters'] != null) {
@@ -576,16 +621,33 @@ The policies ensure:
     try {
       if (!cloudUrl.startsWith('http')) return cloudUrl;
 
-      final fileName = cloudUrl.split('/').last;
-      final directory = Directory.systemTemp;
-      final localFile = File('${directory.path}/$fileName');
+      // Extract filename from URL
+      final uri = Uri.parse(cloudUrl);
+      final pathSegments = uri.pathSegments;
+      final fileName = pathSegments.isNotEmpty
+          ? pathSegments.last
+          : 'business_logo.png';
 
+      // Use app documents directory for persistent storage
+      final directory = await getApplicationDocumentsDirectory();
+      final localFile = File(path.join(directory.path, fileName));
+
+      // Check if already cached locally
       if (await localFile.exists()) {
+        print('[SettingsService] Logo already cached at: ${localFile.path}');
         return localFile.path;
       }
 
-      final bytes = await _sp.storage.from('user_files').download(fileName);
+      print('[SettingsService] Downloading logo from cloud: $cloudUrl');
+
+      // Download from Supabase Storage
+      final bytes = await _sp.storage
+          .from('public')
+          .download(fileName)
+          .timeout(const Duration(seconds: 30));
+
       await localFile.writeAsBytes(bytes);
+      print('[SettingsService] Logo downloaded to: ${localFile.path}');
 
       return localFile.path;
     } catch (e) {
@@ -1086,6 +1148,9 @@ The policies ensure:
   static Future<void> setBusinessLogo(String logoPath) async {
     await _prefs?.setString(_businessLogoKey, logoPath);
     await _updateTimestamp('business_logo');
+    _settingsChangesController.add(
+      SettingsChangeEvent('business_logo', logoPath),
+    );
     await _pushAllToRemote();
   }
 
@@ -1138,6 +1203,9 @@ The policies ensure:
   static Future<void> setPdfHeaderPath(String path) async {
     await _prefs?.setString(_pdfHeaderPathKey, path);
     await _updateTimestamp('pdf_header_path');
+    _settingsChangesController.add(
+      SettingsChangeEvent('pdf_header_path', path),
+    );
 
     // No PDF conversion needed - direct image upload only
 
@@ -1552,4 +1620,13 @@ The policies ensure:
   static Future<void> setLanguage(String language) async {
     await _prefs?.setString(_languageKey, language);
   }
+}
+
+/// Event emitted when a setting changes
+class SettingsChangeEvent {
+  final String key;
+  final dynamic value;
+  final DateTime timestamp;
+
+  SettingsChangeEvent(this.key, this.value) : timestamp = DateTime.now();
 }

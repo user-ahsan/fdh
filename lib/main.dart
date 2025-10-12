@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'features/orders/presentation/screens/auth/login_screen.dart';
 import 'features/orders/presentation/screens/orders/tabbed_home_screen.dart';
+import 'features/orders/presentation/screens/tools/tools_screen.dart';
 import 'shared/widgets/cross_platform_error_boundary.dart';
 import 'shared/widgets/cross_platform_connectivity_widget.dart';
 import 'shared/providers/providers.dart';
@@ -159,6 +161,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
   bool _isOfflineMode = false;
   bool _servicesInitialized = false;
   bool _showSplash = true;
+  StreamSubscription<SettingsChangeEvent>? _settingsDownloadSubscription;
 
   @override
   void initState() {
@@ -333,6 +336,41 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
         // Defer data sync by 5 seconds to let UI stabilize
         Future.delayed(const Duration(seconds: 5), () {
           if (mounted) {
+            // Listen for settings file downloads and notify user
+            _settingsDownloadSubscription = SettingsService.settingsChanges
+                .where(
+                  (event) =>
+                      event.key == 'business_logo' ||
+                      event.key == 'pdf_header_path',
+                )
+                .listen((event) {
+                  if (mounted && context.mounted) {
+                    final displayName = event.key == 'business_logo'
+                        ? 'Business Logo'
+                        : 'Header Image';
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('$displayName synced from cloud'),
+                        backgroundColor: Colors.green,
+                        duration: const Duration(seconds: 3),
+                        action: SnackBarAction(
+                          label: 'View',
+                          textColor: Colors.white,
+                          onPressed: () {
+                            // Navigate to Tools screen
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const ToolsScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  }
+                });
+
             AppInitializationService().initialize().catchError((e) {
               ErrorHandlingService.handleError(
                 'App initialization failed: $e',
@@ -550,6 +588,12 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
     setState(() {
       _isOfflineMode = true;
     });
+  }
+
+  @override
+  void dispose() {
+    _settingsDownloadSubscription?.cancel();
+    super.dispose();
   }
 
   @override

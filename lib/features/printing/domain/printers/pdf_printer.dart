@@ -96,7 +96,9 @@ class PdfPrinter implements PrinterInterface {
     return _generateCustomerPdf(order, a5Format).timeout(
       const Duration(seconds: 10),
       onTimeout: () {
-        throw TimeoutException('PDF generation timed out. This may be due to large images or slow file access.');
+        throw TimeoutException(
+          'PDF generation timed out. This may be due to large images or slow file access.',
+        );
       },
     );
   }
@@ -155,7 +157,8 @@ class PdfPrinter implements PrinterInterface {
       final pdfHeaderPath = SettingsService.pdfHeaderPath;
       final hasCustomPdfHeader =
           pdfHeaderPath.isNotEmpty &&
-          (pdfHeaderPath.startsWith('http') || File(pdfHeaderPath).existsSync());
+          (pdfHeaderPath.startsWith('http') ||
+              File(pdfHeaderPath).existsSync());
 
       doc.addPage(
         pw.Page(
@@ -170,7 +173,11 @@ class PdfPrinter implements PrinterInterface {
                   _buildShopHeader(pageFormat, order),
 
                 pw.Padding(
-                  padding: const pw.EdgeInsets.only(left: 24, right: 24, top: 8),
+                  padding: const pw.EdgeInsets.only(
+                    left: 24,
+                    right: 24,
+                    top: 8,
+                  ),
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
@@ -262,7 +269,7 @@ class PdfPrinter implements PrinterInterface {
         type: ErrorType.file,
         context: 'PdfPrinter.printPdf',
       );
-      
+
       throw Exception(
         'Printing timed out.\n\n'
         'On mobile devices, you may need to:\n'
@@ -372,16 +379,17 @@ class PdfPrinter implements PrinterInterface {
         } catch (e) {
           throw Exception('Failed to load SVG: $e');
         }
-    } else if (['.png', '.jpg', '.jpeg'].contains(ext)) {
-      try {
-        // Add size check before reading
-        final fileSize = file.lengthSync();
-        if (fileSize > 10 * 1024 * 1024) { // 10MB limit
-          throw Exception('Image file too large (>10MB)');
-        }
+      } else if (['.png', '.jpg', '.jpeg'].contains(ext)) {
+        try {
+          // Add size check before reading
+          final fileSize = file.lengthSync();
+          if (fileSize > 10 * 1024 * 1024) {
+            // 10MB limit
+            throw Exception('Image file too large (>10MB)');
+          }
 
-        final bytes = file.readAsBytesSync();
-        final image = img.decodeImage(bytes);
+          final bytes = file.readAsBytesSync();
+          final image = img.decodeImage(bytes);
 
           if (image != null) {
             final imageWidth = image.width;
@@ -629,10 +637,11 @@ class PdfPrinter implements PrinterInterface {
                     fontWeight: pw.FontWeight.bold,
                   ),
                   textAlign: pw.TextAlign.center,
+                  overflow: pw.TextOverflow.clip,
                 ),
               ),
               pw.Expanded(
-                flex: 3,
+                flex: 4,
                 child: pw.Text(
                   'ITEM',
                   style: pw.TextStyle(
@@ -640,6 +649,7 @@ class PdfPrinter implements PrinterInterface {
                     fontWeight: pw.FontWeight.bold,
                   ),
                   textAlign: pw.TextAlign.center,
+                  overflow: pw.TextOverflow.clip,
                 ),
               ),
               pw.Expanded(
@@ -650,18 +660,20 @@ class PdfPrinter implements PrinterInterface {
                     fontSize: 10,
                     fontWeight: pw.FontWeight.bold,
                   ),
-                  textAlign: pw.TextAlign.center,
+                  textAlign: pw.TextAlign.right,
+                  overflow: pw.TextOverflow.clip,
                 ),
               ),
               pw.Expanded(
-                flex: 2,
+                flex: 3,
                 child: pw.Text(
                   'Sub-Total',
                   style: pw.TextStyle(
                     fontSize: 10,
                     fontWeight: pw.FontWeight.bold,
                   ),
-                  textAlign: pw.TextAlign.center,
+                  textAlign: pw.TextAlign.right,
+                  overflow: pw.TextOverflow.clip,
                 ),
               ),
             ],
@@ -685,14 +697,17 @@ class PdfPrinter implements PrinterInterface {
                     garment.quantity.toString(),
                     style: pw.TextStyle(fontSize: 10),
                     textAlign: pw.TextAlign.center,
+                    overflow: pw.TextOverflow.clip,
                   ),
                 ),
                 pw.Expanded(
-                  flex: 3,
+                  flex: 4,
                   child: pw.Text(
                     garment.displayName,
                     style: pw.TextStyle(fontSize: 10),
                     textAlign: pw.TextAlign.center,
+                    overflow: pw.TextOverflow.clip,
+                    maxLines: 2,
                   ),
                 ),
                 pw.Expanded(
@@ -700,15 +715,17 @@ class PdfPrinter implements PrinterInterface {
                   child: pw.Text(
                     garment.rate.toInt().toString(),
                     style: pw.TextStyle(fontSize: 10),
-                    textAlign: pw.TextAlign.center,
+                    textAlign: pw.TextAlign.right,
+                    overflow: pw.TextOverflow.clip,
                   ),
                 ),
                 pw.Expanded(
-                  flex: 2,
+                  flex: 3,
                   child: pw.Text(
                     subTotal.toInt().toString(),
                     style: pw.TextStyle(fontSize: 10),
-                    textAlign: pw.TextAlign.center,
+                    textAlign: pw.TextAlign.right,
+                    overflow: pw.TextOverflow.clip,
                   ),
                 ),
               ],

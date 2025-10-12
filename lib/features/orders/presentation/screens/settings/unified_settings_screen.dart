@@ -721,15 +721,19 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
           // Copy the selected file to our app directory
           await File(filePath).copy(logoFile.path);
 
-          // Upload to cloud storage
+          // Upload to cloud storage (for sync)
           final cloudUrl = await SettingsService.uploadBusinessLogoToCloud(
             logoFile.path,
           );
 
           if (cloudUrl != null) {
-            // Store cloud URL and keep local as cache
+            // Store LOCAL PATH (not cloud URL) for immediate use
             value.value = logoFile.path;
-            await SettingsService.setBusinessLogo(cloudUrl);
+            await SettingsService.setBusinessLogo(logoFile.path);
+
+            // IMPORTANT: Push to remote manually since we're storing local path
+            // The cloud URL is already in Supabase Storage, sync will handle it
+            await SettingsService.syncToRemote();
 
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
@@ -740,14 +744,14 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
               );
             }
           } else {
-            // Fallback to local storage if cloud upload fails
+            // Fallback to local storage only
             value.value = logoFile.path;
             await SettingsService.setBusinessLogo(logoFile.path);
 
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Logo uploaded locally (cloud sync failed)'),
+                  content: Text('Logo saved locally (cloud sync failed)'),
                   backgroundColor: Colors.orange,
                 ),
               );

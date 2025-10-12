@@ -276,14 +276,22 @@ class PrintPreviewScreen extends HookConsumerWidget {
   }
 
   String _getFileName() {
-    final timestamp = DateTime.now().toIso8601String().split('T').first;
+    // Sanitize customer name for filename
+    final sanitizedCustomerName = order.customerName
+        .replaceAll(
+          RegExp(r'[<>:"/\\|?*]'),
+          '',
+        ) // Remove invalid filename chars
+        .replaceAll(' ', '-') // Replace spaces with hyphens
+        .trim();
+
     switch (printType) {
       case 'customer_receipt':
-        return 'receipt_${order.orderNumber}_$timestamp.pdf';
+        return '${sanitizedCustomerName}-${order.orderNumber}-receipt.pdf';
       case 'tailor_sheet':
-        return 'jobsheet_${order.orderNumber}_$timestamp.pdf';
+        return '${sanitizedCustomerName}-${order.orderNumber}-jobsheet.pdf';
       default:
-        return 'document_${order.orderNumber}_$timestamp.pdf';
+        return '${sanitizedCustomerName}-${order.orderNumber}.pdf';
     }
   }
 }

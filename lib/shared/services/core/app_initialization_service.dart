@@ -37,8 +37,8 @@ class AppInitializationService {
 
       PerformanceLogger.startTiming('AppInitialization.settingsSync');
       try {
-        // Skip file downloads during startup for better performance
-        await SettingsService.pullFromRemote(skipFileDownloads: true);
+        // Enable file downloads to sync business logo and header from cloud
+        await SettingsService.pullFromRemote(skipFileDownloads: false);
         PerformanceLogger.endTiming('AppInitialization.settingsSync');
       } catch (e) {
         PerformanceLogger.endTiming(

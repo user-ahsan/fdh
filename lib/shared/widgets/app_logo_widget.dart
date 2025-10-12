@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../assets/fdh_svg.dart';
+import '../services/core/settings_service.dart';
 
 /// A reusable logo widget that can display SVG or image files
 /// Falls back to the default app logo SVG if no custom logo is provided
@@ -182,6 +184,57 @@ class AppLogoSplash extends StatelessWidget {
       width: size,
       height: size,
       backgroundColor: backgroundColor ?? Colors.white.withOpacity(0.08),
+      borderRadius: BorderRadius.circular(16),
+      showBorder: true,
+    );
+  }
+}
+
+/// A reactive logo widget that automatically updates when business logo changes
+class AppLogoReactive extends StatefulWidget {
+  final double size;
+  final Color? backgroundColor;
+
+  const AppLogoReactive({Key? key, this.size = 96.0, this.backgroundColor})
+    : super(key: key);
+
+  @override
+  State<AppLogoReactive> createState() => _AppLogoReactiveState();
+}
+
+class _AppLogoReactiveState extends State<AppLogoReactive> {
+  late String logoPath;
+  StreamSubscription<SettingsChangeEvent>? _subscription;
+
+  @override
+  void initState() {
+    super.initState();
+    logoPath = SettingsService.businessLogo;
+
+    _subscription = SettingsService.settingsChanges
+        .where((event) => event.key == 'business_logo')
+        .listen((event) {
+          if (mounted) {
+            setState(() {
+              logoPath = event.value as String;
+            });
+          }
+        });
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppLogoWidget(
+      logoPath: logoPath.isNotEmpty ? logoPath : null,
+      width: widget.size,
+      height: widget.size,
+      backgroundColor: widget.backgroundColor,
       borderRadius: BorderRadius.circular(16),
       showBorder: true,
     );

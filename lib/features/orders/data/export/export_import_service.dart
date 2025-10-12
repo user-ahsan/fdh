@@ -12,6 +12,7 @@ import 'package:uuid/uuid.dart';
 // supabase_flutter import removed with JSON/CSV removal
 
 import '../../../../shared/models/order.dart' as models;
+import '../../../../shared/models/garment_type.dart';
 import '../../../../shared/services/media/file_picker_service.dart';
 import '../db/app_database.dart';
 import '../db/orders_dao.dart';
@@ -64,7 +65,10 @@ class ExportImportService {
         final orderDir = Directory(p.join(workingRoot.path, orderFolderName));
         orderDir.createSync(recursive: true);
 
-        final garments = await _ordersDao.getGarmentsForOrder(order.id);
+        final orderWithGarments = await _ordersDao.getOrderByIdWithGarments(
+          order.id,
+        );
+        final garments = orderWithGarments?.garments ?? [];
         final attachments = await _ordersDao.getAttachmentsForOrder(order.id);
 
         // Copy images into order folder and build attachment JSON metadata with local file names
@@ -258,16 +262,25 @@ class ExportImportService {
             garmentsData.map((raw) {
               final g = Map<String, dynamic>.from(raw as Map);
               final id = (g['id'] as String?) ?? const Uuid().v4();
-              final type = (g['type'] as String?) ?? 'unknown';
+              final typeStr = (g['type'] as String?) ?? 'other';
               final qv = g['quantity'];
               final quantity = qv is int ? qv : (qv is num ? qv.toInt() : 1);
               final notes = g['notes'] as String?;
-              return GarmentsCompanion(
-                id: Value(id),
-                orderId: Value(order.id),
-                type: Value(type),
-                quantity: Value(quantity),
-                notes: Value(notes),
+              final rate = (g['rate'] as num?)?.toDouble() ?? 0.0;
+              final measurements =
+                  g['measurements'] as Map<String, dynamic>? ?? {};
+
+              // Convert to models.Garment
+              return models.Garment(
+                id: id,
+                orderId: order.id,
+                type: GarmentType.fromString(typeStr),
+                quantity: quantity,
+                rate: rate,
+                measurements: measurements.map(
+                  (k, v) => MapEntry(k.toString(), v.toString()),
+                ),
+                notes: notes,
               );
             }).toList(),
           );
@@ -394,7 +407,7 @@ class ExportImportService {
   }
 
   // Portable garment JSON normalizer: ensures types match app expectations
-  Map<String, dynamic> _garmentToPortableJson(Garment g) {
+  Map<String, dynamic> _garmentToPortableJson(models.Garment g) {
     Map<String, dynamic> json = g.toJson();
     // Ensure quantity is int
     final q = json['quantity'];

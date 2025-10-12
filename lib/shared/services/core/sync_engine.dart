@@ -7,7 +7,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
-import '../../models/garment_type.dart';
 import 'error_handling_service.dart';
 import 'sync_conflict.dart';
 import '../media/image_attachment_service.dart';
@@ -354,27 +353,21 @@ class SyncEngine {
         final cappedRemaining = _capMoney(o.remaining);
         final bool localIdIsUuid = _looksLikeUuid(o.id);
 
-        final garments = await _ordersDao.getGarmentsForOrder(o.id);
+        final orderWithGarments = await _ordersDao.getOrderByIdWithGarments(
+          o.id,
+        );
+        final garments = orderWithGarments?.garments ?? [];
         final garmentsWithTypeInfo = <Map<String, dynamic>>[];
         for (final garment in garments) {
           try {
-            GarmentType garmentType;
-            if (garment.garmentType != null &&
-                garment.garmentType!.isNotEmpty) {
-              garmentType = GarmentType.fromJson(
-                Map<String, dynamic>.from(
-                  jsonDecode(garment.garmentType!) as Map,
-                ),
-              );
-            } else {
-              garmentType = GarmentType.fromString(garment.type);
-            }
+            final garmentType = garment.type;
 
             garmentsWithTypeInfo.add({
-              'type': garment.type,
+              'type': garment.type.name,
               'quantity': garment.quantity,
               'notes': garment.notes,
               'rate': garment.rate,
+              'measurements': garment.measurements,
               'garment_type_info': {
                 'name': garmentType.name,
                 'display_name': garmentType.displayName,
@@ -387,13 +380,14 @@ class SyncEngine {
             });
           } catch (e) {
             garmentsWithTypeInfo.add({
-              'type': garment.type,
+              'type': garment.type.name,
               'quantity': garment.quantity,
               'notes': garment.notes,
               'rate': garment.rate,
+              'measurements': garment.measurements,
               'garment_type_info': {
-                'name': garment.type,
-                'display_name': garment.type,
+                'name': garment.type.name,
+                'display_name': garment.type.displayName,
                 'measurement_fields': [],
                 'measurement_labels': {},
                 'is_built_in': false,

@@ -675,12 +675,24 @@ class OrderCardWidget extends ConsumerWidget {
       );
 
       final ordersDao = ref.read(ordersDaoProvider);
-      final garments = await ordersDao.getGarmentsForOrder(order.id);
-      final garmentDetails = garments
-          .map((g) => GarmentDetail.fromDatabaseGarment(g))
+      final orderWithGarments = await ordersDao.getOrderByIdWithGarments(
+        order.id,
+      );
+      if (orderWithGarments == null) {
+        if (context.mounted) {
+          Navigator.of(context).pop();
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Order not found')));
+        }
+        return;
+      }
+
+      final garmentDetails = orderWithGarments.garments
+          .map((g) => GarmentDetail.fromModelGarment(g))
           .toList();
       final orderDetail = OrderDetail.fromDatabaseOrder(
-        order,
+        orderWithGarments,
         garments: garmentDetails,
         shopName: SettingsService.businessName,
         shopAddress: SettingsService.businessAddress.isNotEmpty

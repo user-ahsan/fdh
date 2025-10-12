@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -129,22 +128,7 @@ class OrderService {
             remoteId: const Value.absent(),
             deleted: const Value(false),
           ),
-          garments
-              .map(
-                (g) => GarmentsCompanion(
-                  id: Value(const Uuid().v4()),
-                  orderId: Value(orderId),
-                  type: Value(g.type.name),
-                  garmentType: Value(jsonEncode(g.type.toJson())),
-                  measurements: Value(jsonEncode(g.measurements)),
-                  quantity: Value(g.quantity),
-                  rate: Value(g.rate),
-                  notes: Value(g.notes),
-                  createdAt: Value(now),
-                  updatedAt: Value(now),
-                ),
-              )
-              .toList(),
+          garments, // Pass garments directly - DAO handles JSON encoding
         );
       });
       PerformanceLogger.endTiming(
@@ -308,7 +292,7 @@ class OrderService {
         );
       }
 
-      // Update order
+      // Update order (including garments as JSON)
       PerformanceLogger.startTiming('updateOrder');
       await _ordersDao.updateOrder(
         OrdersCompanion(
@@ -325,6 +309,9 @@ class OrderService {
           total: Value(total),
           paid: Value(paid),
           remaining: Value(total - paid),
+          garments: Value(
+            _ordersDao.encodeGarments(garments),
+          ), // Include garments in update
           createdAt: Value(existingOrder.createdAt),
           updatedAt: Value(now),
           syncStatus: const Value('pending'),
@@ -332,41 +319,9 @@ class OrderService {
           deleted: Value(existingOrder.deleted),
         ),
       );
-      PerformanceLogger.endTiming('updateOrder', context: 'order $orderId');
-
-      // Update garments
-      DetailedLogger.db(
-        'Deleting existing garments',
-        metadata: {'orderId': orderId},
-      );
-      PerformanceLogger.startTiming('deleteGarmentsForOrder');
-      await _ordersDao.deleteGarmentsForOrder(orderId);
-      PerformanceLogger.endTiming('deleteGarmentsForOrder');
-
-      DetailedLogger.db(
-        'Inserting updated garments',
-        metadata: {'orderId': orderId, 'garmentsCount': garments.length},
-      );
-      PerformanceLogger.startTiming('insertUpdatedGarments');
-      for (final garment in garments) {
-        await _ordersDao.insertGarment(
-          GarmentsCompanion(
-            id: Value(garment.id),
-            orderId: Value(orderId),
-            type: Value(garment.type.name),
-            garmentType: Value(jsonEncode(garment.type.toJson())),
-            measurements: Value(jsonEncode(garment.measurements)),
-            quantity: Value(garment.quantity),
-            rate: Value(garment.rate),
-            notes: Value(garment.notes),
-            createdAt: Value(now),
-            updatedAt: Value(now),
-          ),
-        );
-      }
       PerformanceLogger.endTiming(
-        'insertUpdatedGarments',
-        context: '${garments.length} garments',
+        'updateOrder',
+        context: 'order $orderId with ${garments.length} garments',
       );
 
       // Trigger sync

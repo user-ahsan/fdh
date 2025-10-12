@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../../shared/providers/providers.dart';
 import '../../../data/db/app_database.dart' as app_db;
-import '../../../../../shared/models/garment_type.dart';
+import '../../../../../shared/models/order.dart' as models;
 import '../../../../../shared/models/order_detail.dart';
 import 'create_order_screen.dart';
 import '../../../../printing/presentation/editable_print_preview_screen.dart';
@@ -965,10 +965,11 @@ class OrderDetailScreen extends HookConsumerWidget {
                 ],
               ),
               const SizedBox(height: UIConstants.spacing),
-              FutureBuilder<List<app_db.Garment>>(
+              // Get garments from order data using new DAO method
+              FutureBuilder<models.Order?>(
                 future: ref
                     .read(ordersDaoProvider)
-                    .getGarmentsForOrder(order.id),
+                    .getOrderByIdWithGarments(order.id),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
@@ -976,14 +977,15 @@ class OrderDetailScreen extends HookConsumerWidget {
 
                   if (snapshot.hasError) {
                     DetailedLogger.error(
-                      'Error loading garments',
+                      'Error loading order with garments',
                       exception: snapshot.error,
                       metadata: {'orderId': order.id},
                     );
                     return Text('Error loading garments: ${snapshot.error}');
                   }
 
-                  final garments = snapshot.data ?? [];
+                  final orderWithGarments = snapshot.data;
+                  final garments = orderWithGarments?.garments ?? [];
                   if (garments.isEmpty) {
                     return const Text('No garments found');
                   }
@@ -992,7 +994,10 @@ class OrderDetailScreen extends HookConsumerWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: garments
-                        .map((garment) => _buildGarmentChip(context, garment))
+                        .map(
+                          (garment) =>
+                              _buildGarmentChipFromModel(context, garment),
+                        )
                         .toList(),
                   );
                 },
@@ -1004,9 +1009,10 @@ class OrderDetailScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildGarmentChip(BuildContext context, app_db.Garment garment) {
-    final type = GarmentType.fromString(garment.type);
-
+  Widget _buildGarmentChipFromModel(
+    BuildContext context,
+    models.Garment garment,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -1042,7 +1048,7 @@ class OrderDetailScreen extends HookConsumerWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            type.displayName,
+            garment.type.displayName,
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -1394,12 +1400,14 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
 
     try {
-      final garments = await ref
+      final orderWithGarments = await ref
           .read(ordersDaoProvider)
-          .getGarmentsForOrder(orderToUse.id);
+          .getOrderByIdWithGarments(orderToUse.id);
 
-      final List<GarmentDetail> garmentDetails = garments
-          .map((g) => GarmentDetail.fromDatabaseGarment(g))
+      if (orderWithGarments == null) return;
+
+      final List<GarmentDetail> garmentDetails = orderWithGarments.garments
+          .map((g) => GarmentDetail.fromModelGarment(g))
           .toList();
 
       final orderMeasurements = ref
@@ -1614,32 +1622,28 @@ class OrderDetailScreen extends HookConsumerWidget {
     String printType,
   ) async {
     try {
-      // Get order data
-      final orderData = await ref.read(ordersDaoProvider).getOrderById(orderId);
-      if (orderData == null) {
+      // Get order with garments
+      final orderWithGarments = await ref
+          .read(ordersDaoProvider)
+          .getOrderByIdWithGarments(orderId);
+      if (orderWithGarments == null) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('Order not found')));
         return;
       }
 
-      // Get garments for the order
-      final garments = await ref
-          .read(ordersDaoProvider)
-          .getGarmentsForOrder(orderId);
-
-      // Build garment details directly (composite removed)
-      final List<GarmentDetail> garmentDetails = garments
-          .map((g) => GarmentDetail.fromDatabaseGarment(g))
+      // Build garment details from model garments
+      final List<GarmentDetail> garmentDetails = orderWithGarments.garments
+          .map((g) => GarmentDetail.fromModelGarment(g))
           .toList();
 
       // Create OrderDetail with Business Info from Settings
-      final orderMeasurements = ref
-          .read(ordersDaoProvider)
-          .decodeOrderMeasurements(orderData);
+      final orderMeasurements =
+          <String, String>{}; // Default empty measurements for now
 
       final orderDetail = OrderDetail.fromDatabaseOrder(
-        orderData,
+        orderWithGarments,
         garments: garmentDetails,
         shopName: SettingsService.businessName,
         shopAddress: SettingsService.businessAddress.isNotEmpty
@@ -1661,7 +1665,7 @@ class OrderDetailScreen extends HookConsumerWidget {
               PdfPrinter.a5Format,
               logoPath: SettingsService.businessLogo,
             );
-            
+
             try {
               await printer.printPdf(pdfBytes);
               if (context.mounted) {

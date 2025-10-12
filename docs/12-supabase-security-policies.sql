@@ -40,58 +40,10 @@ CREATE POLICY "Users can delete own orders"
   USING (auth.uid() = owner);
 
 -- =====================================================
--- GARMENTS TABLE POLICIES (if separate table exists)
+-- GARMENTS TABLE POLICIES REMOVED
 -- =====================================================
-
--- Enable RLS on garments table (if it exists as separate table)
-ALTER TABLE IF EXISTS garments ENABLE ROW LEVEL SECURITY;
-
--- Drop existing policies if they exist
-DROP POLICY IF EXISTS "Users can view own garments" ON garments;
-DROP POLICY IF EXISTS "Users can insert own garments" ON garments;
-DROP POLICY IF EXISTS "Users can update own garments" ON garments;
-DROP POLICY IF EXISTS "Users can delete own garments" ON garments;
-
--- Policy: Users can only view garments for their own orders
-CREATE POLICY "Users can view own garments"
-  ON garments FOR SELECT
-  USING (
-    auth.uid() IN (
-      SELECT owner FROM orders WHERE id = garments.order_id
-    )
-  );
-
--- Policy: Users can only insert garments for their own orders
-CREATE POLICY "Users can insert own garments"
-  ON garments FOR INSERT
-  WITH CHECK (
-    auth.uid() IN (
-      SELECT owner FROM orders WHERE id = garments.order_id
-    )
-  );
-
--- Policy: Users can only update garments for their own orders
-CREATE POLICY "Users can update own garments"
-  ON garments FOR UPDATE
-  USING (
-    auth.uid() IN (
-      SELECT owner FROM orders WHERE id = garments.order_id
-    )
-  )
-  WITH CHECK (
-    auth.uid() IN (
-      SELECT owner FROM orders WHERE id = garments.order_id
-    )
-  );
-
--- Policy: Users can only delete garments for their own orders
-CREATE POLICY "Users can delete own garments"
-  ON garments FOR DELETE
-  USING (
-    auth.uid() IN (
-      SELECT owner FROM orders WHERE id = garments.order_id
-    )
-  );
+-- Note: Garments are now stored as JSONB in the orders table
+-- No separate garments table exists anymore
 
 -- =====================================================
 -- APP_SETTINGS TABLE POLICIES (if table exists)
@@ -181,8 +133,8 @@ END $$;
 --   bucket_id = 'attachments' AND
 --   (storage.foldername(name))[1] = auth.uid()::text
 --
--- 3. Create similar policies for 'user_files' bucket (simpler, no order_id check)
--- 4. Make sure both buckets exist and are NOT public
+-- 3. Create similar policies for 'public' bucket (for business assets)
+-- 4. Make sure both buckets exist: 'attachments' (NOT public) and 'public' (public)
 
 -- =====================================================
 -- VERIFICATION QUERIES
@@ -195,7 +147,7 @@ SELECT
   rowsecurity
 FROM pg_tables
 WHERE schemaname = 'public'
-  AND tablename IN ('orders', 'garments')
+  AND tablename IN ('orders')
   AND EXISTS (SELECT FROM information_schema.tables WHERE table_schema = 'public' AND table_name = pg_tables.tablename)
 UNION ALL
 SELECT 
@@ -218,7 +170,7 @@ SELECT
   cmd
 FROM pg_policies
 WHERE schemaname = 'public'
-  AND tablename IN ('orders', 'garments')
+  AND tablename IN ('orders')
   AND EXISTS (SELECT FROM information_schema.tables WHERE table_schema = 'public' AND table_name = pg_policies.tablename)
 UNION ALL
 SELECT 
@@ -260,11 +212,12 @@ ORDER BY tablename, policyname;
 
 -- 1. File Path Structure:
 --    Attachments: {user_id}/{order_id}/{filename}
---    User Files: {user_id}/{filename}
+--    Business Assets (logos/headers): business_logos/{user_id}/{filename} or headers/{user_id}/{filename}
 --
 -- 2. Storage Buckets:
---    - Make sure 'attachments' and 'user_files' buckets exist
---    - Buckets should NOT be public by default
+--    - Make sure 'attachments' (private) and 'public' (public) buckets exist
+--    - 'attachments' bucket is NOT public and uses RLS policies
+--    - 'public' bucket is public for business logos and headers
 --    - Access is controlled via RLS policies and signed URLs
 --
 -- 3. Application Changes Required:
@@ -284,50 +237,14 @@ ORDER BY tablename, policyname;
 --    - Test all CRUD operations
 --
 -- =====================================================
--- STORAGE BUCKET POLICIES
+-- ADDITIONAL STORAGE BUCKET POLICIES
 -- =====================================================
 
 -- Enable RLS on storage buckets (if not already enabled)
 -- Note: Storage RLS is enabled at the bucket level in Supabase Dashboard
 
 -- =====================================================
--- USER_FILES BUCKET POLICIES
--- =====================================================
-
--- Policy: Users can upload their own files
-CREATE POLICY IF NOT EXISTS "Users can upload own files" ON storage.objects
-FOR INSERT WITH CHECK (
-  bucket_id = 'user_files' AND
-  auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
-);
-
--- Policy: Users can view their own files
-CREATE POLICY IF NOT EXISTS "Users can view own files" ON storage.objects
-FOR SELECT USING (
-  bucket_id = 'user_files' AND
-  auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
-);
-
--- Policy: Users can update their own files
-CREATE POLICY IF NOT EXISTS "Users can update own files" ON storage.objects
-FOR UPDATE USING (
-  bucket_id = 'user_files' AND
-  auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
-);
-
--- Policy: Users can delete their own files
-CREATE POLICY IF NOT EXISTS "Users can delete own files" ON storage.objects
-FOR DELETE USING (
-  bucket_id = 'user_files' AND
-  auth.role() = 'authenticated' AND
-  (storage.foldername(name))[1] = auth.uid()::text
-);
-
--- =====================================================
--- PUBLIC BUCKET POLICIES (for headers, logos, etc.)
+-- PUBLIC BUCKET POLICIES (for business logos and headers)
 -- =====================================================
 
 -- Policy: Anyone can view public files

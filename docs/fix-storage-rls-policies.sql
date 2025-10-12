@@ -14,10 +14,6 @@ DROP POLICY IF EXISTS "Users can upload attachments to own orders" ON storage.ob
 DROP POLICY IF EXISTS "Users can view own attachments" ON storage.objects;
 DROP POLICY IF EXISTS "Users can update own attachments" ON storage.objects;
 DROP POLICY IF EXISTS "Users can delete own attachments" ON storage.objects;
-DROP POLICY IF EXISTS "Users can upload to own folder in user_files bucket" ON storage.objects;
-DROP POLICY IF EXISTS "Users can view own files in user_files bucket" ON storage.objects;
-DROP POLICY IF EXISTS "Users can update own files in user_files bucket" ON storage.objects;
-DROP POLICY IF EXISTS "Users can delete own files in user_files bucket" ON storage.objects;
 
 -- Also drop any other policies that might exist
 DROP POLICY IF EXISTS "Allow authenticated users to access buckets" ON storage.buckets;
@@ -140,55 +136,6 @@ USING (
 );
 
 -- =====================================================
--- USER_FILES BUCKET POLICIES (for miscellaneous files)
--- =====================================================
-
--- Policy: Allow authenticated users to upload to their own folder
-CREATE POLICY "Users can upload to own folder in user_files bucket"
-ON storage.objects FOR INSERT
-TO authenticated
-WITH CHECK (
-  bucket_id = 'user_files' AND
-  auth.role() = 'authenticated' AND
-  (storage.foldername(name))[2] = auth.uid()::text
-);
-
--- Policy: Allow users to view their own files
-CREATE POLICY "Users can view own files in user_files bucket"
-ON storage.objects FOR SELECT
-TO authenticated
-USING (
-  bucket_id = 'user_files' AND
-  auth.role() = 'authenticated' AND
-  (storage.foldername(name))[2] = auth.uid()::text
-);
-
--- Policy: Allow users to update their own files
-CREATE POLICY "Users can update own files in user_files bucket"
-ON storage.objects FOR UPDATE
-TO authenticated
-USING (
-  bucket_id = 'user_files' AND
-  auth.role() = 'authenticated' AND
-  (storage.foldername(name))[2] = auth.uid()::text
-)
-WITH CHECK (
-  bucket_id = 'user_files' AND
-  auth.role() = 'authenticated' AND
-  (storage.foldername(name))[2] = auth.uid()::text
-);
-
--- Policy: Allow users to delete their own files
-CREATE POLICY "Users can delete own files in user_files bucket"
-ON storage.objects FOR DELETE
-TO authenticated
-USING (
-  bucket_id = 'user_files' AND
-  auth.role() = 'authenticated' AND
-  (storage.foldername(name))[2] = auth.uid()::text
-);
-
--- =====================================================
 -- VERIFICATION QUERIES
 -- =====================================================
 
@@ -229,5 +176,11 @@ SELECT
 -- 6. Run this script in your Supabase SQL Editor
 -- 7. Test file uploads after applying these policies
 -- 8. If still failing, use the debug-storage-setup.sql for troubleshooting
+-- 
+-- This application uses only 2 storage buckets:
+--   - 'public': for business logos and headers (public access)
+--   - 'attachments': for order images (private with RLS)
+-- 
+-- Legacy buckets (order-attachments, user_files) should be deleted.
 -- =====================================================
 

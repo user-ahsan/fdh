@@ -41,22 +41,7 @@ VALUES (
 ON CONFLICT (id) DO NOTHING;
 
 -- =====================================================
--- Step 3: Create 'user_files' Bucket (Optional)
--- =====================================================
--- This bucket stores miscellaneous user files
-
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES (
-  'user_files',
-  'user_files',
-  false,  -- Private bucket
-  10485760,  -- 10MB file size limit
-  ARRAY['image/png', 'image/jpeg', 'image/jpg', 'application/pdf']
-)
-ON CONFLICT (id) DO NOTHING;
-
--- =====================================================
--- Step 4: Set up RLS Policies for 'public' Bucket
+-- Step 3: Set up RLS Policies for 'public' Bucket
 -- =====================================================
 
 -- Policy: Allow authenticated users to upload to their own folder
@@ -97,7 +82,7 @@ USING (
 );
 
 -- =====================================================
--- Step 5: Set up RLS Policies for 'attachments' Bucket
+-- Step 4: Set up RLS Policies for 'attachments' Bucket
 -- =====================================================
 
 -- Policy: Allow authenticated users to upload attachments to their orders
@@ -141,51 +126,7 @@ USING (
 );
 
 -- =====================================================
--- Step 6: Set up RLS Policies for 'user_files' Bucket
--- =====================================================
-
--- Policy: Allow authenticated users to upload to their own folder
-CREATE POLICY "Users can upload to own folder in user_files bucket"
-ON storage.objects FOR INSERT
-TO authenticated
-WITH CHECK (
-  bucket_id = 'user_files' AND
-  (storage.foldername(name))[1] = auth.uid()::text
-);
-
--- Policy: Allow users to view their own files
-CREATE POLICY "Users can view own files in user_files bucket"
-ON storage.objects FOR SELECT
-TO authenticated
-USING (
-  bucket_id = 'user_files' AND
-  (storage.foldername(name))[1] = auth.uid()::text
-);
-
--- Policy: Allow users to update their own files
-CREATE POLICY "Users can update own files in user_files bucket"
-ON storage.objects FOR UPDATE
-TO authenticated
-USING (
-  bucket_id = 'user_files' AND
-  (storage.foldername(name))[1] = auth.uid()::text
-)
-WITH CHECK (
-  bucket_id = 'user_files' AND
-  (storage.foldername(name))[1] = auth.uid()::text
-);
-
--- Policy: Allow users to delete their own files
-CREATE POLICY "Users can delete own files in user_files bucket"
-ON storage.objects FOR DELETE
-TO authenticated
-USING (
-  bucket_id = 'user_files' AND
-  (storage.foldername(name))[1] = auth.uid()::text
-);
-
--- =====================================================
--- Step 7: Verify Bucket Creation
+-- Step 5: Verify Bucket Creation
 -- =====================================================
 
 -- Run this query to verify all buckets were created successfully
@@ -197,11 +138,11 @@ SELECT
   allowed_mime_types,
   created_at
 FROM storage.buckets
-WHERE id IN ('public', 'attachments', 'user_files')
+WHERE id IN ('public', 'attachments')
 ORDER BY created_at;
 
 -- =====================================================
--- Step 8: Verify RLS Policies
+-- Step 6: Verify RLS Policies
 -- =====================================================
 
 -- Run this query to verify all storage policies were created
@@ -241,14 +182,11 @@ ORDER BY policyname;
 --   - File size limit: 10 MB
 --   - Allowed MIME types: image/png, image/jpeg, image/jpg, image/webp
 --
--- Bucket 3: 'user_files'
---   - Name: user_files
---   - Public bucket: NO (toggle OFF)
---   - File size limit: 10 MB
---   - Allowed MIME types: image/png, image/jpeg, image/jpg, application/pdf
---
 -- After creating the buckets via Dashboard, you still need to run
--- Steps 4-6 above to set up the RLS policies via SQL Editor
+-- Steps 3-4 above to set up the RLS policies via SQL Editor
+--
+-- NOTE: If you have legacy buckets (order-attachments, user_files), 
+-- delete them as they are not used by the application.
 
 -- =====================================================
 -- Success! Storage buckets are now configured

@@ -112,9 +112,8 @@ await uploadFile();
 - Location: `docs/12-supabase-security-policies.sql`
 - Covers:
   - Orders table (SELECT, INSERT, UPDATE, DELETE)
-  - Garments table
   - App settings table
-  - Storage buckets (attachments, user_files)
+  - Storage buckets (attachments, public)
 
 **Key Policies**:
 
@@ -154,7 +153,7 @@ CREATE POLICY "Users can upload to own attachments folder"
    ```sql
    -- In Supabase Dashboard > Storage
    - Create 'attachments' bucket (NOT public)
-   - Create 'user_files' bucket (NOT public)
+   - Create 'public' bucket (public, for business assets)
    ```
 
 ### Migration for Existing Data

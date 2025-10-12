@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:convert';
 import 'garment_type.dart';
+import 'order.dart';
 
 /// Detailed order information for PDF generation
 class OrderDetail {
@@ -133,6 +134,20 @@ class GarmentDetail {
       rate: garment.rate ?? 0.0,
       notes: garment.notes,
       measurements: parsedMeasurements,
+      attachments: null, // Will be populated if needed
+    );
+  }
+
+  /// Create GarmentDetail from models.Garment
+  factory GarmentDetail.fromModelGarment(Garment garment) {
+    return GarmentDetail(
+      id: garment.id,
+      type: garment.type.name,
+      displayName: garment.type.displayName,
+      quantity: garment.quantity,
+      rate: garment.rate,
+      notes: garment.notes,
+      measurements: garment.measurements,
       attachments: null, // Will be populated if needed
     );
   }

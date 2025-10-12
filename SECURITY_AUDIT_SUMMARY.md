@@ -144,7 +144,6 @@ attachments/
 
 **Coverage**:
 - ✅ Orders table (all operations)
-- ✅ Garments table (all operations)
 - ✅ App settings table (all operations)
 - ✅ Attachments storage bucket
 - ✅ User files storage bucket
@@ -197,8 +196,9 @@ SELECT tablename, policyname FROM pg_policies WHERE schemaname = 'public';
 
 In Supabase Dashboard:
 - ✅ Create 'attachments' bucket (set to NOT public)
-- ✅ Create 'user_files' bucket (set to NOT public)
+- ✅ Create 'public' bucket (set to public, for business logos and headers)
 - ✅ Verify RLS policies are applied to storage.objects
+- ⚠️ Delete legacy buckets: 'order-attachments', 'user_files' (not used by application)
 
 ### 3. Data Migration (IF EXISTING DATA)
 

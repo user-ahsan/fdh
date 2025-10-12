@@ -583,17 +583,19 @@ class CreateOrderScreen extends HookConsumerWidget {
             .decodeOrderMeasurements(order);
         measurements.value = orderMeasurements;
 
-        // Load garments
-        final orderGarments = await ref
+        // Load garments from order data
+        final orderWithGarments = await ref
             .read(ordersDaoProvider)
-            .getGarmentsForOrder(orderId);
+            .getOrderByIdWithGarments(orderId);
 
         final garmentIds = <String>{};
         final quantities = <String, int>{};
 
-        for (final garment in orderGarments) {
-          garmentIds.add(garment.type);
-          quantities[garment.type] = garment.quantity;
+        if (orderWithGarments != null) {
+          for (final garment in orderWithGarments.garments) {
+            garmentIds.add(garment.type.name);
+            quantities[garment.type.name] = garment.quantity;
+          }
         }
 
         selectedGarmentIds.value = garmentIds;
@@ -611,7 +613,7 @@ class CreateOrderScreen extends HookConsumerWidget {
         DetailedLogger.success(
           'Order data loaded successfully',
           metadata: {
-            'garmentsCount': orderGarments.length,
+            'garmentsCount': orderWithGarments?.garments.length ?? 0,
             'measurementsCount': orderMeasurements.length,
             'attachmentsCount': orderAttachments.length,
             'reminderEnabled': order.reminderEnabled,

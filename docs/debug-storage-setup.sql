@@ -28,7 +28,7 @@ SELECT
   (storage.foldername('headers/d017eca1-5356-4278-a55d-e6aa9f4c5308/header_1760228448827.png'))[1] as second_folder;
 
 -- Check if buckets exist
-SELECT * FROM storage.buckets WHERE id IN ('public', 'attachments', 'user_files');
+SELECT * FROM storage.buckets WHERE id IN ('public', 'attachments');
 
 -- Check current policies
 SELECT

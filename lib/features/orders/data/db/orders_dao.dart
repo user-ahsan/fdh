@@ -11,14 +11,7 @@ import 'drift_tables.dart';
 part 'orders_dao.g.dart';
 
 @DriftAccessor(
-  tables: [
-    Orders,
-    Garments,
-    Attachments,
-    SyncLogs,
-    NetworkOperationsQueue,
-    AuditLogs,
-  ],
+  tables: [Orders, Attachments, SyncLogs, NetworkOperationsQueue, AuditLogs],
 )
 class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   OrdersDao(super.db);
@@ -148,10 +141,156 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     }
   }
 
+  // Helper methods for garments JSON encoding/decoding
+  String encodeGarments(List<models.Garment> garments) {
+    if (garments.isEmpty) {
+      return '[]';
+    }
+
+    try {
+      final encoded = jsonEncode(garments.map((g) => g.toJson()).toList());
+
+      DetailedLogger.db(
+        'Garments encoded successfully',
+        metadata: {'garmentsCount': garments.length},
+      );
+
+      return encoded;
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to encode garments',
+        exception: e,
+        metadata: {'garmentsCount': garments.length},
+      );
+      return '[]';
+    }
+  }
+
+  List<models.Garment> decodeGarments(String? garmentsJson) {
+    if (garmentsJson == null || garmentsJson.isEmpty || garmentsJson == '[]') {
+      return [];
+    }
+
+    try {
+      final decoded = jsonDecode(garmentsJson);
+
+      if (decoded is! List) {
+        DetailedLogger.error(
+          'Garments JSON corruption: decoded value is not a List',
+          metadata: {'decodedType': decoded.runtimeType.toString()},
+        );
+        return [];
+      }
+
+      final garments = decoded
+          .map((g) => models.Garment.fromJson(g as Map<String, dynamic>))
+          .toList();
+
+      DetailedLogger.db(
+        'Garments decoded successfully',
+        metadata: {'garmentsCount': garments.length},
+      );
+
+      return garments;
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to decode garments JSON',
+        exception: e,
+        metadata: {'garmentsJson': garmentsJson},
+      );
+      return [];
+    }
+  }
+
+  // Helper method to convert Drift Order to models.Order with decoded garments
+  models.Order _orderToModel(Order driftOrder) {
+    final garments = decodeGarments(driftOrder.garments);
+
+    return models.Order(
+      id: driftOrder.id,
+      orderNumber: driftOrder.orderNumber,
+      customerName: driftOrder.customerName,
+      phone: driftOrder.phone,
+      address: driftOrder.address,
+      orderReceivedAt: driftOrder.orderReceivedAt,
+      deliveryDate: driftOrder.deliveryDate,
+      status: driftOrder.status,
+      notes: driftOrder.notes,
+      measurements: driftOrder.measurements,
+      total: driftOrder.total,
+      paid: driftOrder.paid,
+      remaining: driftOrder.remaining,
+      garments: garments,
+      attachments: [], // Will be loaded separately if needed
+      createdAt: driftOrder.createdAt,
+      updatedAt: driftOrder.updatedAt,
+      syncStatus: driftOrder.syncStatus,
+      remoteId: driftOrder.remoteId,
+      deleted: driftOrder.deleted,
+      reminderEnabled: driftOrder.reminderEnabled,
+      reminderDaysBeforeDelivery: driftOrder.reminderDaysBeforeDelivery,
+      reminderTime: driftOrder.reminderTime,
+      notificationId: driftOrder.notificationId,
+    );
+  }
+
+  // Updated order retrieval methods that return models.Order with garments
+  Future<models.Order?> getOrderByIdWithGarments(String id) async {
+    final validatedId = InputValidationService.validateOrderId(id);
+    return await db.safeExecute(() async {
+      final query = select(orders)..where((o) => o.id.equals(validatedId));
+      final order = await query.getSingleOrNull();
+
+      if (order != null) {
+        DetailedLogger.db(
+          'Retrieved order with garments',
+          metadata: {
+            'orderId': order.id,
+            'total': order.total,
+            'paid': order.paid,
+            'remaining': order.remaining,
+            'garmentsCount': decodeGarments(order.garments).length,
+          },
+        );
+        return _orderToModel(order);
+      }
+
+      return null;
+    });
+  }
+
+  Future<List<models.Order>> getAllOrdersWithGarments({
+    int? limit,
+    int? offset,
+  }) async {
+    PerformanceLogger.startTiming('getAllOrdersWithGarments');
+    final query = select(orders)
+      ..where((o) => o.deleted.equals(false))
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+      ]);
+
+    if (limit != null) {
+      query.limit(limit, offset: offset ?? 0);
+    }
+
+    final result = await query.get();
+    final duration = PerformanceLogger.endTiming('getAllOrdersWithGarments');
+
+    PerformanceLogger.logDatabaseOperation(
+      'getAllOrdersWithGarments',
+      duration,
+      table: 'orders',
+      rowCount: result.length,
+    );
+
+    return result.map(_orderToModel).toList();
+  }
+
   // Order CRUD operations
   Future<void> insertOrder(
     OrdersCompanion order,
-    List<GarmentsCompanion> garments,
+    List<models.Garment> garments,
   ) async {
     PerformanceLogger.startTiming('insertOrder');
 
@@ -162,15 +301,18 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
         'total': order.total.present ? order.total.value : 'absent',
         'paid': order.paid.present ? order.paid.value : 'absent',
         'remaining': order.remaining.present ? order.remaining.value : 'absent',
+        'garmentsCount': garments.length,
       },
+    );
+
+    // Encode garments as JSON and add to order companion
+    final orderWithGarments = order.copyWith(
+      garments: Value(encodeGarments(garments)),
     );
 
     await transaction(() async {
       // Use INSERT OR REPLACE to handle UNIQUE constraint violations
-      await into(orders).insertOnConflictUpdate(order);
-      for (final garment in garments) {
-        await into(this.garments).insertOnConflictUpdate(garment);
-      }
+      await into(orders).insertOnConflictUpdate(orderWithGarments);
     });
 
     PerformanceLogger.endTiming(
@@ -285,7 +427,6 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
         }
 
         // First, delete all related data
-        await deleteGarmentsForOrder(validatedId);
         await deleteAttachmentsForOrder(validatedId);
 
         // Delete notification logs - handled at the service level for better error handling
@@ -530,22 +671,6 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       rowCount: result.length,
     );
     return result;
-  }
-
-  Future<List<Garment>> getGarmentsByType(String garmentTypeId) async {
-    return await (select(
-      garments,
-    )..where((g) => g.type.contains(garmentTypeId))).get();
-  }
-
-  Future<void> updateGarment(models.Garment garment) async {
-    await (update(garments)..where((g) => g.id.equals(garment.id))).write(
-      GarmentsCompanion(
-        type: Value(garment.type.name),
-        quantity: Value(garment.quantity),
-        notes: Value(garment.notes),
-      ),
-    );
   }
 
   Future<void> markOrderActive(String orderId) async {
@@ -953,36 +1078,6 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     );
   }
 
-  // Garment operations
-  Future<List<Garment>> getGarmentsForOrder(String orderId) async {
-    final validatedId = InputValidationService.validateOrderId(orderId);
-    return await db.safeExecute(() async {
-      return await (select(
-        garments,
-      )..where((g) => g.orderId.equals(validatedId))).get();
-    });
-  }
-
-  Future<void> insertGarment(GarmentsCompanion garment) async {
-    await into(garments).insertOnConflictUpdate(garment);
-  }
-
-  Future<void> deleteGarment(String garmentId) async {
-    final validatedId = InputValidationService.validateOrderId(garmentId);
-    await db.safeExecute(() async {
-      await (delete(garments)..where((g) => g.id.equals(validatedId))).go();
-    });
-  }
-
-  Future<void> deleteGarmentsForOrder(String orderId) async {
-    final validatedId = InputValidationService.validateOrderId(orderId);
-    await db.safeExecute(() async {
-      await (delete(
-        garments,
-      )..where((g) => g.orderId.equals(validatedId))).go();
-    });
-  }
-
   // Attachment operations
   Future<List<Attachment>> getAttachmentsForOrder(String orderId) async {
     final validatedId = InputValidationService.validateOrderId(orderId);
@@ -1024,7 +1119,6 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     await db.safeExecute(() async {
       await transaction(() async {
         await delete(attachments).go();
-        await delete(garments).go();
         await delete(orders).go();
         await delete(syncLogs).go();
       });

@@ -112,6 +112,17 @@ class $OrdersTable extends Orders with TableInfo<$OrdersTable, Order> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _garmentsMeta = const VerificationMeta(
+    'garments',
+  );
+  @override
+  late final GeneratedColumn<String> garments = GeneratedColumn<String>(
+    'garments',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _totalMeta = const VerificationMeta('total');
   @override
   late final GeneratedColumn<double> total = GeneratedColumn<double>(
@@ -266,6 +277,7 @@ class $OrdersTable extends Orders with TableInfo<$OrdersTable, Order> {
     status,
     notes,
     measurements,
+    garments,
     total,
     paid,
     remaining,
@@ -373,6 +385,12 @@ class $OrdersTable extends Orders with TableInfo<$OrdersTable, Order> {
           data['measurements']!,
           _measurementsMeta,
         ),
+      );
+    }
+    if (data.containsKey('garments')) {
+      context.handle(
+        _garmentsMeta,
+        garments.isAcceptableOrUnknown(data['garments']!, _garmentsMeta),
       );
     }
     if (data.containsKey('total')) {
@@ -512,6 +530,10 @@ class $OrdersTable extends Orders with TableInfo<$OrdersTable, Order> {
         DriftSqlType.string,
         data['${effectivePrefix}measurements'],
       ),
+      garments: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}garments'],
+      ),
       total: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}total'],
@@ -580,6 +602,7 @@ class Order extends DataClass implements Insertable<Order> {
   final String status;
   final String? notes;
   final String? measurements;
+  final String? garments;
   final double total;
   final double paid;
   final double remaining;
@@ -603,6 +626,7 @@ class Order extends DataClass implements Insertable<Order> {
     required this.status,
     this.notes,
     this.measurements,
+    this.garments,
     required this.total,
     required this.paid,
     required this.remaining,
@@ -634,6 +658,9 @@ class Order extends DataClass implements Insertable<Order> {
     }
     if (!nullToAbsent || measurements != null) {
       map['measurements'] = Variable<String>(measurements);
+    }
+    if (!nullToAbsent || garments != null) {
+      map['garments'] = Variable<String>(garments);
     }
     map['total'] = Variable<double>(total);
     map['paid'] = Variable<double>(paid);
@@ -674,6 +701,9 @@ class Order extends DataClass implements Insertable<Order> {
       measurements: measurements == null && nullToAbsent
           ? const Value.absent()
           : Value(measurements),
+      garments: garments == null && nullToAbsent
+          ? const Value.absent()
+          : Value(garments),
       total: Value(total),
       paid: Value(paid),
       remaining: Value(remaining),
@@ -709,6 +739,7 @@ class Order extends DataClass implements Insertable<Order> {
       status: serializer.fromJson<String>(json['status']),
       notes: serializer.fromJson<String?>(json['notes']),
       measurements: serializer.fromJson<String?>(json['measurements']),
+      garments: serializer.fromJson<String?>(json['garments']),
       total: serializer.fromJson<double>(json['total']),
       paid: serializer.fromJson<double>(json['paid']),
       remaining: serializer.fromJson<double>(json['remaining']),
@@ -739,6 +770,7 @@ class Order extends DataClass implements Insertable<Order> {
       'status': serializer.toJson<String>(status),
       'notes': serializer.toJson<String?>(notes),
       'measurements': serializer.toJson<String?>(measurements),
+      'garments': serializer.toJson<String?>(garments),
       'total': serializer.toJson<double>(total),
       'paid': serializer.toJson<double>(paid),
       'remaining': serializer.toJson<double>(remaining),
@@ -767,6 +799,7 @@ class Order extends DataClass implements Insertable<Order> {
     String? status,
     Value<String?> notes = const Value.absent(),
     Value<String?> measurements = const Value.absent(),
+    Value<String?> garments = const Value.absent(),
     double? total,
     double? paid,
     double? remaining,
@@ -790,6 +823,7 @@ class Order extends DataClass implements Insertable<Order> {
     status: status ?? this.status,
     notes: notes.present ? notes.value : this.notes,
     measurements: measurements.present ? measurements.value : this.measurements,
+    garments: garments.present ? garments.value : this.garments,
     total: total ?? this.total,
     paid: paid ?? this.paid,
     remaining: remaining ?? this.remaining,
@@ -828,6 +862,7 @@ class Order extends DataClass implements Insertable<Order> {
       measurements: data.measurements.present
           ? data.measurements.value
           : this.measurements,
+      garments: data.garments.present ? data.garments.value : this.garments,
       total: data.total.present ? data.total.value : this.total,
       paid: data.paid.present ? data.paid.value : this.paid,
       remaining: data.remaining.present ? data.remaining.value : this.remaining,
@@ -866,6 +901,7 @@ class Order extends DataClass implements Insertable<Order> {
           ..write('status: $status, ')
           ..write('notes: $notes, ')
           ..write('measurements: $measurements, ')
+          ..write('garments: $garments, ')
           ..write('total: $total, ')
           ..write('paid: $paid, ')
           ..write('remaining: $remaining, ')
@@ -894,6 +930,7 @@ class Order extends DataClass implements Insertable<Order> {
     status,
     notes,
     measurements,
+    garments,
     total,
     paid,
     remaining,
@@ -921,6 +958,7 @@ class Order extends DataClass implements Insertable<Order> {
           other.status == this.status &&
           other.notes == this.notes &&
           other.measurements == this.measurements &&
+          other.garments == this.garments &&
           other.total == this.total &&
           other.paid == this.paid &&
           other.remaining == this.remaining &&
@@ -946,6 +984,7 @@ class OrdersCompanion extends UpdateCompanion<Order> {
   final Value<String> status;
   final Value<String?> notes;
   final Value<String?> measurements;
+  final Value<String?> garments;
   final Value<double> total;
   final Value<double> paid;
   final Value<double> remaining;
@@ -970,6 +1009,7 @@ class OrdersCompanion extends UpdateCompanion<Order> {
     this.status = const Value.absent(),
     this.notes = const Value.absent(),
     this.measurements = const Value.absent(),
+    this.garments = const Value.absent(),
     this.total = const Value.absent(),
     this.paid = const Value.absent(),
     this.remaining = const Value.absent(),
@@ -995,6 +1035,7 @@ class OrdersCompanion extends UpdateCompanion<Order> {
     this.status = const Value.absent(),
     this.notes = const Value.absent(),
     this.measurements = const Value.absent(),
+    this.garments = const Value.absent(),
     this.total = const Value.absent(),
     this.paid = const Value.absent(),
     this.remaining = const Value.absent(),
@@ -1027,6 +1068,7 @@ class OrdersCompanion extends UpdateCompanion<Order> {
     Expression<String>? status,
     Expression<String>? notes,
     Expression<String>? measurements,
+    Expression<String>? garments,
     Expression<double>? total,
     Expression<double>? paid,
     Expression<double>? remaining,
@@ -1052,6 +1094,7 @@ class OrdersCompanion extends UpdateCompanion<Order> {
       if (status != null) 'status': status,
       if (notes != null) 'notes': notes,
       if (measurements != null) 'measurements': measurements,
+      if (garments != null) 'garments': garments,
       if (total != null) 'total': total,
       if (paid != null) 'paid': paid,
       if (remaining != null) 'remaining': remaining,
@@ -1080,6 +1123,7 @@ class OrdersCompanion extends UpdateCompanion<Order> {
     Value<String>? status,
     Value<String?>? notes,
     Value<String?>? measurements,
+    Value<String?>? garments,
     Value<double>? total,
     Value<double>? paid,
     Value<double>? remaining,
@@ -1105,6 +1149,7 @@ class OrdersCompanion extends UpdateCompanion<Order> {
       status: status ?? this.status,
       notes: notes ?? this.notes,
       measurements: measurements ?? this.measurements,
+      garments: garments ?? this.garments,
       total: total ?? this.total,
       paid: paid ?? this.paid,
       remaining: remaining ?? this.remaining,
@@ -1154,6 +1199,9 @@ class OrdersCompanion extends UpdateCompanion<Order> {
     }
     if (measurements.present) {
       map['measurements'] = Variable<String>(measurements.value);
+    }
+    if (garments.present) {
+      map['garments'] = Variable<String>(garments.value);
     }
     if (total.present) {
       map['total'] = Variable<double>(total.value);
@@ -1212,6 +1260,7 @@ class OrdersCompanion extends UpdateCompanion<Order> {
           ..write('status: $status, ')
           ..write('notes: $notes, ')
           ..write('measurements: $measurements, ')
+          ..write('garments: $garments, ')
           ..write('total: $total, ')
           ..write('paid: $paid, ')
           ..write('remaining: $remaining, ')
@@ -1224,619 +1273,6 @@ class OrdersCompanion extends UpdateCompanion<Order> {
           ..write('reminderDaysBeforeDelivery: $reminderDaysBeforeDelivery, ')
           ..write('reminderTime: $reminderTime, ')
           ..write('notificationId: $notificationId, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $GarmentsTable extends Garments with TableInfo<$GarmentsTable, Garment> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $GarmentsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<String> id = GeneratedColumn<String>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _orderIdMeta = const VerificationMeta(
-    'orderId',
-  );
-  @override
-  late final GeneratedColumn<String> orderId = GeneratedColumn<String>(
-    'order_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES orders (id)',
-    ),
-  );
-  static const VerificationMeta _typeMeta = const VerificationMeta('type');
-  @override
-  late final GeneratedColumn<String> type = GeneratedColumn<String>(
-    'type',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _garmentTypeMeta = const VerificationMeta(
-    'garmentType',
-  );
-  @override
-  late final GeneratedColumn<String> garmentType = GeneratedColumn<String>(
-    'garment_type',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _measurementsMeta = const VerificationMeta(
-    'measurements',
-  );
-  @override
-  late final GeneratedColumn<String> measurements = GeneratedColumn<String>(
-    'measurements',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _quantityMeta = const VerificationMeta(
-    'quantity',
-  );
-  @override
-  late final GeneratedColumn<int> quantity = GeneratedColumn<int>(
-    'quantity',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(1),
-  );
-  static const VerificationMeta _rateMeta = const VerificationMeta('rate');
-  @override
-  late final GeneratedColumn<double> rate = GeneratedColumn<double>(
-    'rate',
-    aliasedName,
-    false,
-    type: DriftSqlType.double,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(0),
-  );
-  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
-  @override
-  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
-    'notes',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _createdAtMeta = const VerificationMeta(
-    'createdAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
-    'created_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
-    'updatedAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
-    'updated_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: true,
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    orderId,
-    type,
-    garmentType,
-    measurements,
-    quantity,
-    rate,
-    notes,
-    createdAt,
-    updatedAt,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'garments';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<Garment> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    } else if (isInserting) {
-      context.missing(_idMeta);
-    }
-    if (data.containsKey('order_id')) {
-      context.handle(
-        _orderIdMeta,
-        orderId.isAcceptableOrUnknown(data['order_id']!, _orderIdMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_orderIdMeta);
-    }
-    if (data.containsKey('type')) {
-      context.handle(
-        _typeMeta,
-        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_typeMeta);
-    }
-    if (data.containsKey('garment_type')) {
-      context.handle(
-        _garmentTypeMeta,
-        garmentType.isAcceptableOrUnknown(
-          data['garment_type']!,
-          _garmentTypeMeta,
-        ),
-      );
-    }
-    if (data.containsKey('measurements')) {
-      context.handle(
-        _measurementsMeta,
-        measurements.isAcceptableOrUnknown(
-          data['measurements']!,
-          _measurementsMeta,
-        ),
-      );
-    }
-    if (data.containsKey('quantity')) {
-      context.handle(
-        _quantityMeta,
-        quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta),
-      );
-    }
-    if (data.containsKey('rate')) {
-      context.handle(
-        _rateMeta,
-        rate.isAcceptableOrUnknown(data['rate']!, _rateMeta),
-      );
-    }
-    if (data.containsKey('notes')) {
-      context.handle(
-        _notesMeta,
-        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
-      );
-    }
-    if (data.containsKey('created_at')) {
-      context.handle(
-        _createdAtMeta,
-        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_createdAtMeta);
-    }
-    if (data.containsKey('updated_at')) {
-      context.handle(
-        _updatedAtMeta,
-        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_updatedAtMeta);
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  Garment map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Garment(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id'],
-      )!,
-      orderId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}order_id'],
-      )!,
-      type: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}type'],
-      )!,
-      garmentType: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}garment_type'],
-      ),
-      measurements: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}measurements'],
-      ),
-      quantity: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}quantity'],
-      )!,
-      rate: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
-        data['${effectivePrefix}rate'],
-      )!,
-      notes: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}notes'],
-      ),
-      createdAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}created_at'],
-      )!,
-      updatedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}updated_at'],
-      )!,
-    );
-  }
-
-  @override
-  $GarmentsTable createAlias(String alias) {
-    return $GarmentsTable(attachedDatabase, alias);
-  }
-}
-
-class Garment extends DataClass implements Insertable<Garment> {
-  final String id;
-  final String orderId;
-  final String type;
-  final String? garmentType;
-  final String? measurements;
-  final int quantity;
-  final double rate;
-  final String? notes;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-  const Garment({
-    required this.id,
-    required this.orderId,
-    required this.type,
-    this.garmentType,
-    this.measurements,
-    required this.quantity,
-    required this.rate,
-    this.notes,
-    required this.createdAt,
-    required this.updatedAt,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<String>(id);
-    map['order_id'] = Variable<String>(orderId);
-    map['type'] = Variable<String>(type);
-    if (!nullToAbsent || garmentType != null) {
-      map['garment_type'] = Variable<String>(garmentType);
-    }
-    if (!nullToAbsent || measurements != null) {
-      map['measurements'] = Variable<String>(measurements);
-    }
-    map['quantity'] = Variable<int>(quantity);
-    map['rate'] = Variable<double>(rate);
-    if (!nullToAbsent || notes != null) {
-      map['notes'] = Variable<String>(notes);
-    }
-    map['created_at'] = Variable<DateTime>(createdAt);
-    map['updated_at'] = Variable<DateTime>(updatedAt);
-    return map;
-  }
-
-  GarmentsCompanion toCompanion(bool nullToAbsent) {
-    return GarmentsCompanion(
-      id: Value(id),
-      orderId: Value(orderId),
-      type: Value(type),
-      garmentType: garmentType == null && nullToAbsent
-          ? const Value.absent()
-          : Value(garmentType),
-      measurements: measurements == null && nullToAbsent
-          ? const Value.absent()
-          : Value(measurements),
-      quantity: Value(quantity),
-      rate: Value(rate),
-      notes: notes == null && nullToAbsent
-          ? const Value.absent()
-          : Value(notes),
-      createdAt: Value(createdAt),
-      updatedAt: Value(updatedAt),
-    );
-  }
-
-  factory Garment.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Garment(
-      id: serializer.fromJson<String>(json['id']),
-      orderId: serializer.fromJson<String>(json['orderId']),
-      type: serializer.fromJson<String>(json['type']),
-      garmentType: serializer.fromJson<String?>(json['garmentType']),
-      measurements: serializer.fromJson<String?>(json['measurements']),
-      quantity: serializer.fromJson<int>(json['quantity']),
-      rate: serializer.fromJson<double>(json['rate']),
-      notes: serializer.fromJson<String?>(json['notes']),
-      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
-      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<String>(id),
-      'orderId': serializer.toJson<String>(orderId),
-      'type': serializer.toJson<String>(type),
-      'garmentType': serializer.toJson<String?>(garmentType),
-      'measurements': serializer.toJson<String?>(measurements),
-      'quantity': serializer.toJson<int>(quantity),
-      'rate': serializer.toJson<double>(rate),
-      'notes': serializer.toJson<String?>(notes),
-      'createdAt': serializer.toJson<DateTime>(createdAt),
-      'updatedAt': serializer.toJson<DateTime>(updatedAt),
-    };
-  }
-
-  Garment copyWith({
-    String? id,
-    String? orderId,
-    String? type,
-    Value<String?> garmentType = const Value.absent(),
-    Value<String?> measurements = const Value.absent(),
-    int? quantity,
-    double? rate,
-    Value<String?> notes = const Value.absent(),
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  }) => Garment(
-    id: id ?? this.id,
-    orderId: orderId ?? this.orderId,
-    type: type ?? this.type,
-    garmentType: garmentType.present ? garmentType.value : this.garmentType,
-    measurements: measurements.present ? measurements.value : this.measurements,
-    quantity: quantity ?? this.quantity,
-    rate: rate ?? this.rate,
-    notes: notes.present ? notes.value : this.notes,
-    createdAt: createdAt ?? this.createdAt,
-    updatedAt: updatedAt ?? this.updatedAt,
-  );
-  Garment copyWithCompanion(GarmentsCompanion data) {
-    return Garment(
-      id: data.id.present ? data.id.value : this.id,
-      orderId: data.orderId.present ? data.orderId.value : this.orderId,
-      type: data.type.present ? data.type.value : this.type,
-      garmentType: data.garmentType.present
-          ? data.garmentType.value
-          : this.garmentType,
-      measurements: data.measurements.present
-          ? data.measurements.value
-          : this.measurements,
-      quantity: data.quantity.present ? data.quantity.value : this.quantity,
-      rate: data.rate.present ? data.rate.value : this.rate,
-      notes: data.notes.present ? data.notes.value : this.notes,
-      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
-      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('Garment(')
-          ..write('id: $id, ')
-          ..write('orderId: $orderId, ')
-          ..write('type: $type, ')
-          ..write('garmentType: $garmentType, ')
-          ..write('measurements: $measurements, ')
-          ..write('quantity: $quantity, ')
-          ..write('rate: $rate, ')
-          ..write('notes: $notes, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    orderId,
-    type,
-    garmentType,
-    measurements,
-    quantity,
-    rate,
-    notes,
-    createdAt,
-    updatedAt,
-  );
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is Garment &&
-          other.id == this.id &&
-          other.orderId == this.orderId &&
-          other.type == this.type &&
-          other.garmentType == this.garmentType &&
-          other.measurements == this.measurements &&
-          other.quantity == this.quantity &&
-          other.rate == this.rate &&
-          other.notes == this.notes &&
-          other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
-}
-
-class GarmentsCompanion extends UpdateCompanion<Garment> {
-  final Value<String> id;
-  final Value<String> orderId;
-  final Value<String> type;
-  final Value<String?> garmentType;
-  final Value<String?> measurements;
-  final Value<int> quantity;
-  final Value<double> rate;
-  final Value<String?> notes;
-  final Value<DateTime> createdAt;
-  final Value<DateTime> updatedAt;
-  final Value<int> rowid;
-  const GarmentsCompanion({
-    this.id = const Value.absent(),
-    this.orderId = const Value.absent(),
-    this.type = const Value.absent(),
-    this.garmentType = const Value.absent(),
-    this.measurements = const Value.absent(),
-    this.quantity = const Value.absent(),
-    this.rate = const Value.absent(),
-    this.notes = const Value.absent(),
-    this.createdAt = const Value.absent(),
-    this.updatedAt = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  GarmentsCompanion.insert({
-    required String id,
-    required String orderId,
-    required String type,
-    this.garmentType = const Value.absent(),
-    this.measurements = const Value.absent(),
-    this.quantity = const Value.absent(),
-    this.rate = const Value.absent(),
-    this.notes = const Value.absent(),
-    required DateTime createdAt,
-    required DateTime updatedAt,
-    this.rowid = const Value.absent(),
-  }) : id = Value(id),
-       orderId = Value(orderId),
-       type = Value(type),
-       createdAt = Value(createdAt),
-       updatedAt = Value(updatedAt);
-  static Insertable<Garment> custom({
-    Expression<String>? id,
-    Expression<String>? orderId,
-    Expression<String>? type,
-    Expression<String>? garmentType,
-    Expression<String>? measurements,
-    Expression<int>? quantity,
-    Expression<double>? rate,
-    Expression<String>? notes,
-    Expression<DateTime>? createdAt,
-    Expression<DateTime>? updatedAt,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (orderId != null) 'order_id': orderId,
-      if (type != null) 'type': type,
-      if (garmentType != null) 'garment_type': garmentType,
-      if (measurements != null) 'measurements': measurements,
-      if (quantity != null) 'quantity': quantity,
-      if (rate != null) 'rate': rate,
-      if (notes != null) 'notes': notes,
-      if (createdAt != null) 'created_at': createdAt,
-      if (updatedAt != null) 'updated_at': updatedAt,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  GarmentsCompanion copyWith({
-    Value<String>? id,
-    Value<String>? orderId,
-    Value<String>? type,
-    Value<String?>? garmentType,
-    Value<String?>? measurements,
-    Value<int>? quantity,
-    Value<double>? rate,
-    Value<String?>? notes,
-    Value<DateTime>? createdAt,
-    Value<DateTime>? updatedAt,
-    Value<int>? rowid,
-  }) {
-    return GarmentsCompanion(
-      id: id ?? this.id,
-      orderId: orderId ?? this.orderId,
-      type: type ?? this.type,
-      garmentType: garmentType ?? this.garmentType,
-      measurements: measurements ?? this.measurements,
-      quantity: quantity ?? this.quantity,
-      rate: rate ?? this.rate,
-      notes: notes ?? this.notes,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<String>(id.value);
-    }
-    if (orderId.present) {
-      map['order_id'] = Variable<String>(orderId.value);
-    }
-    if (type.present) {
-      map['type'] = Variable<String>(type.value);
-    }
-    if (garmentType.present) {
-      map['garment_type'] = Variable<String>(garmentType.value);
-    }
-    if (measurements.present) {
-      map['measurements'] = Variable<String>(measurements.value);
-    }
-    if (quantity.present) {
-      map['quantity'] = Variable<int>(quantity.value);
-    }
-    if (rate.present) {
-      map['rate'] = Variable<double>(rate.value);
-    }
-    if (notes.present) {
-      map['notes'] = Variable<String>(notes.value);
-    }
-    if (createdAt.present) {
-      map['created_at'] = Variable<DateTime>(createdAt.value);
-    }
-    if (updatedAt.present) {
-      map['updated_at'] = Variable<DateTime>(updatedAt.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('GarmentsCompanion(')
-          ..write('id: $id, ')
-          ..write('orderId: $orderId, ')
-          ..write('type: $type, ')
-          ..write('garmentType: $garmentType, ')
-          ..write('measurements: $measurements, ')
-          ..write('quantity: $quantity, ')
-          ..write('rate: $rate, ')
-          ..write('notes: $notes, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7575,7 +7011,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $OrdersTable orders = $OrdersTable(this);
-  late final $GarmentsTable garments = $GarmentsTable(this);
   late final $AttachmentsTable attachments = $AttachmentsTable(this);
   late final $SyncLogsTable syncLogs = $SyncLogsTable(this);
   late final $HeaderTemplatesTable headerTemplates = $HeaderTemplatesTable(
@@ -7599,7 +7034,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     orders,
-    garments,
     attachments,
     syncLogs,
     headerTemplates,
@@ -7632,6 +7066,7 @@ typedef $$OrdersTableCreateCompanionBuilder =
       Value<String> status,
       Value<String?> notes,
       Value<String?> measurements,
+      Value<String?> garments,
       Value<double> total,
       Value<double> paid,
       Value<double> remaining,
@@ -7658,6 +7093,7 @@ typedef $$OrdersTableUpdateCompanionBuilder =
       Value<String> status,
       Value<String?> notes,
       Value<String?> measurements,
+      Value<String?> garments,
       Value<double> total,
       Value<double> paid,
       Value<double> remaining,
@@ -7676,25 +7112,6 @@ typedef $$OrdersTableUpdateCompanionBuilder =
 final class $$OrdersTableReferences
     extends BaseReferences<_$AppDatabase, $OrdersTable, Order> {
   $$OrdersTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static MultiTypedResultKey<$GarmentsTable, List<Garment>> _garmentsRefsTable(
-    _$AppDatabase db,
-  ) => MultiTypedResultKey.fromTable(
-    db.garments,
-    aliasName: $_aliasNameGenerator(db.orders.id, db.garments.orderId),
-  );
-
-  $$GarmentsTableProcessedTableManager get garmentsRefs {
-    final manager = $$GarmentsTableTableManager(
-      $_db,
-      $_db.garments,
-    ).filter((f) => f.orderId.id.sqlEquals($_itemColumn<String>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(_garmentsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
 
   static MultiTypedResultKey<$AttachmentsTable, List<Attachment>>
   _attachmentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
@@ -7813,6 +7230,11 @@ class $$OrdersTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get garments => $composableBuilder(
+    column: $table.garments,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<double> get total => $composableBuilder(
     column: $table.total,
     builder: (column) => ColumnFilters(column),
@@ -7872,31 +7294,6 @@ class $$OrdersTableFilterComposer
     column: $table.notificationId,
     builder: (column) => ColumnFilters(column),
   );
-
-  Expression<bool> garmentsRefs(
-    Expression<bool> Function($$GarmentsTableFilterComposer f) f,
-  ) {
-    final $$GarmentsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.garments,
-      getReferencedColumn: (t) => t.orderId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$GarmentsTableFilterComposer(
-            $db: $db,
-            $table: $db.garments,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
 
   Expression<bool> attachmentsRefs(
     Expression<bool> Function($$AttachmentsTableFilterComposer f) f,
@@ -8033,6 +7430,11 @@ class $$OrdersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get garments => $composableBuilder(
+    column: $table.garments,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get total => $composableBuilder(
     column: $table.total,
     builder: (column) => ColumnOrderings(column),
@@ -8143,6 +7545,9 @@ class $$OrdersTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get garments =>
+      $composableBuilder(column: $table.garments, builder: (column) => column);
+
   GeneratedColumn<double> get total =>
       $composableBuilder(column: $table.total, builder: (column) => column);
 
@@ -8188,31 +7593,6 @@ class $$OrdersTableAnnotationComposer
     column: $table.notificationId,
     builder: (column) => column,
   );
-
-  Expression<T> garmentsRefs<T extends Object>(
-    Expression<T> Function($$GarmentsTableAnnotationComposer a) f,
-  ) {
-    final $$GarmentsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.garments,
-      getReferencedColumn: (t) => t.orderId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$GarmentsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.garments,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
 
   Expression<T> attachmentsRefs<T extends Object>(
     Expression<T> Function($$AttachmentsTableAnnotationComposer a) f,
@@ -8304,7 +7684,6 @@ class $$OrdersTableTableManager
           (Order, $$OrdersTableReferences),
           Order,
           PrefetchHooks Function({
-            bool garmentsRefs,
             bool attachmentsRefs,
             bool syncLogsRefs,
             bool notificationLogsRefs,
@@ -8333,6 +7712,7 @@ class $$OrdersTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<String?> measurements = const Value.absent(),
+                Value<String?> garments = const Value.absent(),
                 Value<double> total = const Value.absent(),
                 Value<double> paid = const Value.absent(),
                 Value<double> remaining = const Value.absent(),
@@ -8357,6 +7737,7 @@ class $$OrdersTableTableManager
                 status: status,
                 notes: notes,
                 measurements: measurements,
+                garments: garments,
                 total: total,
                 paid: paid,
                 remaining: remaining,
@@ -8383,6 +7764,7 @@ class $$OrdersTableTableManager
                 Value<String> status = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<String?> measurements = const Value.absent(),
+                Value<String?> garments = const Value.absent(),
                 Value<double> total = const Value.absent(),
                 Value<double> paid = const Value.absent(),
                 Value<double> remaining = const Value.absent(),
@@ -8407,6 +7789,7 @@ class $$OrdersTableTableManager
                 status: status,
                 notes: notes,
                 measurements: measurements,
+                garments: garments,
                 total: total,
                 paid: paid,
                 remaining: remaining,
@@ -8429,7 +7812,6 @@ class $$OrdersTableTableManager
               .toList(),
           prefetchHooksCallback:
               ({
-                garmentsRefs = false,
                 attachmentsRefs = false,
                 syncLogsRefs = false,
                 notificationLogsRefs = false,
@@ -8437,7 +7819,6 @@ class $$OrdersTableTableManager
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
-                    if (garmentsRefs) db.garments,
                     if (attachmentsRefs) db.attachments,
                     if (syncLogsRefs) db.syncLogs,
                     if (notificationLogsRefs) db.notificationLogs,
@@ -8445,23 +7826,6 @@ class $$OrdersTableTableManager
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
                     return [
-                      if (garmentsRefs)
-                        await $_getPrefetchedData<Order, $OrdersTable, Garment>(
-                          currentTable: table,
-                          referencedTable: $$OrdersTableReferences
-                              ._garmentsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$OrdersTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).garmentsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.orderId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
                       if (attachmentsRefs)
                         await $_getPrefetchedData<
                           Order,
@@ -8542,428 +7906,10 @@ typedef $$OrdersTableProcessedTableManager =
       (Order, $$OrdersTableReferences),
       Order,
       PrefetchHooks Function({
-        bool garmentsRefs,
         bool attachmentsRefs,
         bool syncLogsRefs,
         bool notificationLogsRefs,
       })
-    >;
-typedef $$GarmentsTableCreateCompanionBuilder =
-    GarmentsCompanion Function({
-      required String id,
-      required String orderId,
-      required String type,
-      Value<String?> garmentType,
-      Value<String?> measurements,
-      Value<int> quantity,
-      Value<double> rate,
-      Value<String?> notes,
-      required DateTime createdAt,
-      required DateTime updatedAt,
-      Value<int> rowid,
-    });
-typedef $$GarmentsTableUpdateCompanionBuilder =
-    GarmentsCompanion Function({
-      Value<String> id,
-      Value<String> orderId,
-      Value<String> type,
-      Value<String?> garmentType,
-      Value<String?> measurements,
-      Value<int> quantity,
-      Value<double> rate,
-      Value<String?> notes,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<int> rowid,
-    });
-
-final class $$GarmentsTableReferences
-    extends BaseReferences<_$AppDatabase, $GarmentsTable, Garment> {
-  $$GarmentsTableReferences(super.$_db, super.$_table, super.$_typedResult);
-
-  static $OrdersTable _orderIdTable(_$AppDatabase db) => db.orders.createAlias(
-    $_aliasNameGenerator(db.garments.orderId, db.orders.id),
-  );
-
-  $$OrdersTableProcessedTableManager get orderId {
-    final $_column = $_itemColumn<String>('order_id')!;
-
-    final manager = $$OrdersTableTableManager(
-      $_db,
-      $_db.orders,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_orderIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-}
-
-class $$GarmentsTableFilterComposer
-    extends Composer<_$AppDatabase, $GarmentsTable> {
-  $$GarmentsTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get type => $composableBuilder(
-    column: $table.type,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get garmentType => $composableBuilder(
-    column: $table.garmentType,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get measurements => $composableBuilder(
-    column: $table.measurements,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get quantity => $composableBuilder(
-    column: $table.quantity,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<double> get rate => $composableBuilder(
-    column: $table.rate,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get notes => $composableBuilder(
-    column: $table.notes,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
-    column: $table.updatedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  $$OrdersTableFilterComposer get orderId {
-    final $$OrdersTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.orderId,
-      referencedTable: $db.orders,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$OrdersTableFilterComposer(
-            $db: $db,
-            $table: $db.orders,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$GarmentsTableOrderingComposer
-    extends Composer<_$AppDatabase, $GarmentsTable> {
-  $$GarmentsTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get type => $composableBuilder(
-    column: $table.type,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get garmentType => $composableBuilder(
-    column: $table.garmentType,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get measurements => $composableBuilder(
-    column: $table.measurements,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get quantity => $composableBuilder(
-    column: $table.quantity,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<double> get rate => $composableBuilder(
-    column: $table.rate,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get notes => $composableBuilder(
-    column: $table.notes,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
-    column: $table.updatedAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  $$OrdersTableOrderingComposer get orderId {
-    final $$OrdersTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.orderId,
-      referencedTable: $db.orders,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$OrdersTableOrderingComposer(
-            $db: $db,
-            $table: $db.orders,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$GarmentsTableAnnotationComposer
-    extends Composer<_$AppDatabase, $GarmentsTable> {
-  $$GarmentsTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get type =>
-      $composableBuilder(column: $table.type, builder: (column) => column);
-
-  GeneratedColumn<String> get garmentType => $composableBuilder(
-    column: $table.garmentType,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get measurements => $composableBuilder(
-    column: $table.measurements,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<int> get quantity =>
-      $composableBuilder(column: $table.quantity, builder: (column) => column);
-
-  GeneratedColumn<double> get rate =>
-      $composableBuilder(column: $table.rate, builder: (column) => column);
-
-  GeneratedColumn<String> get notes =>
-      $composableBuilder(column: $table.notes, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get createdAt =>
-      $composableBuilder(column: $table.createdAt, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get updatedAt =>
-      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
-
-  $$OrdersTableAnnotationComposer get orderId {
-    final $$OrdersTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.orderId,
-      referencedTable: $db.orders,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$OrdersTableAnnotationComposer(
-            $db: $db,
-            $table: $db.orders,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$GarmentsTableTableManager
-    extends
-        RootTableManager<
-          _$AppDatabase,
-          $GarmentsTable,
-          Garment,
-          $$GarmentsTableFilterComposer,
-          $$GarmentsTableOrderingComposer,
-          $$GarmentsTableAnnotationComposer,
-          $$GarmentsTableCreateCompanionBuilder,
-          $$GarmentsTableUpdateCompanionBuilder,
-          (Garment, $$GarmentsTableReferences),
-          Garment,
-          PrefetchHooks Function({bool orderId})
-        > {
-  $$GarmentsTableTableManager(_$AppDatabase db, $GarmentsTable table)
-    : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$GarmentsTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$GarmentsTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$GarmentsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<String> id = const Value.absent(),
-                Value<String> orderId = const Value.absent(),
-                Value<String> type = const Value.absent(),
-                Value<String?> garmentType = const Value.absent(),
-                Value<String?> measurements = const Value.absent(),
-                Value<int> quantity = const Value.absent(),
-                Value<double> rate = const Value.absent(),
-                Value<String?> notes = const Value.absent(),
-                Value<DateTime> createdAt = const Value.absent(),
-                Value<DateTime> updatedAt = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => GarmentsCompanion(
-                id: id,
-                orderId: orderId,
-                type: type,
-                garmentType: garmentType,
-                measurements: measurements,
-                quantity: quantity,
-                rate: rate,
-                notes: notes,
-                createdAt: createdAt,
-                updatedAt: updatedAt,
-                rowid: rowid,
-              ),
-          createCompanionCallback:
-              ({
-                required String id,
-                required String orderId,
-                required String type,
-                Value<String?> garmentType = const Value.absent(),
-                Value<String?> measurements = const Value.absent(),
-                Value<int> quantity = const Value.absent(),
-                Value<double> rate = const Value.absent(),
-                Value<String?> notes = const Value.absent(),
-                required DateTime createdAt,
-                required DateTime updatedAt,
-                Value<int> rowid = const Value.absent(),
-              }) => GarmentsCompanion.insert(
-                id: id,
-                orderId: orderId,
-                type: type,
-                garmentType: garmentType,
-                measurements: measurements,
-                quantity: quantity,
-                rate: rate,
-                notes: notes,
-                createdAt: createdAt,
-                updatedAt: updatedAt,
-                rowid: rowid,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable(table),
-                  $$GarmentsTableReferences(db, table, e),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback: ({orderId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (orderId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.orderId,
-                                referencedTable: $$GarmentsTableReferences
-                                    ._orderIdTable(db),
-                                referencedColumn: $$GarmentsTableReferences
-                                    ._orderIdTable(db)
-                                    .id,
-                              )
-                              as T;
-                    }
-
-                    return state;
-                  },
-              getPrefetchedDataCallback: (items) async {
-                return [];
-              },
-            );
-          },
-        ),
-      );
-}
-
-typedef $$GarmentsTableProcessedTableManager =
-    ProcessedTableManager<
-      _$AppDatabase,
-      $GarmentsTable,
-      Garment,
-      $$GarmentsTableFilterComposer,
-      $$GarmentsTableOrderingComposer,
-      $$GarmentsTableAnnotationComposer,
-      $$GarmentsTableCreateCompanionBuilder,
-      $$GarmentsTableUpdateCompanionBuilder,
-      (Garment, $$GarmentsTableReferences),
-      Garment,
-      PrefetchHooks Function({bool orderId})
     >;
 typedef $$AttachmentsTableCreateCompanionBuilder =
     AttachmentsCompanion Function({
@@ -12233,8 +11179,6 @@ class $AppDatabaseManager {
   $AppDatabaseManager(this._db);
   $$OrdersTableTableManager get orders =>
       $$OrdersTableTableManager(_db, _db.orders);
-  $$GarmentsTableTableManager get garments =>
-      $$GarmentsTableTableManager(_db, _db.garments);
   $$AttachmentsTableTableManager get attachments =>
       $$AttachmentsTableTableManager(_db, _db.attachments);
   $$SyncLogsTableTableManager get syncLogs =>

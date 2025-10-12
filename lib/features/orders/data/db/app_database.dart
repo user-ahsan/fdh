@@ -14,7 +14,6 @@ part 'app_database.g.dart';
 @DriftDatabase(
   tables: [
     Orders,
-    Garments,
     Attachments,
     SyncLogs,
     HeaderTemplates,
@@ -31,7 +30,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase._internal() : super(openConnection());
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -194,6 +193,10 @@ class AppDatabase extends _$AppDatabase {
         // Add performance indexes for better query performance
         await _createIndexes(m);
       }
+      if (from < 13) {
+        // Migrate garments from separate table to orders.garments JSONB column
+        await _migrateGarmentsToOrdersColumn(m);
+      }
     },
     beforeOpen: (details) async {
       Future.microtask(() async {
@@ -341,6 +344,13 @@ class AppDatabase extends _$AppDatabase {
           ),
         );
       }
+      if (!ordersColumns.contains('garments')) {
+        migrations.add(
+          customStatement(
+            "ALTER TABLE orders ADD COLUMN garments TEXT DEFAULT '[]'",
+          ),
+        );
+      }
 
       if (!attachmentColumns.contains('thumbnail_path')) {
         migrations.add(
@@ -408,6 +418,61 @@ class AppDatabase extends _$AppDatabase {
   // Public wrapper so services can ensure schema before critical writes
   Future<void> ensureSchemaUpToDate() async {
     await _runSelfHealMigrations();
+  }
+
+  // Migrate garments from separate table to orders.garments column
+  Future<void> _migrateGarmentsToOrdersColumn(Migrator m) async {
+    try {
+      // First, add the garments column to orders table
+      await m.issueCustomQuery(
+        "ALTER TABLE orders ADD COLUMN garments TEXT DEFAULT '[]'",
+      );
+
+      // Check if garments table exists before migrating
+      final db = m.database;
+      final tableExists = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='garments'",
+          )
+          .get();
+
+      if (tableExists.isNotEmpty) {
+        // Migrate existing garments data to orders.garments column
+        await m.issueCustomQuery('''
+          UPDATE orders SET garments = COALESCE((
+            SELECT json_group_array(
+              json_object(
+                'id', g.id,
+                'type', g.type,
+                'garmentType', g.garment_type,
+                'measurements', g.measurements,
+                'quantity', g.quantity,
+                'rate', g.rate,
+                'notes', g.notes,
+                'createdAt', g.created_at,
+                'updatedAt', g.updated_at
+              )
+            )
+            FROM garments g
+            WHERE g.order_id = orders.id
+          ), '[]')
+        ''');
+
+        // Drop the garments table after migration
+        await m.issueCustomQuery("DROP TABLE garments");
+      }
+
+      if (kDebugMode) {
+        print(
+          '[Migration] Successfully migrated garments to orders.garments column',
+        );
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('[Migration] Error migrating garments: $e');
+      }
+      // Don't rethrow - migration should continue even if this fails
+    }
   }
 
   // Create performance indexes for better query performance
@@ -509,7 +574,6 @@ class AppDatabase extends _$AppDatabase {
   Future<void> clearAllData() async {
     await transaction(() async {
       await delete(orders).go();
-      await delete(garments).go();
       await delete(attachments).go();
       await delete(syncLogs).go();
       await delete(headerCells).go();

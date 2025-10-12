@@ -17,6 +17,7 @@ import '../services/core/connectivity_service.dart';
 import '../services/core/error_handling_service.dart';
 import '../services/core/settings_service.dart';
 import '../models/garment_type.dart';
+import '../models/order.dart' as models;
 import '../services/orders/order_numbering_service.dart';
 import '../../features/sync/data/garment_type_sync_service.dart';
 import '../../features/sync/data/sync_status_service.dart';
@@ -193,19 +194,22 @@ final garmentCountProvider = FutureProvider.autoDispose.family<int, String>((
   });
 
   final ordersDao = ref.read(ordersDaoProvider);
-  final garments = await ordersDao.getGarmentsForOrder(orderId);
-  return garments.length;
+  final orderWithGarments = await ordersDao.getOrderByIdWithGarments(orderId);
+  return orderWithGarments?.garments.length ?? 0;
 });
 
 // Garments for order (full details including type and quantity) - optimized with auto-dispose
 final garmentsForOrderProvider = FutureProvider.autoDispose
-    .family<List<app_db.Garment>, String>((ref, orderId) async {
+    .family<List<models.Garment>, String>((ref, orderId) async {
       ref.onDispose(() {
         print('[Provider] Disposing garmentsForOrderProvider for: $orderId');
       });
 
       final ordersDao = ref.read(ordersDaoProvider);
-      return await ordersDao.getGarmentsForOrder(orderId);
+      final orderWithGarments = await ordersDao.getOrderByIdWithGarments(
+        orderId,
+      );
+      return orderWithGarments?.garments ?? [];
     });
 
 // Background sync providers

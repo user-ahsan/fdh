@@ -12,6 +12,7 @@ class Orders extends Table {
   TextColumn get status => text().withDefault(const Constant('active'))();
   TextColumn get notes => text().nullable()();
   TextColumn get measurements => text().nullable()();
+  TextColumn get garments => text().nullable()();
   RealColumn get total => real().withDefault(const Constant(0))();
   RealColumn get paid => real().withDefault(const Constant(0))();
   RealColumn get remaining => real().withDefault(const Constant(0))();
@@ -31,23 +32,7 @@ class Orders extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-// Garments table
-class Garments extends Table {
-  TextColumn get id => text()();
-  TextColumn get orderId => text().references(Orders, #id)();
-  TextColumn get type => text()();
-  TextColumn get garmentType => text().nullable()(); // Full GarmentType as JSON
-  TextColumn get measurements =>
-      text().nullable()(); // Garment measurements as JSON
-  IntColumn get quantity => integer().withDefault(const Constant(1))();
-  RealColumn get rate => real().withDefault(const Constant(0))();
-  TextColumn get notes => text().nullable()();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
-
-  @override
-  Set<Column> get primaryKey => {id};
-}
+// Garments table - REMOVED: Garments are now stored as JSONB in orders.garments column
 
 // Attachments table
 class Attachments extends Table {

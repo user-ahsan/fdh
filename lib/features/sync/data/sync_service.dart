@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:uuid/uuid.dart';
@@ -9,7 +7,6 @@ import '../../../../shared/services/core/error_handling_service.dart';
 import '../../../../shared/services/core/detailed_logger.dart';
 import '../../../../shared/services/core/performance_logger.dart';
 import '../../../../shared/services/media/image_attachment_service.dart';
-import '../../../../shared/models/garment_type.dart';
 
 class SyncService {
   final OrdersDao _ordersDao;
@@ -320,31 +317,25 @@ class SyncService {
 
       // Don't mark as syncing yet - will batch status updates
 
-      // Get related data
-      final garments = await _ordersDao.getGarmentsForOrder(order.id);
+      // Get related data - garments are now part of the order
+      final orderWithGarments = await _ordersDao.getOrderByIdWithGarments(
+        order.id,
+      );
+      final garments = orderWithGarments?.garments ?? [];
       final attachments = await _ordersDao.getAttachmentsForOrder(order.id);
 
       // Get garment type information for each garment
       final garmentsWithTypeInfo = <Map<String, dynamic>>[];
       for (final garment in garments) {
         try {
-          GarmentType garmentType;
-
-          if (garment.garmentType != null && garment.garmentType!.isNotEmpty) {
-            garmentType = GarmentType.fromJson(
-              Map<String, dynamic>.from(
-                jsonDecode(garment.garmentType!) as Map,
-              ),
-            );
-          } else {
-            garmentType = GarmentType.fromString(garment.type);
-          }
+          final garmentType = garment.type;
 
           garmentsWithTypeInfo.add({
-            'type': garment.type,
+            'type': garment.type.name,
             'quantity': garment.quantity,
             'notes': garment.notes,
             'rate': garment.rate,
+            'measurements': garment.measurements,
             'garment_type_info': {
               'name': garmentType.name,
               'display_name': garmentType.displayName,
@@ -358,13 +349,14 @@ class SyncService {
         } catch (e) {
           // Fallback if garment type not found or parse error
           garmentsWithTypeInfo.add({
-            'type': garment.type,
+            'type': garment.type.name,
             'quantity': garment.quantity,
             'notes': garment.notes,
             'rate': garment.rate,
+            'measurements': garment.measurements,
             'garment_type_info': {
-              'name': garment.type,
-              'display_name': garment.type,
+              'name': garment.type.name,
+              'display_name': garment.type.displayName,
               'measurement_fields': [],
               'measurement_labels': {},
               'is_built_in': false,

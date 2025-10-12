@@ -18,6 +18,30 @@ class AppInitializationService {
   AppDatabase? _database;
   OrdersDao? _ordersDao;
 
+  // Sync remote settings in background (non-blocking)
+  void _syncRemoteSettingsInBackground() {
+    // Fire and forget - don't await to avoid blocking startup
+    SettingsService.pullFromRemote(skipFileDownloads: true).catchError((e) {
+      print('[AppInitializationService] Background settings sync failed: $e');
+      // Don't throw - app continues with local data
+    });
+  }
+
+  // Check for and download cloud files in background (non-blocking)
+  void _checkAndDownloadCloudFilesInBackground() {
+    // Check if current local paths are cloud URLs that need downloading
+    if (SettingsService.businessLogo.startsWith('http') ||
+        SettingsService.pdfHeaderPath.startsWith('http')) {
+      print('[AppInitializationService] Starting background file downloads');
+
+      // Fire and forget - don't await to avoid blocking startup
+      SettingsService.pullFilesFromRemote().catchError((e) {
+        print('[AppInitializationService] Background file sync failed: $e');
+        // Don't throw - app continues with cloud URLs as placeholders
+      });
+    }
+  }
+
   /// Initialize the app with proper data synchronization
   Future<void> initialize() async {
     try {
@@ -37,25 +61,14 @@ class AppInitializationService {
 
       PerformanceLogger.startTiming('AppInitialization.settingsSync');
       try {
-        // Pull settings but handle file downloads asynchronously to avoid blocking startup
-        await SettingsService.pullFromRemote(skipFileDownloads: true);
+        // OFFLINE-FIRST: Initialize with local settings immediately
+        // Remote sync happens in background and enhances local data
 
-        // Start file downloads in background if needed
-        if (SettingsService.businessLogo.startsWith('http') ||
-            SettingsService.pdfHeaderPath.startsWith('http')) {
-          print(
-            '[AppInitializationService] Starting background file downloads',
-          );
-          // Fire and forget - don't await to avoid blocking startup
-          SettingsService.pullFilesFromRemote().catchError((e) {
-            ErrorHandlingService.handleError(
-              'Background file sync failed: $e',
-              exception: e,
-              type: ErrorType.sync,
-              context: 'AppInitializationService.backgroundFileSync',
-            );
-          });
-        }
+        // Pull remote settings in background (don't block UI)
+        _syncRemoteSettingsInBackground();
+
+        // Check for cloud files that need downloading (also in background)
+        _checkAndDownloadCloudFilesInBackground();
 
         PerformanceLogger.endTiming('AppInitialization.settingsSync');
       } catch (e) {

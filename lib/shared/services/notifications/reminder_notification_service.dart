@@ -30,6 +30,15 @@ class ReminderNotificationService {
   Future<void> initialize() async {
     if (_initialized) return;
 
+    // Check if platform is supported
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      print(
+        '[ReminderNotificationService] Notifications not supported on Windows, skipping initialization',
+      );
+      _initialized = true;
+      return;
+    }
+
     // Initialize timezone in background without blocking
     TimezoneHelper.initialize().catchError((e) {
       print('Timezone initialization failed: $e');
@@ -45,9 +54,15 @@ class ReminderNotificationService {
       requestSoundPermission: true,
     );
 
+    // Linux notification settings
+    const linuxInitializationSettings = LinuxInitializationSettings(
+      defaultActionName: 'Open notification',
+    );
+
     const initializationSettings = InitializationSettings(
       android: androidInitializationSettings,
       iOS: darwinInitializationSettings,
+      linux: linuxInitializationSettings,
     );
 
     await _flutterLocalNotificationsPlugin.initialize(

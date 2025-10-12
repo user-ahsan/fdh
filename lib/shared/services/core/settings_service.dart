@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:path_provider/path_provider.dart';
@@ -194,15 +195,29 @@ class SettingsService {
     }
   }
 
-  // Public sync entrypoint for UI
+  // Public sync entrypoint for UI - offline-first approach
   static Future<void> syncToRemote() async {
-    await _pushAllToRemote();
+    // Always save locally first (offline-first)
+    // Remote sync happens in background and doesn't block UI
+    await _pushAllToRemote().catchError((e) {
+      print(
+        '[SettingsService] Remote sync failed, but local changes are saved: $e',
+      );
+      // Don't throw - local changes are preserved even if remote sync fails
+    });
   }
 
   // Force pull files from remote (useful for debugging or manual sync)
   static Future<void> pullFilesFromRemote() async {
     print('[SettingsService] Force pulling files from remote');
     await pullFromRemote(forceSync: true, skipFileDownloads: false);
+
+    // Ensure UI updates are triggered after file downloads
+    if (businessLogo.startsWith('http') || pdfHeaderPath.startsWith('http')) {
+      print(
+        '[SettingsService] Files still need local caching, but UI should show current state',
+      );
+    }
   }
 
   // Retry failed file downloads with exponential backoff
@@ -250,6 +265,9 @@ class SettingsService {
       PerformanceLogger.startTiming('Settings.pullFromRemote');
       PerformanceLogger.startTiming('Settings.networkFetch');
 
+      // Always work with local data first (offline-first principle)
+      // Remote data enhances local data, doesn't replace it
+
       final user = _sp.auth.currentUser;
       if (user == null) {
         PerformanceLogger.endTiming(
@@ -266,7 +284,7 @@ class SettingsService {
       final response = await _sp
           .from('user_settings')
           .select()
-          .eq('user_id', user.id)
+          .eq('owner', user.id)
           .maybeSingle()
           .timeout(
             const Duration(seconds: 2),
@@ -411,12 +429,16 @@ class SettingsService {
 
       // Enhanced file downloads during pull
       if (!skipFileDownloads) {
+        print(
+          '[SettingsService] File downloads enabled, checking for files to download',
+        );
         final downloadFutures = <Future<void>>[];
 
         // Handle business logo download
         if (response['business_logo'] != null &&
             response['business_logo'].toString().isNotEmpty) {
           final cloudUrl = response['business_logo'].toString();
+          print('[SettingsService] Found business_logo in response: $cloudUrl');
 
           if (cloudUrl.startsWith('http')) {
             print('[SettingsService] Downloading business logo: $cloudUrl');
@@ -425,8 +447,11 @@ class SettingsService {
               // Download synchronously to ensure it's available for printing
               final localPath = await downloadBusinessLogoFromCloud(cloudUrl);
 
-              if (localPath != null) {
+              if (localPath != null && localPath != cloudUrl) {
                 // Store the LOCAL path, not the cloud URL
+                print(
+                  '[SettingsService] Updating local storage with downloaded path: $localPath',
+                );
                 await _prefs?.setString(_businessLogoKey, localPath);
                 await _updateTimestamp('business_logo');
                 _settingsChangesController.add(
@@ -437,7 +462,7 @@ class SettingsService {
                 );
               } else {
                 print(
-                  '[SettingsService] Failed to download logo, keeping cloud URL',
+                  '[SettingsService] Download returned same path or null, keeping cloud URL: $cloudUrl',
                 );
                 // Keep the cloud URL for future attempts
                 await _prefs?.setString(_businessLogoKey, cloudUrl);
@@ -473,22 +498,32 @@ class SettingsService {
         if (response['pdf_header_path'] != null &&
             response['pdf_header_path'].toString().isNotEmpty) {
           final cloudUrl = response['pdf_header_path'].toString();
+          print(
+            '[SettingsService] Found pdf_header_path in response: $cloudUrl',
+          );
 
           if (cloudUrl.startsWith('http')) {
-            print('[SettingsService] Downloading header: $cloudUrl');
+            print('[SettingsService] Scheduling header download: $cloudUrl');
 
             downloadFutures.add(
               downloadHeaderFromCloud(cloudUrl)
                   .then((localPath) async {
-                    if (localPath != null) {
+                    if (localPath != null && localPath != cloudUrl) {
+                      print(
+                        '[SettingsService] Updating local storage with downloaded header: $localPath',
+                      );
                       await _prefs?.setString(_pdfHeaderPathKey, localPath);
                       await _updateTimestamp('pdf_header_path');
                       _settingsChangesController.add(
                         SettingsChangeEvent('pdf_header_path', localPath),
                       );
-                      print('[SettingsService] Header downloaded: $localPath');
+                      print(
+                        '[SettingsService] Header downloaded and cached: $localPath',
+                      );
                     } else {
-                      print('[SettingsService] Header download returned null');
+                      print(
+                        '[SettingsService] Header download returned same path or null: $localPath',
+                      );
                     }
                   })
                   .catchError((e) {
@@ -662,19 +697,49 @@ The policies ensure:
 
   // Download business logo from cloud URL and cache locally
   static Future<String?> downloadBusinessLogoFromCloud(String cloudUrl) async {
-    try {
-      if (!cloudUrl.startsWith('http')) return cloudUrl;
+    print(
+      '[SettingsService] downloadBusinessLogoFromCloud called with: $cloudUrl',
+    );
 
-      // Extract filename from URL
+    try {
+      if (!cloudUrl.startsWith('http')) {
+        print('[SettingsService] Not a cloud URL, returning as-is: $cloudUrl');
+        return cloudUrl;
+      }
+
+      // Extract the full storage path from the URL
+      // URL format: https://.../storage/v1/object/sign/public/business_logos/userId/filename.png?token=...
       final uri = Uri.parse(cloudUrl);
       final pathSegments = uri.pathSegments;
-      final fileName = pathSegments.isNotEmpty
-          ? pathSegments.last
-          : 'business_logo.png';
+
+      // Find 'public' in the path and get everything after it
+      String? storagePath;
+      for (int i = 0; i < pathSegments.length; i++) {
+        if (pathSegments[i] == 'public' && i + 1 < pathSegments.length) {
+          storagePath = pathSegments.sublist(i + 1).join('/');
+          break;
+        }
+      }
+
+      if (storagePath == null || storagePath.isEmpty) {
+        print(
+          '[SettingsService] Could not extract storage path from URL: $cloudUrl',
+        );
+        return null;
+      }
+
+      print('[SettingsService] Extracted storage path: $storagePath');
+
+      // Use just the filename for local storage (last segment)
+      final localFileName = pathSegments.last
+          .split('?')
+          .first; // Remove query params
 
       // Use app documents directory for persistent storage
       final directory = await getApplicationDocumentsDirectory();
-      final localFile = File(path.join(directory.path, fileName));
+      final localFile = File(path.join(directory.path, localFileName));
+
+      print('[SettingsService] Local file path: ${localFile.path}');
 
       // Check if already cached locally
       if (await localFile.exists()) {
@@ -682,19 +747,30 @@ The policies ensure:
         return localFile.path;
       }
 
-      print('[SettingsService] Downloading logo from cloud: $cloudUrl');
+      print(
+        '[SettingsService] Downloading logo from cloud using path: $storagePath',
+      );
 
-      // Download from Supabase Storage
-      final bytes = await _sp.storage
-          .from('public')
-          .download(fileName)
+      // Download directly from the signed URL using HTTP instead of storage API
+      // This avoids bucket access issues with the Supabase client
+      print('[SettingsService] Using direct HTTP download from signed URL');
+      final response = await http
+          .get(Uri.parse(cloudUrl))
           .timeout(const Duration(seconds: 30));
+
+      if (response.statusCode != 200) {
+        throw Exception('Failed to download logo: HTTP ${response.statusCode}');
+      }
+
+      final bytes = response.bodyBytes;
+      print('[SettingsService] Downloaded ${bytes.length} bytes');
 
       await localFile.writeAsBytes(bytes);
       print('[SettingsService] Logo downloaded to: ${localFile.path}');
 
       return localFile.path;
     } catch (e) {
+      print('[SettingsService] Error in downloadBusinessLogoFromCloud: $e');
       ErrorHandlingService.handleError(
         'Failed to download business logo: $e',
         exception: e,
@@ -707,6 +783,7 @@ The policies ensure:
 
   // Download header from cloud URL and cache locally (called during sync only)
   static Future<String?> downloadHeaderFromCloud(String cloudUrl) async {
+    print('[SettingsService] downloadHeaderFromCloud called with: $cloudUrl');
     PerformanceLogger.startTiming('SettingsService.downloadHeader');
 
     try {
@@ -714,12 +791,48 @@ The policies ensure:
 
       if (!cloudUrl.startsWith('http')) {
         print('[SettingsService] Not a cloud URL, treating as local path');
+        PerformanceLogger.endTiming(
+          'SettingsService.downloadHeader',
+          context: 'not_cloud_url',
+        );
         return cloudUrl;
       }
 
-      final fileName = cloudUrl.split('/').last;
+      // Extract the full storage path from the URL
+      // URL format: https://.../storage/v1/object/sign/public/headers/userId/filename.png?token=...
+      final uri = Uri.parse(cloudUrl);
+      final pathSegments = uri.pathSegments;
+
+      // Find 'public' in the path and get everything after it
+      String? storagePath;
+      for (int i = 0; i < pathSegments.length; i++) {
+        if (pathSegments[i] == 'public' && i + 1 < pathSegments.length) {
+          storagePath = pathSegments.sublist(i + 1).join('/');
+          break;
+        }
+      }
+
+      if (storagePath == null || storagePath.isEmpty) {
+        print(
+          '[SettingsService] Could not extract storage path from URL: $cloudUrl',
+        );
+        PerformanceLogger.endTiming(
+          'SettingsService.downloadHeader',
+          context: 'invalid_url',
+        );
+        return null;
+      }
+
+      print('[SettingsService] Extracted storage path: $storagePath');
+
+      // Use just the filename for local storage (last segment)
+      final localFileName = pathSegments.last
+          .split('?')
+          .first; // Remove query params
+
       final appDir = await getApplicationDocumentsDirectory();
-      final localFile = File(path.join(appDir.path, fileName));
+      final localFile = File(path.join(appDir.path, localFileName));
+      print('[SettingsService] Local file path: ${localFile.path}');
 
       if (await localFile.exists()) {
         print('[SettingsService] File already cached locally');
@@ -737,13 +850,24 @@ The policies ensure:
         }
       }
 
-      print('[SettingsService] Downloading from Supabase Storage');
+      print(
+        '[SettingsService] Downloading from Supabase Storage using path: $storagePath',
+      );
 
-      final bytes = await _sp.storage
-          .from('public')
-          .download(fileName)
+      // Download directly from the signed URL using HTTP instead of storage API
+      // This avoids bucket access issues with the Supabase client
+      print('[SettingsService] Using direct HTTP download from signed URL');
+      final response = await http
+          .get(Uri.parse(cloudUrl))
           .timeout(const Duration(seconds: 30));
 
+      if (response.statusCode != 200) {
+        throw Exception(
+          'Failed to download header: HTTP ${response.statusCode}',
+        );
+      }
+
+      final bytes = response.bodyBytes;
       print(
         '[SettingsService] Downloaded ${(bytes.length / 1024).toStringAsFixed(2)} KB',
       );
@@ -783,10 +907,11 @@ The policies ensure:
         context: 'SettingsService',
         metadata: {
           'file_size_kb': bytes.length ~/ 1024,
-          'extension': path.extension(fileName),
+          'extension': path.extension(localFile.path),
         },
       );
 
+      print('[SettingsService] Header download completed successfully');
       return localFile.path;
     } catch (e, stackTrace) {
       print('[SettingsService] Download error: $e');

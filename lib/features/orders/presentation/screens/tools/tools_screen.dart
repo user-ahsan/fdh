@@ -299,6 +299,10 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
                     ),
                     child: path.isEmpty
                         ? const Icon(Icons.image, color: Colors.grey)
+                        : path.startsWith('http')
+                        ? _buildCloudImage(
+                            path,
+                          ) // Show loading/placeholder for cloud URLs
                         : Image.file(
                             File(path),
                             fit: BoxFit.contain,
@@ -765,6 +769,32 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Build image widget for cloud URLs (shows loading state)
+  Widget _buildCloudImage(String cloudUrl) {
+    return Container(
+      width: 56,
+      height: 56,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey.shade300),
+        borderRadius: BorderRadius.circular(8),
+        color: Colors.grey.shade100,
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.cloud_download, size: 20, color: Colors.grey.shade600),
+          const SizedBox(height: 2),
+          Text(
+            'Syncing...',
+            style: TextStyle(fontSize: 8, color: Colors.grey.shade600),
+            textAlign: TextAlign.center,
           ),
         ],
       ),

@@ -74,6 +74,7 @@ dependencies:
   # Utilities
   uuid: ^4.3.3
   crypto: ^3.0.3
+  http: ^1.2.0
 
   # File handling
   image_picker: ^1.0.7

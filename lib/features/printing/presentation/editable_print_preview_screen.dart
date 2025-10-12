@@ -608,7 +608,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
   // Calculate table width for horizontal scrolling
   double _getTableWidth() {
     // Fixed column widths + spacing: 60 + 8 + 180 + 8 + 100 + 8 + 90 = 454px
-    return 60 + 8 + 180 + 8 + 100 + 8 + 90;
+    // Plus horizontal padding from header: 8px left + 8px right = 16px
+    return 60 + 8 + 180 + 8 + 100 + 8 + 90 + 16;
   }
 
   // Performance monitoring and debugging

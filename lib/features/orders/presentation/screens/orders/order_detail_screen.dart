@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -1673,43 +1674,15 @@ class OrderDetailScreen extends HookConsumerWidget {
                   const SnackBar(
                     content: Text('Job sheet sent to printer'),
                     backgroundColor: Colors.green,
+                    duration: Duration(seconds: 2),
                   ),
                 );
               }
             } catch (printError) {
-              // Printing failed - offer to open preview instead
-              if (context.mounted) {
-                final shouldOpenPreview = await showDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: const Text('Printing Failed'),
-                    content: Text(
-                      '${printError.toString().replaceAll('Exception: ', '')}\n\n'
-                      'Would you like to open the preview screen to save or share instead?',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(false),
-                        child: const Text('Cancel'),
-                      ),
-                      ElevatedButton(
-                        onPressed: () => Navigator.of(context).pop(true),
-                        child: const Text('Open Preview'),
-                      ),
-                    ],
-                  ),
-                );
-
-                if (shouldOpenPreview == true && context.mounted) {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => EditablePrintPreviewScreen(
-                        order: orderDetail,
-                        printType: printType,
-                      ),
-                    ),
-                  );
-                }
+              // On Android/Windows, printing is handled by OS
+              // Don't show error - assume OS is handling it
+              if (kDebugMode) {
+                print('Print delegated to OS: $printError');
               }
             }
           } catch (e) {

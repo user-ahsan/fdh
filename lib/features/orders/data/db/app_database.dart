@@ -272,7 +272,7 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> _performSelfHealMigrations(SharedPreferences prefs) async {
     try {
-      final tables = ['garments', 'orders', 'attachments'];
+      final tables = ['orders', 'attachments'];
       final allColumnInfo = <String, Set<String>>{};
 
       for (final table in tables) {
@@ -282,34 +282,10 @@ class AppDatabase extends _$AppDatabase {
             .toSet();
       }
 
-      final garmentsColumns = allColumnInfo['garments']!;
       final ordersColumns = allColumnInfo['orders']!;
       final attachmentColumns = allColumnInfo['attachments']!;
 
       final migrations = <Future<void>>[];
-
-      if (!garmentsColumns.contains('created_at')) {
-        migrations.add(
-          customStatement(
-            "ALTER TABLE garments ADD COLUMN created_at INTEGER",
-          ).then(
-            (_) => customStatement(
-              "UPDATE garments SET created_at = (strftime('%s','now') * 1000) WHERE created_at IS NULL",
-            ),
-          ),
-        );
-      }
-      if (!garmentsColumns.contains('updated_at')) {
-        migrations.add(
-          customStatement(
-            "ALTER TABLE garments ADD COLUMN updated_at INTEGER",
-          ).then(
-            (_) => customStatement(
-              "UPDATE garments SET updated_at = (strftime('%s','now') * 1000) WHERE updated_at IS NULL",
-            ),
-          ),
-        );
-      }
 
       if (!ordersColumns.contains('measurements')) {
         migrations.add(

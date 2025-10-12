@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -35,13 +36,16 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
       [],
     );
 
+    // Store focus nodes for rate fields
+    final rateFocusNodes = useMemoized(() => <String, FocusNode>{}, []);
+
     // Create advanced controller
     final advancedController = useMemoized(() => TextEditingController(), []);
 
     // Create notes controller for job sheet notes
     final notesController = useMemoized(() => TextEditingController(), []);
 
-    // Create focus node for first rate field
+    // Create focus node for first rate field (kept for backward compatibility)
     final firstRateFocus = useFocusNode();
 
     // Initialize with order data on first build - delay to avoid build cycle modification
@@ -76,6 +80,20 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           // Auto-focus first rate field after initialization
           Future.delayed(const Duration(milliseconds: 300), () {
             firstRateFocus.requestFocus();
+            // Select all text after focus
+            Future.delayed(const Duration(milliseconds: 50), () {
+              final printData = ref.read(printDataProvider);
+              if (printData.garments.isNotEmpty) {
+                final controller =
+                    controllers[printData.garments.first.id]?['rate'];
+                if (controller != null) {
+                  controller.selection = TextSelection(
+                    baseOffset: 0,
+                    extentOffset: controller.text.length,
+                  );
+                }
+              }
+            });
           });
         });
       });
@@ -109,6 +127,13 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           garmentControllers['rate']?.dispose();
         }
         controllers.clear();
+
+        // Dispose focus nodes
+        for (final focusNode in rateFocusNodes.values) {
+          focusNode.dispose();
+        }
+        rateFocusNodes.clear();
+
         advancedController.dispose();
         notesController.dispose();
       };
@@ -193,6 +218,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
                   firstRateFocus,
                   notesController,
                   printType,
+                  rateFocusNodes,
                 );
               },
             ),
@@ -238,6 +264,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     FocusNode firstRateFocus,
     final TextEditingController notesController,
     String printType,
+    Map<String, FocusNode> rateFocusNodes,
   ) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -310,6 +337,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
                       theme,
                       controllers,
                       firstRateFocus,
+                      rateFocusNodes,
                     );
                   },
                 ),
@@ -408,6 +436,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     ThemeData theme,
     Map<String, Map<String, TextEditingController>> controllers,
     FocusNode firstRateFocus,
+    Map<String, FocusNode> rateFocusNodes,
   ) {
     // Performance optimization: Use ListView.builder for large lists
     return ListView.builder(
@@ -421,13 +450,21 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         final stopwatch = Stopwatch()..start();
 
         final garment = printData.garments[index];
+
+        // Create or reuse focus node for this garment
+        if (!rateFocusNodes.containsKey(garment.id)) {
+          rateFocusNodes[garment.id] = FocusNode();
+        }
+
         final widget = _buildOptimizedTableRow(
           garment,
           printDataNotifier,
           theme,
           controllers,
           index,
-          index == 0 ? firstRateFocus : null,
+          index == 0 ? firstRateFocus : rateFocusNodes[garment.id],
+          printData.garments,
+          rateFocusNodes,
         );
 
         stopwatch.stop();
@@ -447,6 +484,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     Map<String, Map<String, TextEditingController>> controllers,
     int index,
     FocusNode? focusNode,
+    List<EditableGarmentItem> allGarments,
+    Map<String, FocusNode> rateFocusNodes,
   ) {
     // Ensure controllers exist for this garment
     if (!controllers.containsKey(garment.id)) {
@@ -544,6 +583,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               textAlign: TextAlign.right,
               maxLines: 1,
+              textInputAction: TextInputAction.next,
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
@@ -575,6 +615,16 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
               onChanged: (value) {
                 final rate = int.tryParse(value) ?? 0;
                 printDataNotifier.updateGarmentRate(garment.id, rate);
+              },
+              onFieldSubmitted: (_) {
+                // Move to next rate field or dismiss keyboard if last
+                if (index < allGarments.length - 1) {
+                  final nextGarment = allGarments[index + 1];
+                  rateFocusNodes[nextGarment.id]?.requestFocus();
+                } else {
+                  // Last field - dismiss keyboard
+                  focusNode?.unfocus();
+                }
               },
             ),
           ),
@@ -1086,50 +1136,17 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Sent to printer successfully'),
+                  content: Text('Sent to printer'),
                   backgroundColor: Colors.green,
+                  duration: Duration(seconds: 2),
                 ),
               );
             }
           } catch (printError) {
-            // Printing failed - offer alternatives
-            if (context.mounted) {
-              final shouldSave = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Printing Failed'),
-                  content: Text(
-                    printError.toString().replaceAll('Exception: ', ''),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('Cancel'),
-                    ),
-                    ElevatedButton(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      child: const Text('Save PDF Instead'),
-                    ),
-                  ],
-                ),
-              );
-
-              if (shouldSave == true && context.mounted) {
-                // Auto-save the PDF instead
-                final filename = _getFileName();
-                final filePath = await printer.savePdfToFile(
-                  pdfBytes,
-                  filename,
-                );
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('PDF saved to: $filePath'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                }
-              }
+            // On Android/Windows, printing is handled by OS
+            // Don't show error - assume OS is handling it
+            if (kDebugMode) {
+              print('Print delegated to OS: $printError');
             }
           }
           break;

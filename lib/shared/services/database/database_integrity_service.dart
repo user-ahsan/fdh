@@ -17,16 +17,6 @@ class DatabaseIntegrityService {
     }
 
     try {
-      final orphanedGarments = await _database.customSelect('''
-        SELECT COUNT(*) as count FROM garments g
-        WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.id = g.order_id)
-      ''').getSingle();
-
-      final orphanCount = orphanedGarments.read<int>('count');
-      if (orphanCount > 0) {
-        issues.add('Found $orphanCount orphaned garments');
-      }
-
       final orphanedAttachments = await _database.customSelect('''
         SELECT COUNT(*) as count FROM attachments a
         WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.id = a.order_id)
@@ -68,12 +58,6 @@ class DatabaseIntegrityService {
     final repairs = <String>[];
 
     try {
-      await _database.customStatement('''
-        DELETE FROM garments
-        WHERE NOT EXISTS (SELECT 1 FROM orders WHERE orders.id = garments.order_id)
-      ''');
-      repairs.add('Removed orphaned garments');
-
       await _database.customStatement('''
         DELETE FROM attachments
         WHERE NOT EXISTS (SELECT 1 FROM orders WHERE orders.id = attachments.order_id)

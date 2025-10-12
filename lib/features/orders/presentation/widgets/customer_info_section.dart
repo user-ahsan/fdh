@@ -162,6 +162,7 @@ class CustomerInfoSection extends StatelessWidget {
     return TextFormField(
       controller: phoneController,
       focusNode: phoneFocusNode,
+      keyboardType: TextInputType.phone,
       textInputAction: TextInputAction.done,
       style: UITextStyles.bodyMedium(context),
       decoration: InputDecoration(

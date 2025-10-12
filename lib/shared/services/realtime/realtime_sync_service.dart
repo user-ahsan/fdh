@@ -365,7 +365,9 @@ class RealtimeSyncService {
       notes: Value(record['notes'] as String?),
       measurements: Value(
         record['measurements'] != null
-            ? jsonEncode(record['measurements'])
+            ? (record['measurements'] is String
+                  ? record['measurements'] as String
+                  : jsonEncode(record['measurements']))
             : '{}',
       ), // Add order-level measurements
       total: Value((record['total'] as num?)?.toDouble() ?? 0.0),
@@ -399,7 +401,9 @@ class RealtimeSyncService {
       notes: Value(record['notes'] as String?),
       measurements: Value(
         record['measurements'] != null
-            ? jsonEncode(record['measurements'])
+            ? (record['measurements'] is String
+                  ? record['measurements'] as String
+                  : jsonEncode(record['measurements']))
             : '{}',
       ), // Add order-level measurements
       total: Value((record['total'] as num?)?.toDouble() ?? 0.0),

@@ -292,9 +292,11 @@ class Garment {
 
   factory Garment.fromJson(Map<String, dynamic> json) {
     return Garment(
-      id: json['id'] as String,
-      orderId: json['order_id'] as String,
-      type: GarmentType.fromJson(json['type'] as Map<String, dynamic>),
+      id: json['id'] as String? ?? const Uuid().v4(),
+      orderId: json['order_id'] as String? ?? '',
+      type: json['type'] != null
+          ? GarmentType.fromJson(json['type'] as Map<String, dynamic>)
+          : GarmentType.other,
       quantity: json['quantity'] as int? ?? 1,
       rate: (json['rate'] as num?)?.toDouble() ?? 0.0,
       measurements: Map<String, String>.from(

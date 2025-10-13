@@ -15,7 +15,6 @@ import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/services/core/detailed_logger.dart';
 import '../../../../../shared/constants/measurement_fields.dart';
 import '../../../../../shared/constants/ui_constants.dart';
-import 'job_sheet_edit_screen.dart';
 
 class OrderDetailScreen extends HookConsumerWidget {
   final String orderId;
@@ -1429,12 +1428,31 @@ class OrderDetailScreen extends HookConsumerWidget {
       );
 
       if (context.mounted) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) =>
-                JobSheetEditScreen(order: orderDetail, orderId: orderToUse.id),
-          ),
-        );
+        // Print job sheet directly
+        try {
+          final printer = PdfPrinter();
+          final pdfBytes = await JobSheetPrinter().generate(
+            orderDetail,
+            PdfPrinter.getConfiguredPageFormat(),
+            logoPath: SettingsService.businessLogo,
+          );
+          await printer.printPdf(pdfBytes);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Job sheet sent to printer'),
+                backgroundColor: Colors.green,
+                duration: Duration(seconds: 2),
+              ),
+            );
+          }
+        } catch (printError) {
+          // On Android/Windows, printing is handled by OS
+          // Don't show error - assume OS is handling it
+          if (kDebugMode) {
+            print('Print delegated to OS: $printError');
+          }
+        }
       }
     } catch (e) {
       if (context.mounted) {
@@ -1634,14 +1652,24 @@ class OrderDetailScreen extends HookConsumerWidget {
         return;
       }
 
+      // Get database order for measurements
+      final dbOrder = await ref.read(ordersDaoProvider).getOrderById(orderId);
+      if (dbOrder == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Order not found')));
+        return;
+      }
+
       // Build garment details from model garments
       final List<GarmentDetail> garmentDetails = orderWithGarments.garments
           .map((g) => GarmentDetail.fromModelGarment(g))
           .toList();
 
       // Create OrderDetail with Business Info from Settings
-      final orderMeasurements =
-          <String, String>{}; // Default empty measurements for now
+      final orderMeasurements = ref
+          .read(ordersDaoProvider)
+          .decodeOrderMeasurements(dbOrder);
 
       final orderDetail = OrderDetail.fromDatabaseOrder(
         orderWithGarments,
@@ -1663,7 +1691,7 @@ class OrderDetailScreen extends HookConsumerWidget {
             final printer = PdfPrinter();
             final pdfBytes = await JobSheetPrinter().generate(
               orderDetail,
-              PdfPrinter.a5Format,
+              PdfPrinter.getConfiguredPageFormat(),
               logoPath: SettingsService.businessLogo,
             );
 

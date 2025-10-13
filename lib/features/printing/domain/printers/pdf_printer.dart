@@ -91,9 +91,46 @@ class PdfPrinter implements PrinterInterface {
     );
   }
 
+  /// Get page format based on user settings
+  static PdfPageFormat getConfiguredPageFormat() {
+    final type = SettingsService.printPageSizeType;
+
+    switch (type) {
+      case 'a4':
+        return a4Format;
+      case 'a5':
+        return a5Format;
+      case 'letter':
+        return letterFormat;
+      case 'legal':
+        return legalFormat;
+      case 'custom':
+        final width = SettingsService.printCustomWidth;
+        final height = SettingsService.printCustomHeight;
+        final unit = SettingsService.printCustomUnit;
+
+        // Convert to inches based on unit
+        double widthInches, heightInches;
+        if (unit == 'mm') {
+          widthInches = width / 25.4;
+          heightInches = height / 25.4;
+        } else if (unit == 'cm') {
+          widthInches = width / 2.54;
+          heightInches = height / 2.54;
+        } else {
+          widthInches = width;
+          heightInches = height;
+        }
+
+        return customFormat(widthInches, heightInches);
+      default:
+        return a5Format; // fallback
+    }
+  }
+
   @override
   Future<Uint8List> generateCustomerPdf(OrderDetail order) async {
-    return _generateCustomerPdf(order, a5Format).timeout(
+    return _generateCustomerPdf(order, getConfiguredPageFormat()).timeout(
       const Duration(seconds: 10),
       onTimeout: () {
         throw TimeoutException(
@@ -103,10 +140,20 @@ class PdfPrinter implements PrinterInterface {
     );
   }
 
-  /// Very light business name watermark
+  /// Configurable watermark for receipts
   pw.Widget _buildWatermark(OrderDetail order, PdfPageFormat pageFormat) {
-    final businessName = order.shopName ?? SettingsService.businessName;
-    if (businessName.isEmpty) return pw.SizedBox();
+    // Check if watermark is enabled for receipts
+    if (!SettingsService.receiptWatermarkEnabled) {
+      return pw.SizedBox();
+    }
+
+    final watermarkText = SettingsService.receiptWatermarkText.isEmpty
+        ? (order.shopName ?? SettingsService.businessName)
+        : SettingsService.receiptWatermarkText;
+
+    if (watermarkText.isEmpty) return pw.SizedBox();
+
+    final opacity = SettingsService.receiptWatermarkOpacity.clamp(0.01, 1.0);
 
     return pw.Container(
       alignment: pw.Alignment.center,
@@ -119,11 +166,11 @@ class PdfPrinter implements PrinterInterface {
             top: _clampDouble(pageFormat.height * 0.45, 120, 220),
             child: pw.Center(
               child: pw.Opacity(
-                opacity: 0.05,
+                opacity: opacity,
                 child: pw.Transform.rotate(
                   angle: -0.5,
                   child: pw.Text(
-                    businessName,
+                    watermarkText,
                     style: pw.TextStyle(
                       fontSize: 72,
                       fontWeight: pw.FontWeight.bold,

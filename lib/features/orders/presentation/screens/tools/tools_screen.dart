@@ -11,6 +11,7 @@ import '../../../../../shared/services/printing/image_header_analyzer.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../../../../shared/providers/providers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../settings/print_settings_screen.dart';
 // Import/Export moved to app drawer
 // Garment type management hidden (available for future use)
 // ignore: unused_import
@@ -140,6 +141,21 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
                   );
                 }
               }
+            },
+          ),
+          const Divider(),
+          _section('Print Settings'),
+          _nav(
+            context,
+            'Print Configuration',
+            'Configure watermarks and page size for receipts and job sheets',
+            Icons.print_outlined,
+            () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const PrintSettingsScreen(),
+                ),
+              );
             },
           ),
           const Divider(),

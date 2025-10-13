@@ -219,6 +219,7 @@ class JobSheetPrinter {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.SizedBox(height: 8 * finalScale),
+                      _buildWatermark(order, pageFormat, finalScale),
                       _buildTopInfoGrid(
                         order,
                         contentWidth,
@@ -264,6 +265,55 @@ class JobSheetPrinter {
   // Watermark removed from layout to avoid zero-height confusion; consider
   // implementing as a background layer in a future iteration if needed.
 
+  /// Configurable watermark for job sheets
+  pw.Widget _buildWatermark(
+    OrderDetail order,
+    PdfPageFormat pageFormat,
+    double scale,
+  ) {
+    if (!SettingsService.jobSheetWatermarkEnabled) {
+      return pw.SizedBox();
+    }
+
+    final watermarkText = SettingsService.jobSheetWatermarkText.isEmpty
+        ? (order.shopName ?? SettingsService.businessName)
+        : SettingsService.jobSheetWatermarkText;
+
+    if (watermarkText.isEmpty) return pw.SizedBox();
+
+    final opacity = SettingsService.jobSheetWatermarkOpacity.clamp(0.01, 1.0);
+
+    return pw.Container(
+      alignment: pw.Alignment.center,
+      height: 0,
+      child: pw.Stack(
+        children: [
+          pw.Positioned(
+            left: 0,
+            right: 0,
+            top: _clampDouble(pageFormat.height * 0.45, 120, 220),
+            child: pw.Center(
+              child: pw.Opacity(
+                opacity: opacity,
+                child: pw.Transform.rotate(
+                  angle: -0.5,
+                  child: pw.Text(
+                    watermarkText,
+                    style: pw.TextStyle(
+                      fontSize: 72 * scale,
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.grey,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   pw.Widget _buildTopInfoGrid(
     OrderDetail order,
     double contentWidth, {
@@ -272,7 +322,7 @@ class JobSheetPrinter {
   }) {
     final double textSize = 14 * scale;
     final double smallGap = 4 * scale;
-    final double logoSize = 60 * scale;
+    final double logoSize = 100 * scale;
 
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.center,
@@ -327,31 +377,10 @@ class JobSheetPrinter {
                 ),
               ],
             ),
-            pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
-              children: [
-                pw.Text(
-                  'Delivery Date',
-                  style: pw.TextStyle(
-                    fontSize: textSize,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.SizedBox(height: smallGap),
-                pw.Text(
-                  _formatDate(order.deliveryDate),
-                  style: pw.TextStyle(fontSize: textSize),
-                ),
-              ],
-            ),
           ],
         ),
       ],
     );
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
 
   /// Build logo image widget for PDF
@@ -619,7 +648,7 @@ class JobSheetPrinter {
     double totalHeight = 0;
 
     // Header height
-    totalHeight += 60 * scale; // Logo height
+    totalHeight += 100 * scale; // Logo height
     totalHeight += 12 * scale; // Space after logo
     totalHeight += 40 * scale; // Order info rows
     totalHeight += 8 * scale; // Initial spacing

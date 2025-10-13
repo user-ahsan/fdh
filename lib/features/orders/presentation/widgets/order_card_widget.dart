@@ -9,8 +9,9 @@ import '../../../../shared/providers/providers.dart';
 import '../../../../shared/models/order_detail.dart';
 import '../../data/db/app_database.dart' as app_db;
 import '../screens/orders/order_detail_screen.dart';
-import '../screens/orders/job_sheet_edit_screen.dart';
 import '../../../printing/presentation/editable_print_preview_screen.dart';
+import '../../../printing/domain/printers/pdf_printer.dart';
+import '../../../printing/domain/printers/job_sheet_printer.dart';
 
 class OrderCardWidget extends ConsumerWidget {
   final app_db.Order order;
@@ -688,9 +689,25 @@ class OrderCardWidget extends ConsumerWidget {
         return;
       }
 
+      // Get database order for measurements
+      final dbOrder = await ordersDao.getOrderById(order.id);
+      if (dbOrder == null) {
+        if (context.mounted) {
+          Navigator.of(context).pop();
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Order not found')));
+        }
+        return;
+      }
+
       final garmentDetails = orderWithGarments.garments
           .map((g) => GarmentDetail.fromModelGarment(g))
           .toList();
+      final orderMeasurements = ref
+          .read(ordersDaoProvider)
+          .decodeOrderMeasurements(dbOrder);
+
       final orderDetail = OrderDetail.fromDatabaseOrder(
         orderWithGarments,
         garments: garmentDetails,
@@ -701,18 +718,37 @@ class OrderCardWidget extends ConsumerWidget {
         shopPhone: SettingsService.businessPhone.isNotEmpty
             ? SettingsService.businessPhone
             : null,
+        orderMeasurements: orderMeasurements,
       );
 
       if (context.mounted) {
         Navigator.of(context).pop();
 
         if (printType == 'tailor_sheet') {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) =>
-                  JobSheetEditScreen(order: orderDetail, orderId: order.id),
-            ),
-          );
+          // Print job sheet directly
+          try {
+            final printer = PdfPrinter();
+            final pdfBytes = await JobSheetPrinter().generate(
+              orderDetail,
+              PdfPrinter.getConfiguredPageFormat(),
+              logoPath: SettingsService.businessLogo,
+            );
+            await printer.printPdf(pdfBytes);
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Job sheet sent to printer'),
+                  backgroundColor: Colors.green,
+                ),
+              );
+            }
+          } catch (e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text('Error printing: $e')));
+            }
+          }
         } else {
           Navigator.of(context).push(
             MaterialPageRoute(

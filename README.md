@@ -1,10 +1,30 @@
 # DulhaHouse Order Management System
 
-**Version**: 1.1.1+3  
-**Build Date**: October 12, 2025  
+**Version**: 1.1.3+5  
+**Build Date**: January 12, 2025  
 **Platform**: Flutter (Multi-platform)
 
-A production-ready, offline-first order management system for dry cleaning businesses with comprehensive analytics and real-time synchronization.
+A production-ready, offline-first order management system for dry cleaning businesses with comprehensive analytics, real-time synchronization, and complete print settings configuration.
+
+---
+
+## 🆕 What's New in v1.1.3
+
+### 🖨️ Print Settings Configuration
+- **Complete control** over watermark settings for receipts and job sheets
+- **Flexible page sizes** including A4, A5, Letter, Legal, and custom dimensions
+- **Unit selection** support (inches, mm, cm) for custom page sizes
+- **Real-time preview** of current configuration
+- **Local storage** with no cloud sync required
+- **Production-ready** implementation with robust error handling
+
+### 🎨 Enhanced User Experience
+- **Intuitive settings interface** accessible via Tools → Print Configuration
+- **Input validation** with helpful error messages
+- **Backwards compatibility** with sensible defaults for existing users
+- **Settings persistence** across app sessions
+
+📖 **[Read Full Release Notes](CHANGELOG.md)**
 
 ---
 

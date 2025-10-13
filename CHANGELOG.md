@@ -5,6 +5,85 @@ All notable changes to the DulhaHouse Order Management application will be docum
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] - 2025-01-12
+
+### Added
+
+#### 🖨️ Print Settings Configuration
+- **Comprehensive Print Settings**: Added dedicated print configuration screen accessible via Tools → Print Configuration
+- **Watermark Controls**: 
+  - Separate watermark settings for receipts and job sheets
+  - Toggle switches to enable/disable watermarks
+  - Custom watermark text input with business name fallback
+  - Opacity slider (1-30%) for fine-tuning watermark visibility
+- **Page Size Configuration**:
+  - Support for standard page sizes: A4, A5, Letter, Legal
+  - Custom page size option with unit selection (inches, mm, cm)
+  - Real-time preview of current configuration
+  - Input validation for custom dimensions
+- **Production-Ready Features**:
+  - Local-only settings storage (no cloud sync as requested)
+  - Graceful fallbacks and error handling
+  - Input validation with helpful error messages
+  - Backwards compatibility with existing installations
+
+#### 🔧 Technical Improvements
+- **Settings Service Enhancement**: Added new watermark and page size settings with proper getters/setters
+- **PDF Generation Updates**: 
+  - `getConfiguredPageFormat()` method for dynamic page size selection
+  - Configurable watermark rendering for both receipts and job sheets
+  - Unit conversion support (mm/cm to inches) for custom page sizes
+- **Print Integration**: Updated all print calls to use configured page format instead of hardcoded A5
+- **UI Components**: New `PrintSettingsScreen` with intuitive controls and real-time preview
+
+### Changed
+
+#### 📱 User Experience
+- **Tools Screen**: Added "Print Configuration" section for easy access to print settings
+- **Print Workflow**: All printing operations now respect user-configured page sizes and watermark settings
+- **Settings Management**: Print settings are stored locally and persist across app sessions
+
+#### 🖨️ Printing System
+- **Dynamic Page Formats**: Replaced hardcoded A5 format with configurable page size system
+- **Watermark System**: Enhanced watermark rendering with user-configurable text and opacity
+- **Job Sheet Printing**: Added watermark support to job sheets with proper scaling
+- **Receipt Printing**: Updated receipt watermark system to use configurable settings
+
+### Technical Details
+- **Files Modified**: 
+  - `lib/shared/services/core/settings_service.dart` - Added new settings keys and methods
+  - `lib/features/printing/domain/printers/pdf_printer.dart` - Added page format helper and updated watermark logic
+  - `lib/features/printing/domain/printers/job_sheet_printer.dart` - Added watermark support
+  - `lib/features/orders/presentation/screens/settings/print_settings_screen.dart` - New settings UI
+  - `lib/features/orders/presentation/screens/tools/tools_screen.dart` - Added navigation
+  - Updated all print call locations to use configured format
+- **Settings Keys Added**: 10 new local-only settings for watermark and page size configuration
+- **Backwards Compatibility**: Existing users see sensible defaults (A5 page size, watermarks disabled)
+
+## [1.1.2] - 2025-01-12
+
+### Fixed
+
+#### 🖨️ Job Sheet Printing
+- **Measurements Display**: Fixed critical bug where measurements were not appearing in job sheets after order creation
+- **Direct Printing**: Streamlined job sheet printing flow to bypass edit/preview screen and print directly
+- **UI Improvements**: 
+  - Removed delivery date from job sheet layout for cleaner appearance
+  - Increased logo size from 60 to 100 scale units for better visibility
+- **Code Cleanup**: Removed unused `JobSheetEditScreen` and cleaned up imports
+
+#### 🔧 Technical Improvements
+- Fixed type mismatch issues in measurement decoding
+- Improved error handling in print operations
+- Enhanced code maintainability by removing deprecated components
+
+### Changed
+
+#### 📱 User Experience
+- Job sheet printing now goes directly to printer setup without intermediate screens
+- Faster printing workflow for improved productivity
+- Cleaner job sheet layout with better logo visibility
+
 ## [1.1.1] - 2025-10-12
 
 ### Changed

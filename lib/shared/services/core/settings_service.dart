@@ -55,6 +55,22 @@ class SettingsService {
       'job_sheet_logo'; // New setting for job sheet logos
   static const String _pdfHeaderPathKey = 'pdf_header_path';
 
+  // Watermark settings
+  static const String _receiptWatermarkEnabledKey = 'receipt_watermark_enabled';
+  static const String _receiptWatermarkTextKey = 'receipt_watermark_text';
+  static const String _receiptWatermarkOpacityKey = 'receipt_watermark_opacity';
+  static const String _jobSheetWatermarkEnabledKey =
+      'job_sheet_watermark_enabled';
+  static const String _jobSheetWatermarkTextKey = 'job_sheet_watermark_text';
+  static const String _jobSheetWatermarkOpacityKey =
+      'job_sheet_watermark_opacity';
+
+  // Page size settings
+  static const String _printPageSizeTypeKey = 'print_page_size_type';
+  static const String _printCustomWidthKey = 'print_custom_width';
+  static const String _printCustomHeightKey = 'print_custom_height';
+  static const String _printCustomUnitKey = 'print_custom_unit';
+
   // Order numbering settings
   static const String _orderStartCountersKey = 'order_start_counters';
 
@@ -1391,6 +1407,95 @@ The policies ensure:
     } catch (e) {
       return null;
     }
+  }
+
+  // Watermark settings - Receipt
+  static bool get receiptWatermarkEnabled =>
+      _prefs?.getBool(_receiptWatermarkEnabledKey) ?? false;
+  static Future<void> setReceiptWatermarkEnabled(bool enabled) async {
+    await _prefs?.setBool(_receiptWatermarkEnabledKey, enabled);
+    await _updateTimestamp('receipt_watermark_enabled');
+    // Local-only setting - no remote sync
+  }
+
+  static String get receiptWatermarkText =>
+      _prefs?.getString(_receiptWatermarkTextKey) ?? '';
+  static Future<void> setReceiptWatermarkText(String text) async {
+    await _prefs?.setString(_receiptWatermarkTextKey, text);
+    await _updateTimestamp('receipt_watermark_text');
+    // Local-only setting - no remote sync
+  }
+
+  static double get receiptWatermarkOpacity =>
+      _prefs?.getDouble(_receiptWatermarkOpacityKey) ?? 0.05;
+  static Future<void> setReceiptWatermarkOpacity(double opacity) async {
+    await _prefs?.setDouble(
+      _receiptWatermarkOpacityKey,
+      opacity.clamp(0.01, 1.0),
+    );
+    await _updateTimestamp('receipt_watermark_opacity');
+    // Local-only setting - no remote sync
+  }
+
+  // Watermark settings - Job Sheet
+  static bool get jobSheetWatermarkEnabled =>
+      _prefs?.getBool(_jobSheetWatermarkEnabledKey) ?? false;
+  static Future<void> setJobSheetWatermarkEnabled(bool enabled) async {
+    await _prefs?.setBool(_jobSheetWatermarkEnabledKey, enabled);
+    await _updateTimestamp('job_sheet_watermark_enabled');
+    // Local-only setting - no remote sync
+  }
+
+  static String get jobSheetWatermarkText =>
+      _prefs?.getString(_jobSheetWatermarkTextKey) ?? '';
+  static Future<void> setJobSheetWatermarkText(String text) async {
+    await _prefs?.setString(_jobSheetWatermarkTextKey, text);
+    await _updateTimestamp('job_sheet_watermark_text');
+    // Local-only setting - no remote sync
+  }
+
+  static double get jobSheetWatermarkOpacity =>
+      _prefs?.getDouble(_jobSheetWatermarkOpacityKey) ?? 0.05;
+  static Future<void> setJobSheetWatermarkOpacity(double opacity) async {
+    await _prefs?.setDouble(
+      _jobSheetWatermarkOpacityKey,
+      opacity.clamp(0.01, 1.0),
+    );
+    await _updateTimestamp('job_sheet_watermark_opacity');
+    // Local-only setting - no remote sync
+  }
+
+  // Page size settings
+  static String get printPageSizeType =>
+      _prefs?.getString(_printPageSizeTypeKey) ?? 'a5';
+  static Future<void> setPrintPageSizeType(String type) async {
+    await _prefs?.setString(_printPageSizeTypeKey, type);
+    await _updateTimestamp('print_page_size_type');
+    // Local-only setting - no remote sync
+  }
+
+  static double get printCustomWidth =>
+      _prefs?.getDouble(_printCustomWidthKey) ?? 5.83;
+  static Future<void> setPrintCustomWidth(double width) async {
+    await _prefs?.setDouble(_printCustomWidthKey, width);
+    await _updateTimestamp('print_custom_width');
+    // Local-only setting - no remote sync
+  }
+
+  static double get printCustomHeight =>
+      _prefs?.getDouble(_printCustomHeightKey) ?? 8.27;
+  static Future<void> setPrintCustomHeight(double height) async {
+    await _prefs?.setDouble(_printCustomHeightKey, height);
+    await _updateTimestamp('print_custom_height');
+    // Local-only setting - no remote sync
+  }
+
+  static String get printCustomUnit =>
+      _prefs?.getString(_printCustomUnitKey) ?? 'inches';
+  static Future<void> setPrintCustomUnit(String unit) async {
+    await _prefs?.setString(_printCustomUnitKey, unit);
+    await _updateTimestamp('print_custom_unit');
+    // Local-only setting - no remote sync
   }
 
   static Future<bool> validateHeader(String headerPath) async {

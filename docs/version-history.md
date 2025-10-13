@@ -4,6 +4,78 @@ This document tracks all versions and their major changes.
 
 ---
 
+## Version 1.1.3+5 (2025-01-12)
+
+### 🖨️ Print Settings Configuration
+
+#### Major Feature Addition
+- **Comprehensive Print Settings**: Added dedicated print configuration screen accessible via Tools → Print Configuration
+- **Production-Ready Implementation**: Robust error handling, input validation, and graceful fallbacks
+- **Local Storage**: Settings persist locally without cloud sync as requested
+
+#### Watermark System
+- **Dual Watermark Support**: Separate controls for receipts and job sheets
+- **Custom Text Input**: Users can specify custom watermark text with business name fallback
+- **Opacity Control**: Fine-tuned opacity slider (1-30%) for optimal watermark visibility
+- **Toggle Controls**: Easy enable/disable switches for each watermark type
+
+#### Page Size Configuration
+- **Standard Formats**: Support for A4, A5, Letter, and Legal page sizes
+- **Custom Dimensions**: Flexible custom page size with unit selection (inches, mm, cm)
+- **Real-Time Preview**: Live configuration summary showing current settings
+- **Input Validation**: Comprehensive validation with helpful error messages
+
+#### Technical Implementation
+- **Settings Service Enhancement**: Added 10 new local-only settings keys
+- **PDF Generation Updates**: 
+  - `getConfiguredPageFormat()` method for dynamic page size selection
+  - Configurable watermark rendering with proper scaling
+  - Unit conversion support (mm/cm to inches)
+- **Print Integration**: Updated all print calls to use configured format
+- **UI Components**: New `PrintSettingsScreen` with intuitive controls
+
+#### User Experience Improvements
+- **Tools Screen Integration**: Added "Print Configuration" section for easy access
+- **Backwards Compatibility**: Existing users see sensible defaults (A5 page size, watermarks disabled)
+- **Settings Persistence**: All settings persist across app sessions
+- **Error Handling**: Graceful error handling with user-friendly messages
+
+#### Impact
+- ✅ Complete control over print page sizes and watermarks
+- ✅ Professional watermark customization for brand protection
+- ✅ Flexible page size options for different printing needs
+- ✅ Production-ready implementation with robust error handling
+- ✅ Enhanced user experience with intuitive settings interface
+
+---
+
+## Version 1.1.2+4 (2025-01-12)
+
+### 🖨️ Job Sheet Printing Fixes
+
+#### Critical Bug Fixes
+- **Measurements Display**: Fixed critical bug where measurements were not appearing in job sheets after order creation
+- **Type Safety**: Resolved type mismatch issues in measurement decoding between database and model layers
+- **Error Handling**: Improved error handling in print operations for better reliability
+
+#### User Experience Improvements
+- **Direct Printing**: Streamlined job sheet printing flow to bypass edit/preview screen and print directly
+- **Cleaner Layout**: Removed delivery date from job sheet layout for cleaner, more focused appearance
+- **Better Visibility**: Increased logo size from 60 to 100 scale units for improved brand visibility
+
+#### Technical Improvements
+- **Code Cleanup**: Removed unused `JobSheetEditScreen` component and cleaned up imports
+- **Performance**: Faster printing workflow with reduced intermediate steps
+- **Maintainability**: Enhanced code structure by removing deprecated components
+
+#### Impact
+- ✅ Measurements now display correctly in all job sheets
+- ✅ Faster printing workflow for improved productivity
+- ✅ Cleaner, more professional job sheet appearance
+- ✅ Better logo visibility for brand recognition
+
+---
+
 ## Version 1.1.1+3 (2025-10-12)
 
 ### 🎨 UI Improvements

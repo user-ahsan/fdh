@@ -1,6 +1,6 @@
 # DulhaHouse Order Management - Documentation
 
-**Version**: 1.1.1  
+**Version**: 1.1.3  
 **Last Updated**: October 12, 2025
 
 Welcome to the complete documentation for the DulhaHouse Order Management System.
@@ -16,29 +16,43 @@ Welcome to the complete documentation for the DulhaHouse Order Management System
 
 ### Features & Implementation
 4. [Analytics Dashboard Guide](analytics-dashboard-guide.md) - **NEW in v1.1.0** - Business analytics and insights
-5. [Offline Sync Implementation](09-offline-sync-implementation.md) - Offline-first architecture
-6. [API Integration](02-api-integration.md) - Supabase integration details
-7. [API Reference](12-api-reference.md) - Complete API documentation
+5. [Print Settings Guide](print-settings-guide.md) - **NEW in v1.1.3** - Complete print configuration
+6. [Offline Sync Implementation](09-offline-sync-implementation.md) - Offline-first architecture
+7. [API Integration](02-api-integration.md) - Supabase integration details
+8. [API Reference](12-api-reference.md) - Complete API documentation
 
 ### Backend Setup
-8. [Supabase Setup](11-supabase-setup.sql) - Initial database schema
-9. [Security Policies](12-supabase-security-policies.sql) - RLS policies
-10. [Storage Setup](14-supabase-storage-setup.sql) - File storage configuration
-11. [Garments Migration](garments-migration-supabase.sql) - Garment types setup
+9. [Supabase Setup](11-supabase-setup.sql) - Initial database schema
+10. [Security Policies](12-supabase-security-policies.sql) - RLS policies
+11. [Storage Setup](14-supabase-storage-setup.sql) - File storage configuration
+12. [Garments Migration](garments-migration-supabase.sql) - Garment types setup
 
 ### Testing & Deployment
-12. [Testing Guide](13-testing-guide.md) - Testing strategies and tools
-13. [Integration Testing](06-integration-testing.md) - Integration test setup
-14. [Deployment Guide](03-deployment.md) - Production deployment
+13. [Testing Guide](13-testing-guide.md) - Testing strategies and tools
+14. [Integration Testing](06-integration-testing.md) - Integration test setup
+15. [Deployment Guide](03-deployment.md) - Production deployment
 
 ### Security & Performance
-15. [Security Implementation](13-security-implementation-guide.md) - Security best practices
-16. [Analytics Optimization](analytics-optimization-summary.md) - **NEW in v1.1.0** - Performance optimization details
+16. [Security Implementation](13-security-implementation-guide.md) - Security best practices
+17. [Analytics Optimization](analytics-optimization-summary.md) - **NEW in v1.1.0** - Performance optimization details
 
 ### Legacy Documentation
-17. [Implementation Complete](05-implementation-complete.md) - v1.0.0 implementation summary
-18. [Main Dart Changes](07-main-dart-changes.md) - Historical main.dart modifications
-19. [Main Dart Integration](08-main-dart-integration.md) - Historical integration notes
+18. [Implementation Complete](05-implementation-complete.md) - v1.0.0 implementation summary
+19. [Main Dart Changes](07-main-dart-changes.md) - Historical main.dart modifications
+20. [Main Dart Integration](08-main-dart-integration.md) - Historical integration notes
+
+---
+
+## 🆕 What's New in Version 1.1.3
+
+### 🖨️ Print Settings Configuration
+- **Complete Control**: Full customization of watermark settings and page sizes
+- **Production-Ready**: Robust error handling and input validation
+- **Local Storage**: Settings persist locally without cloud sync
+- **User-Friendly**: Intuitive interface with real-time preview
+- **Backwards Compatible**: Seamless upgrade with sensible defaults
+
+📖 **[Print Settings Guide](print-settings-guide.md)** - Complete configuration documentation
 
 ---
 

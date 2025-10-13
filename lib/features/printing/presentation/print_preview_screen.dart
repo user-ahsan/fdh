@@ -184,7 +184,7 @@ class PrintPreviewScreen extends HookConsumerWidget {
           // Route to dedicated JobSheetPrinter for generation
           bytes = await JobSheetPrinter().generate(
             order,
-            PdfPrinter.a5Format,
+            PdfPrinter.getConfiguredPageFormat(),
             logoPath: SettingsService.businessLogo,
           );
           break;

@@ -1035,7 +1035,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
             final notesText = notesController.text.trim();
             pdfBytes = await JobSheetPrinter().generate(
               _createUpdatedOrderDetail(printData),
-              PdfPrinter.a5Format,
+              PdfPrinter.getConfiguredPageFormat(),
               logoPath: SettingsService.businessLogo,
               notes: notesText.isEmpty ? null : notesText,
             );
@@ -1113,7 +1113,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
             final notesText = notesController?.text.trim() ?? '';
             pdfBytes = await JobSheetPrinter().generate(
               _createUpdatedOrderDetail(printData),
-              PdfPrinter.a5Format,
+              PdfPrinter.getConfiguredPageFormat(),
               logoPath: SettingsService.businessLogo,
               notes: notesText.isEmpty ? null : notesText,
             );

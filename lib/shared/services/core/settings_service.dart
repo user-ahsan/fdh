@@ -53,6 +53,7 @@ class SettingsService {
       'print_logo'; // Kept for backward compatibility
   static const String _jobSheetLogoKey =
       'job_sheet_logo'; // New setting for job sheet logos
+  static const String _jobSheetLogoSizeKey = 'job_sheet_logo_size';
   static const String _pdfHeaderPathKey = 'pdf_header_path';
 
   // Watermark settings
@@ -1382,6 +1383,14 @@ The policies ensure:
     await _prefs?.setBool(_jobSheetLogoKey, enabled);
     await _updateTimestamp('job_sheet_logo');
     await _pushAllToRemote();
+  }
+
+  static double get jobSheetLogoSize =>
+      _prefs?.getDouble(_jobSheetLogoSizeKey) ?? 100.0;
+  static Future<void> setJobSheetLogoSize(double size) async {
+    final clampedSize = size.clamp(50.0, 200.0);
+    await _prefs?.setDouble(_jobSheetLogoSizeKey, clampedSize);
+    await _updateTimestamp('job_sheet_logo_size');
   }
 
   static String get pdfHeaderPath => _prefs?.getString(_pdfHeaderPathKey) ?? '';

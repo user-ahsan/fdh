@@ -204,49 +204,53 @@ class JobSheetPrinter {
       pw.Page(
         pageFormat: pageFormat,
         build: (pw.Context context) {
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
+          return pw.Stack(
             children: [
-              pw.Expanded(
-                child: pw.Padding(
-                  padding: pw.EdgeInsets.only(
-                    left: horizontalPadding,
-                    right: horizontalPadding,
-                    top: 4 * finalScale,
-                    bottom: 4 * finalScale,
+              _buildWatermark(order, pageFormat, finalScale),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Expanded(
+                    child: pw.Padding(
+                      padding: pw.EdgeInsets.only(
+                        left: horizontalPadding,
+                        right: horizontalPadding,
+                        top: 4 * finalScale,
+                        bottom: 4 * finalScale,
+                      ),
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.SizedBox(height: 8 * finalScale),
+                          _buildTopInfoGrid(
+                            order,
+                            contentWidth,
+                            scale: finalScale,
+                            logoPath: logoPath,
+                          ),
+                          pw.SizedBox(height: 12 * finalScale),
+                          _buildGarmentsPills(
+                            order,
+                            contentWidth,
+                            scale: finalScale,
+                          ),
+                          pw.SizedBox(height: 12 * finalScale),
+                          _buildMeasurementsPills(
+                            order,
+                            contentWidth,
+                            scale: finalScale,
+                          ),
+                          if (hasSpaceForNotes) ...[
+                            pw.SizedBox(height: 12 * finalScale),
+                            pw.Expanded(
+                              child: _buildNotesSection(notes, finalScale),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.SizedBox(height: 8 * finalScale),
-                      _buildWatermark(order, pageFormat, finalScale),
-                      _buildTopInfoGrid(
-                        order,
-                        contentWidth,
-                        scale: finalScale,
-                        logoPath: logoPath,
-                      ),
-                      pw.SizedBox(height: 12 * finalScale),
-                      _buildGarmentsPills(
-                        order,
-                        contentWidth,
-                        scale: finalScale,
-                      ),
-                      pw.SizedBox(height: 12 * finalScale),
-                      _buildMeasurementsPills(
-                        order,
-                        contentWidth,
-                        scale: finalScale,
-                      ),
-                      if (hasSpaceForNotes) ...[
-                        pw.SizedBox(height: 12 * finalScale),
-                        pw.Expanded(
-                          child: _buildNotesSection(notes, finalScale),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                ],
               ),
             ],
           );
@@ -283,33 +287,22 @@ class JobSheetPrinter {
 
     final opacity = SettingsService.jobSheetWatermarkOpacity.clamp(0.01, 1.0);
 
-    return pw.Container(
-      alignment: pw.Alignment.center,
-      height: 0,
-      child: pw.Stack(
-        children: [
-          pw.Positioned(
-            left: 0,
-            right: 0,
-            top: _clampDouble(pageFormat.height * 0.45, 120, 220),
-            child: pw.Center(
-              child: pw.Opacity(
-                opacity: opacity,
-                child: pw.Transform.rotate(
-                  angle: -0.5,
-                  child: pw.Text(
-                    watermarkText,
-                    style: pw.TextStyle(
-                      fontSize: 72 * scale,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.grey,
-                    ),
-                  ),
-                ),
+    return pw.Positioned.fill(
+      child: pw.Center(
+        child: pw.Transform.rotate(
+          angle: -0.5,
+          child: pw.Opacity(
+            opacity: opacity,
+            child: pw.Text(
+              watermarkText,
+              style: pw.TextStyle(
+                fontSize: 72 * scale,
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.grey,
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -322,7 +315,7 @@ class JobSheetPrinter {
   }) {
     final double textSize = 14 * scale;
     final double smallGap = 4 * scale;
-    final double logoSize = 100 * scale;
+    final double logoSize = SettingsService.jobSheetLogoSize * scale;
 
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.center,

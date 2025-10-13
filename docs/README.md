@@ -1,7 +1,7 @@
 # DulhaHouse Order Management - Documentation
 
-**Version**: 1.1.3  
-**Last Updated**: October 12, 2025
+**Version**: 1.1.4  
+**Last Updated**: January 13, 2025
 
 Welcome to the complete documentation for the DulhaHouse Order Management System.
 

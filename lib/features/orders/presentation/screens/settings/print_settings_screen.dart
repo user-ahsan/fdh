@@ -22,6 +22,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
   late double _customWidth;
   late double _customHeight;
   late String _customUnit;
+  late double _logoSize;
 
   final TextEditingController _receiptTextController = TextEditingController();
   final TextEditingController _jobSheetTextController = TextEditingController();
@@ -49,6 +50,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
     _customWidth = SettingsService.printCustomWidth;
     _customHeight = SettingsService.printCustomHeight;
     _customUnit = SettingsService.printCustomUnit;
+    _logoSize = SettingsService.jobSheetLogoSize;
 
     _receiptTextController.text = _receiptWatermarkText;
     _jobSheetTextController.text = _jobSheetWatermarkText;
@@ -111,6 +113,8 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
                   ),
                   const SizedBox(height: 24),
                   _buildPageSizeSection(),
+                  const SizedBox(height: 24),
+                  _buildLogoSizeSection(),
                   const SizedBox(height: 24),
                   _buildPreviewCard(),
                 ],
@@ -177,6 +181,49 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
                 ],
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLogoSizeSection() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Job Sheet Logo Size',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Size: ${_logoSize.toInt()}px',
+                  style: const TextStyle(fontWeight: FontWeight.w500),
+                ),
+                Slider(
+                  value: _logoSize,
+                  min: 50,
+                  max: 200,
+                  divisions: 30,
+                  label: '${_logoSize.toInt()}px',
+                  onChanged: (value) {
+                    setState(() {
+                      _logoSize = value;
+                    });
+                  },
+                ),
+                Text(
+                  'Adjust the size of the logo displayed on job sheets',
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -329,6 +376,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
               'Job Sheet Watermark',
               _jobSheetWatermarkEnabled ? 'Enabled' : 'Disabled',
             ),
+            _buildConfigRow('Logo Size', '${_logoSize.toInt()}px'),
             _buildConfigRow('Page Size', _getPageSizeDescription()),
             if (_pageSizeType == 'custom') ...[
               _buildConfigRow('Custom Width', '$_customWidth $_customUnit'),
@@ -412,6 +460,9 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
       await SettingsService.setPrintCustomWidth(_customWidth);
       await SettingsService.setPrintCustomHeight(_customHeight);
       await SettingsService.setPrintCustomUnit(_customUnit);
+
+      // Save logo size
+      await SettingsService.setJobSheetLogoSize(_logoSize);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

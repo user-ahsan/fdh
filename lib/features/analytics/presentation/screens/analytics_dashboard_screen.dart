@@ -516,11 +516,6 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
     AnalyticsData analytics,
     NumberFormat currencyFormat,
   ) {
-    // Memoize max revenue calculation (expensive)
-    final maxRevenue = analytics.dailyRevenueTrend
-        .map((d) => d.revenue)
-        .reduce((a, b) => a > b ? a : b);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -532,140 +527,19 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
         const SizedBox(height: UIConstants.spacingSm),
         Card(
+          clipBehavior: Clip.hardEdge,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: SizedBox(
               height: 250,
-              child: LineChart(
-                LineChartData(
-                  gridData: FlGridData(
-                    show: true,
-                    drawVerticalLine: false,
-                    horizontalInterval: 1,
-                    getDrawingHorizontalLine: (value) {
-                      return FlLine(color: Colors.grey[300]!, strokeWidth: 1);
-                    },
-                  ),
-                  titlesData: FlTitlesData(
-                    show: true,
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 30,
-                        interval: 5,
-                        getTitlesWidget: (value, meta) {
-                          if (value.toInt() >= 0 &&
-                              value.toInt() <
-                                  analytics.dailyRevenueTrend.length) {
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 8.0),
-                              child: Text(
-                                analytics
-                                    .dailyRevenueTrend[value.toInt()]
-                                    .dateLabel,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            );
-                          }
-                          return const Text('');
-                        },
-                      ),
-                    ),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 50,
-                        getTitlesWidget: (value, meta) {
-                          return Text(
-                            currencyFormat.format(value).replaceAll('Rs ', ''),
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  borderData: FlBorderData(
-                    show: true,
-                    border: Border.all(color: Colors.grey[300]!),
-                  ),
-                  minX: 0,
-                  maxX: (analytics.dailyRevenueTrend.length - 1).toDouble(),
-                  minY: 0,
-                  maxY: maxRevenue * 1.2,
-                  lineBarsData: [
-                    // Revenue line
-                    LineChartBarData(
-                      spots: analytics.dailyRevenueTrend
-                          .asMap()
-                          .entries
-                          .map((e) => FlSpot(e.key.toDouble(), e.value.revenue))
-                          .toList(),
-                      isCurved: true,
-                      color: Colors.blue,
-                      barWidth: 3,
-                      isStrokeCapRound: true,
-                      dotData: const FlDotData(show: false),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: Colors.blue.withOpacity(0.1),
-                      ),
-                    ),
-                    // Paid line
-                    LineChartBarData(
-                      spots: analytics.dailyRevenueTrend
-                          .asMap()
-                          .entries
-                          .map((e) => FlSpot(e.key.toDouble(), e.value.paid))
-                          .toList(),
-                      isCurved: true,
-                      color: Colors.green,
-                      barWidth: 3,
-                      isStrokeCapRound: true,
-                      dotData: const FlDotData(show: false),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: Colors.green.withOpacity(0.1),
-                      ),
-                    ),
-                  ],
-                  lineTouchData: LineTouchData(
-                    touchTooltipData: LineTouchTooltipData(
-                      getTooltipItems: (touchedSpots) {
-                        return touchedSpots.map((spot) {
-                          final date = analytics
-                              .dailyRevenueTrend[spot.x.toInt()]
-                              .dateLabel;
-                          final isRevenue = spot.barIndex == 0;
-                          return LineTooltipItem(
-                            '${isRevenue ? "Revenue" : "Paid"}\n$date\n${currencyFormat.format(spot.y)}',
-                            TextStyle(
-                              color: isRevenue ? Colors.blue : Colors.green,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          );
-                        }).toList();
-                      },
-                    ),
-                  ),
-                ),
+              child: _LineChartWidget(
+                analytics: analytics,
+                currencyFormat: currencyFormat,
               ),
             ),
           ),
         ),
         const SizedBox(height: 8),
-        // Legend
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -740,25 +614,9 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                     SizedBox(
                       height: 100,
                       width: 100,
-                      child: PieChart(
-                        PieChartData(
-                          sectionsSpace: 2,
-                          centerSpaceRadius: 30,
-                          sections: [
-                            PieChartSectionData(
-                              color: Colors.green,
-                              value: analytics.totalPaid,
-                              title: '',
-                              radius: 20,
-                            ),
-                            PieChartSectionData(
-                              color: Colors.orange,
-                              value: analytics.totalRemaining,
-                              title: '',
-                              radius: 20,
-                            ),
-                          ],
-                        ),
+                      child: _PieChartWidget(
+                        totalPaid: analytics.totalPaid,
+                        totalRemaining: analytics.totalRemaining,
                       ),
                     ),
                   ],
@@ -1000,7 +858,6 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
     AnalyticsData analytics,
   ) async {
     try {
-      // Show loading
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Generating report...'),
@@ -1011,7 +868,6 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
       final service = ref.read(analyticsServiceProvider);
       final csvData = await service.exportAnalyticsAsCSV(analytics);
 
-      // Share the CSV
       await Share.share(
         csvData,
         subject:
@@ -1027,5 +883,190 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         );
       }
     }
+  }
+}
+
+class _LineChartWidget extends HookWidget {
+  final AnalyticsData analytics;
+  final NumberFormat currencyFormat;
+
+  const _LineChartWidget({
+    required this.analytics,
+    required this.currencyFormat,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final maxRevenue = useMemoized(
+      () => analytics.dailyRevenueTrend
+          .map((d) => d.revenue)
+          .reduce((a, b) => a > b ? a : b),
+      [analytics.dailyRevenueTrend],
+    );
+
+    final chartData = useMemoized(
+      () => LineChartData(
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          horizontalInterval: 1,
+          getDrawingHorizontalLine: (value) {
+            return FlLine(color: Colors.grey[300]!, strokeWidth: 1);
+          },
+        ),
+        titlesData: FlTitlesData(
+          show: true,
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 30,
+              interval: 5,
+              getTitlesWidget: (value, meta) {
+                if (value.toInt() >= 0 &&
+                    value.toInt() < analytics.dailyRevenueTrend.length) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8.0),
+                    child: Text(
+                      analytics.dailyRevenueTrend[value.toInt()].dateLabel,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  );
+                }
+                return const Text('');
+              },
+            ),
+          ),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 50,
+              getTitlesWidget: (value, meta) {
+                return Text(
+                  currencyFormat.format(value).replaceAll('Rs ', ''),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        borderData: FlBorderData(
+          show: true,
+          border: Border.all(color: Colors.grey[300]!),
+        ),
+        minX: 0,
+        maxX: (analytics.dailyRevenueTrend.length - 1).toDouble(),
+        minY: 0,
+        maxY: maxRevenue * 1.2,
+        lineBarsData: [
+          // Revenue line
+          LineChartBarData(
+            spots: analytics.dailyRevenueTrend
+                .asMap()
+                .entries
+                .map((e) => FlSpot(e.key.toDouble(), e.value.revenue))
+                .toList(),
+            isCurved: true,
+            color: Colors.blue,
+            barWidth: 3,
+            isStrokeCapRound: true,
+            dotData: const FlDotData(show: false),
+            belowBarData: BarAreaData(
+              show: true,
+              color: Colors.blue.withOpacity(0.1),
+            ),
+          ),
+          // Paid line
+          LineChartBarData(
+            spots: analytics.dailyRevenueTrend
+                .asMap()
+                .entries
+                .map((e) => FlSpot(e.key.toDouble(), e.value.paid))
+                .toList(),
+            isCurved: true,
+            color: Colors.green,
+            barWidth: 3,
+            isStrokeCapRound: true,
+            dotData: const FlDotData(show: false),
+            belowBarData: BarAreaData(
+              show: true,
+              color: Colors.green.withOpacity(0.1),
+            ),
+          ),
+        ],
+        lineTouchData: LineTouchData(
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipItems: (touchedSpots) {
+              return touchedSpots.map((spot) {
+                final date =
+                    analytics.dailyRevenueTrend[spot.x.toInt()].dateLabel;
+                final isRevenue = spot.barIndex == 0;
+                return LineTooltipItem(
+                  '${isRevenue ? "Revenue" : "Paid"}\n$date\n${currencyFormat.format(spot.y)}',
+                  TextStyle(
+                    color: isRevenue ? Colors.blue : Colors.green,
+                    fontWeight: FontWeight.bold,
+                  ),
+                );
+              }).toList();
+            },
+          ),
+        ),
+      ),
+      [analytics.dailyRevenueTrend, maxRevenue, currencyFormat],
+    );
+
+    return LineChart(chartData, duration: const Duration(milliseconds: 150));
+  }
+}
+
+class _PieChartWidget extends HookWidget {
+  final double totalPaid;
+  final double totalRemaining;
+
+  const _PieChartWidget({
+    required this.totalPaid,
+    required this.totalRemaining,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final chartData = useMemoized(
+      () => PieChartData(
+        sectionsSpace: 2,
+        centerSpaceRadius: 30,
+        sections: [
+          PieChartSectionData(
+            color: Colors.green,
+            value: totalPaid,
+            title: '',
+            radius: 20,
+          ),
+          PieChartSectionData(
+            color: Colors.orange,
+            value: totalRemaining,
+            title: '',
+            radius: 20,
+          ),
+        ],
+      ),
+      [totalPaid, totalRemaining],
+    );
+
+    return PieChart(
+      chartData,
+      swapAnimationDuration: const Duration(milliseconds: 150),
+    );
   }
 }

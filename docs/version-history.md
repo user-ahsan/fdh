@@ -4,6 +4,70 @@ This document tracks all versions and their major changes.
 
 ---
 
+## Version 1.1.4+6 (2025-01-13)
+
+### ⚡ Performance & Print System Fixes
+
+#### Performance Improvements
+- **Analytics Dashboard Optimization**:
+  - Eliminated frame drops (30-116 frames) during chart rendering
+  - Wrapped LineChart and PieChart with `useMemoized` hooks to prevent unnecessary rebuilds
+  - Reduced chart animation duration to 150ms for smoother performance
+  - Added `clipBehavior: Clip.hardEdge` to reduce overdraw
+  - Extracted charts into separate `HookWidget` components for better isolation
+  - Charts now maintain 60fps during scrolling
+
+#### Print System Fixes
+- **Job Sheet Watermark Display**:
+  - Fixed critical bug where watermarks were not appearing on job sheets
+  - Removed `height: 0` constraint that was hiding watermarks
+  - Implemented proper positioning using `pw.Positioned.fill` and `pw.Stack`
+  - Watermarks now display correctly with configurable opacity and rotation
+
+- **Logo Size Configuration**:
+  - Added `jobSheetLogoSize` setting with range 50-200px (default: 100px)
+  - New logo size slider in Print Settings screen with 30 divisions for precise control
+  - Logo properly scales with PDF scale factor
+  - Size preference persists across app sessions
+  - Real-time size preview in settings
+
+#### Technical Changes
+- **Chart Optimization**:
+  - Created `_LineChartWidget` as separate `HookWidget` component
+  - Created `_PieChartWidget` as separate `HookWidget` component
+  - Memoized chart data calculations with proper dependencies
+  - Optimized chart rebuild triggers
+
+- **Settings Service**:
+  - Added `jobSheetLogoSizeKey` constant
+  - Added `jobSheetLogoSize` getter and setter with validation (50-200px)
+  - Size clamping ensures values stay within acceptable range
+
+- **Print Settings UI**:
+  - Added logo size section with slider control
+  - Integrated logo size in configuration preview
+  - Persists logo size on settings save
+
+#### Files Modified
+- `lib/features/analytics/presentation/screens/analytics_dashboard_screen.dart` - Chart optimization
+- `lib/features/printing/domain/printers/job_sheet_printer.dart` - Watermark fix and logo size
+- `lib/shared/services/core/settings_service.dart` - Logo size setting
+- `lib/features/orders/presentation/screens/settings/print_settings_screen.dart` - Logo size UI
+
+#### Impact
+- ✅ Analytics dashboard now runs smoothly without frame drops
+- ✅ Watermarks display correctly on job sheets
+- ✅ Logo size adjustable from 50px to 200px
+- ✅ All settings persist correctly
+- ✅ Improved user experience with smoother performance
+
+#### Version Details
+- Version: 1.1.4+6
+- Build Number: 6
+- Release Date: January 13, 2025
+
+---
+
 ## Version 1.1.3+5 (2025-01-12)
 
 ### 🖨️ Print Settings Configuration

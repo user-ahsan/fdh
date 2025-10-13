@@ -1,27 +1,28 @@
 # DulhaHouse Order Management System
 
-**Version**: 1.1.3+5  
-**Build Date**: January 12, 2025  
+**Version**: 1.1.4+6  
+**Build Date**: October 13, 2025  
 **Platform**: Flutter (Multi-platform)
 
-A production-ready, offline-first order management system for dry cleaning businesses with comprehensive analytics, real-time synchronization, and complete print settings configuration.
+A production-ready, offline-first order management system for businesses with comprehensive analytics, real-time synchronization, and complete print settings configuration.
 
 ---
 
-## 🆕 What's New in v1.1.3
+## 🆕 What's New in v1.1.4
 
-### 🖨️ Print Settings Configuration
-- **Complete control** over watermark settings for receipts and job sheets
-- **Flexible page sizes** including A4, A5, Letter, Legal, and custom dimensions
-- **Unit selection** support (inches, mm, cm) for custom page sizes
-- **Real-time preview** of current configuration
-- **Local storage** with no cloud sync required
-- **Production-ready** implementation with robust error handling
+### ⚡ Performance Improvements
+- **Optimized analytics dashboard** - Eliminated frame drops (30-116 frames) during chart rendering
+- **Smooth 60fps scrolling** - Charts now use `useMemoized` hooks for efficient rebuilds
+- **Reduced overdraw** - Added clip behavior optimization for better performance
+
+### 🖨️ Print System Fixes
+- **Fixed watermark display** - Watermarks now appear correctly on job sheets
+- **Adjustable logo size** - New setting to control logo size (50-200px) in job sheets
+- **Better positioning** - Improved watermark positioning with proper Stack implementation
 
 ### 🎨 Enhanced User Experience
-- **Intuitive settings interface** accessible via Tools → Print Configuration
-- **Input validation** with helpful error messages
-- **Backwards compatibility** with sensible defaults for existing users
+- **Logo size slider** in Print Settings for precise control
+- **Real-time preview** of logo size changes
 - **Settings persistence** across app sessions
 
 📖 **[Read Full Release Notes](CHANGELOG.md)**

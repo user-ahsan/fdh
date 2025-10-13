@@ -117,7 +117,7 @@ class OrderService {
             status: const Value('active'),
             notes: Value(notes),
             measurements: Value(
-              _ordersDao.encodeOrderMeasurements(measurements),
+              _ordersDao.encodeOrderMeasurements(measurements).getData(),
             ),
             total: Value(total),
             paid: Value(paid),
@@ -305,12 +305,14 @@ class OrderService {
           deliveryDate: Value(deliveryDate),
           status: Value(existingOrder.status),
           notes: Value(notes),
-          measurements: Value(_ordersDao.encodeOrderMeasurements(measurements)),
+          measurements: Value(
+            _ordersDao.encodeOrderMeasurements(measurements).getData(),
+          ),
           total: Value(total),
           paid: Value(paid),
           remaining: Value(total - paid),
           garments: Value(
-            _ordersDao.encodeGarments(garments),
+            _ordersDao.encodeGarments(garments).getData(),
           ), // Include garments in update
           createdAt: Value(existingOrder.createdAt),
           updatedAt: Value(now),

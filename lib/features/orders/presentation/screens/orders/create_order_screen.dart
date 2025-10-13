@@ -580,7 +580,8 @@ class CreateOrderScreen extends HookConsumerWidget {
         // Load measurements
         final orderMeasurements = ref
             .read(ordersDaoProvider)
-            .decodeOrderMeasurements(order);
+            .decodeOrderMeasurements(order)
+            .getData();
         measurements.value = orderMeasurements;
 
         // Load garments from order data

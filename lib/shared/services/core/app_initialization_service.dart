@@ -4,6 +4,7 @@ import 'detailed_logger.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../features/orders/data/db/app_database.dart';
+import '../../../features/orders/data/db/orders_dao.dart';
 import '../../models/garment_type.dart';
 import 'settings_service.dart';
 import 'sync_engine.dart';
@@ -101,6 +102,24 @@ class AppInitializationService {
           context: 'AppInitializationService.initialize',
         );
       }
+
+      PerformanceLogger.startTiming('AppInitialization.integrityCheck');
+      try {
+        // Run integrity checks after sync to detect any data corruption
+        await _runIntegrityChecks();
+        PerformanceLogger.endTiming('AppInitialization.integrityCheck');
+      } catch (e) {
+        PerformanceLogger.endTiming(
+          'AppInitialization.integrityCheck',
+          context: 'failed',
+        );
+        ErrorHandlingService.handleError(
+          'Integrity check failed: $e',
+          exception: e,
+          type: ErrorType.application,
+          context: 'AppInitializationService.initialize.integrityCheck',
+        );
+      }
       PerformanceLogger.endTiming(
         'AppInitialization.total',
         context: 'completed',
@@ -166,6 +185,130 @@ class AppInitializationService {
         type: ErrorType.application,
         context: 'AppInitializationService.deleteGarmentType',
       );
+    }
+  }
+
+  /// Run comprehensive integrity checks to detect data corruption
+  Future<void> _runIntegrityChecks() async {
+    try {
+      DetailedLogger.info('Starting comprehensive data integrity checks');
+
+      final ordersDao = _database.ordersDao;
+      int totalCorruptionIncidents = 0;
+      int criticalCorruptionIncidents = 0;
+      final corruptedOrderIds = <String>[];
+
+      // Check all orders for corruption
+      final allOrders = await ordersDao.getAllOrders();
+
+      for (final order in allOrders) {
+        bool hasCorruption = false;
+        bool hasCriticalCorruption = false;
+
+        // Check garments corruption
+        if (order.garments != null && order.garments!.isNotEmpty) {
+          final garmentsResult = ordersDao.decodeGarments(order.garments);
+          if (garmentsResult.hasCorruption &&
+              garmentsResult.corruptionInfo != null) {
+            hasCorruption = true;
+            if (garmentsResult.corruptionInfo!.severity ==
+                CorruptionSeverity.critical) {
+              hasCriticalCorruption = true;
+            }
+          }
+        }
+
+        // Check measurements corruption
+        if (order.measurements != null && order.measurements!.isNotEmpty) {
+          final measurementsResult = ordersDao.decodeOrderMeasurements(order);
+          if (measurementsResult.hasCorruption &&
+              measurementsResult.corruptionInfo != null) {
+            hasCorruption = true;
+            if (measurementsResult.corruptionInfo!.severity ==
+                CorruptionSeverity.critical) {
+              hasCriticalCorruption = true;
+            }
+          }
+        }
+
+        if (hasCorruption) {
+          totalCorruptionIncidents++;
+          corruptedOrderIds.add(order.id);
+
+          if (hasCriticalCorruption) {
+            criticalCorruptionIncidents++;
+          }
+
+          DetailedLogger.warning(
+            'Data corruption detected in order ${order.orderNumber}',
+            metadata: {
+              'orderId': order.id,
+              'orderNumber': order.orderNumber,
+              'customerName': order.customerName,
+              'hasCriticalCorruption': hasCriticalCorruption,
+            },
+          );
+        }
+      }
+
+      // Log summary of integrity check results
+      if (totalCorruptionIncidents > 0) {
+        DetailedLogger.warning(
+          'Data integrity check completed - corruption detected',
+          metadata: {
+            'totalCorruptionIncidents': totalCorruptionIncidents,
+            'criticalCorruptionIncidents': criticalCorruptionIncidents,
+            'corruptedOrderIds': corruptedOrderIds,
+            'totalOrdersChecked': allOrders.length,
+            'corruptionRate':
+                (totalCorruptionIncidents / allOrders.length * 100)
+                    .toStringAsFixed(2) +
+                '%',
+          },
+        );
+
+        // If critical corruption found, this is a serious issue
+        if (criticalCorruptionIncidents > 0) {
+          ErrorHandlingService.handleError(
+            'Critical data corruption detected in $criticalCorruptionIncidents orders',
+            type: ErrorType.database,
+            context: 'AppInitializationService.integrityCheck',
+            metadata: {
+              'criticalCorruptionIncidents': criticalCorruptionIncidents,
+              'corruptedOrderIds': corruptedOrderIds,
+              'totalOrdersChecked': allOrders.length,
+            },
+          );
+        }
+      } else {
+        DetailedLogger.info(
+          'Data integrity check completed - no corruption detected',
+          metadata: {'totalOrdersChecked': allOrders.length},
+        );
+      }
+
+      // Check for orphaned corruption backups
+      final recentCorruptionLogs = await ordersDao.getAuditLogs(
+        operationType: 'corruption_detected',
+        fromDate: DateTime.now().subtract(const Duration(days: 7)),
+      );
+
+      if (recentCorruptionLogs.isNotEmpty) {
+        DetailedLogger.info(
+          'Recent corruption incidents found in audit logs',
+          metadata: {
+            'recentIncidents': recentCorruptionLogs.length,
+            'last7Days': true,
+          },
+        );
+      }
+    } catch (e) {
+      DetailedLogger.error(
+        'Integrity check failed: $e',
+        exception: e,
+        metadata: {'context': 'comprehensive_integrity_check'},
+      );
+      rethrow;
     }
   }
 }

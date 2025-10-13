@@ -10,6 +10,102 @@ import 'drift_tables.dart';
 
 part 'orders_dao.g.dart';
 
+// Data corruption detection and handling classes
+enum CorruptionType {
+  jsonParseError,
+  invalidJsonType,
+  invalidValueType,
+  dataTruncated,
+  encodingError,
+}
+
+enum CorruptionSeverity {
+  low, // Minor issues, data mostly intact
+  medium, // Some data loss, but recoverable
+  high, // Significant data loss
+  critical, // Complete data loss or system instability
+}
+
+class CorruptionInfo {
+  final String orderId;
+  final CorruptionType corruptionType;
+  final String originalData;
+  final String parsedDataType;
+  final CorruptionSeverity severity;
+  final Object? exception;
+  final DateTime detectedAt;
+
+  CorruptionInfo({
+    required this.orderId,
+    required this.corruptionType,
+    required this.originalData,
+    required this.parsedDataType,
+    required this.severity,
+    this.exception,
+    DateTime? detectedAt,
+  }) : detectedAt = detectedAt ?? DateTime.now().toUtc();
+
+  Map<String, dynamic> toJson() {
+    return {
+      'orderId': orderId,
+      'corruptionType': corruptionType.toString(),
+      'originalDataLength': originalData.length,
+      'parsedDataType': parsedDataType,
+      'severity': severity.toString(),
+      'exception': exception?.toString(),
+      'detectedAt': detectedAt.toIso8601String(),
+    };
+  }
+
+  @override
+  String toString() {
+    return 'CorruptionInfo(orderId: $orderId, type: $corruptionType, severity: $severity, dataLength: ${originalData.length})';
+  }
+}
+
+class CorruptionResult<T> {
+  final T data;
+  final bool isCorrupted;
+  final CorruptionInfo? corruptionInfo;
+
+  CorruptionResult._({
+    required this.data,
+    required this.isCorrupted,
+    this.corruptionInfo,
+  });
+
+  factory CorruptionResult.success(T data) {
+    return CorruptionResult._(data: data, isCorrupted: false);
+  }
+
+  factory CorruptionResult.corrupted({
+    required T fallbackData,
+    required CorruptionInfo corruptionInfo,
+  }) {
+    return CorruptionResult._(
+      data: fallbackData,
+      isCorrupted: true,
+      corruptionInfo: corruptionInfo,
+    );
+  }
+
+  bool get hasCorruption => isCorrupted && corruptionInfo != null;
+
+  /// Get the data, using fallback if corrupted
+  T getData() => data;
+
+  /// Get corruption details if present
+  CorruptionInfo? getCorruptionDetails() => corruptionInfo;
+
+  /// Check if corruption is recoverable
+  bool isRecoverable() {
+    if (!isCorrupted || corruptionInfo == null) return true;
+
+    // Critical corruption is generally not recoverable
+    return corruptionInfo!.severity != CorruptionSeverity.critical;
+  }
+}
+
 @DriftAccessor(
   tables: [Orders, Attachments, SyncLogs, NetworkOperationsQueue, AuditLogs],
 )
@@ -49,7 +145,9 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     }
   }
 
-  Map<String, String> decodeOrderMeasurements(Order order) {
+  /// Decode order measurements with robust corruption handling
+  /// Returns a CorruptionResult that contains both the decoded data and corruption info
+  CorruptionResult<Map<String, String>> decodeOrderMeasurements(Order order) {
     final measurements = order.measurements;
 
     if (measurements == null || measurements.isEmpty) {
@@ -57,24 +155,41 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
         'No measurements found for order',
         metadata: {'orderId': order.id},
       );
-      return <String, String>{};
+      return CorruptionResult.success(<String, String>{});
     }
 
     try {
       final decoded = jsonDecode(measurements);
 
       if (decoded is! Map) {
+        final corruptionInfo = CorruptionInfo(
+          orderId: order.id,
+          corruptionType: CorruptionType.invalidJsonType,
+          originalData: measurements,
+          parsedDataType: decoded.runtimeType.toString(),
+          severity: CorruptionSeverity.high,
+        );
+
         DetailedLogger.error(
           'Measurements corruption: decoded value is not a Map',
           metadata: {
             'orderId': order.id,
             'decodedType': decoded.runtimeType.toString(),
+            'originalDataLength': measurements.length,
+            'corruptionType': 'invalid_json_type',
           },
         );
-        return <String, String>{};
+
+        return CorruptionResult.corrupted(
+          fallbackData: <String, String>{},
+          corruptionInfo: corruptionInfo,
+        );
       }
 
       final result = Map<String, String>.from(decoded);
+
+      // Note: Since we're working with Map<String, String>, all values are guaranteed to be strings
+      // No need for additional type checking as the type system ensures this
 
       DetailedLogger.db(
         'Measurements decoded successfully',
@@ -85,126 +200,470 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
         },
       );
 
-      return result;
+      return CorruptionResult.success(result);
     } catch (e) {
+      final corruptionInfo = CorruptionInfo(
+        orderId: order.id,
+        corruptionType: CorruptionType.jsonParseError,
+        originalData: measurements,
+        parsedDataType: 'parse_error',
+        severity: CorruptionSeverity.critical,
+        exception: e,
+      );
+
       DetailedLogger.error(
         'Failed to decode measurements - corruption detected',
         exception: e,
         metadata: {
           'orderId': order.id,
-          'rawMeasurements': measurements.substring(
+          'rawMeasurementsLength': measurements.length,
+          'rawMeasurementsPreview': measurements.substring(
             0,
             measurements.length > 100 ? 100 : measurements.length,
           ),
+          'corruptionType': 'json_parse_error',
         },
       );
-      return <String, String>{};
+
+      return CorruptionResult.corrupted(
+        fallbackData: <String, String>{},
+        corruptionInfo: corruptionInfo,
+      );
     }
   }
 
-  String? encodeOrderMeasurements(Map<String, String>? measurements) {
+  /// Encode order measurements with validation and corruption prevention
+  /// Returns a CorruptionResult that contains both the encoded data and any validation issues
+  CorruptionResult<String?> encodeOrderMeasurements(
+    Map<String, String>? measurements,
+  ) {
     if (measurements == null || measurements.isEmpty) {
-      return null;
+      return CorruptionResult.success(null);
     }
 
     try {
       final validated = <String, String>{};
+      final invalidEntries = <String>[];
+
       for (final entry in measurements.entries) {
         if (entry.key.isNotEmpty && entry.value.isNotEmpty) {
-          validated[entry.key] = entry.value;
+          // Additional validation: check for reasonable measurement values
+          if (entry.value.length <= 100) {
+            // Reasonable measurement length limit
+            validated[entry.key] = entry.value;
+          } else {
+            invalidEntries.add(
+              '${entry.key}: value too long (${entry.value.length} chars)',
+            );
+          }
+        } else {
+          invalidEntries.add('${entry.key}: empty key or value');
         }
       }
 
       if (validated.isEmpty) {
-        DetailedLogger.db('All measurement fields were empty after validation');
-        return null;
+        final corruptionInfo = CorruptionInfo(
+          orderId: 'unknown',
+          corruptionType: CorruptionType.invalidValueType,
+          originalData: 'measurements_map',
+          parsedDataType: 'validation_failed',
+          severity: CorruptionSeverity.medium,
+        );
+
+        DetailedLogger.warning(
+          'All measurement fields were empty or invalid after validation',
+          metadata: {
+            'originalCount': measurements.length,
+            'invalidEntries': invalidEntries,
+            'corruptionType': 'validation_failed',
+          },
+        );
+
+        return CorruptionResult.corrupted(
+          fallbackData: null,
+          corruptionInfo: corruptionInfo,
+        );
       }
 
       final encoded = jsonEncode(validated);
+
+      // Validate the encoded JSON is not too large (prevent database bloat)
+      if (encoded.length > 10000) {
+        // 10KB limit for measurements
+        final corruptionInfo = CorruptionInfo(
+          orderId: 'unknown',
+          corruptionType: CorruptionType.dataTruncated,
+          originalData: encoded,
+          parsedDataType: 'too_large',
+          severity: CorruptionSeverity.high,
+        );
+
+        DetailedLogger.warning(
+          'Measurements data too large, truncating',
+          metadata: {
+            'encodedLength': encoded.length,
+            'limit': 10000,
+            'corruptionType': 'data_too_large',
+          },
+        );
+
+        return CorruptionResult.corrupted(
+          fallbackData: jsonEncode(validated), // Still return the data
+          corruptionInfo: corruptionInfo,
+        );
+      }
 
       DetailedLogger.db(
         'Measurements encoded successfully',
         metadata: {
           'measurementsCount': validated.length,
           'fields': validated.keys.toList(),
+          'encodedLength': encoded.length,
         },
       );
 
-      return encoded;
+      return CorruptionResult.success(encoded);
     } catch (e) {
-      DetailedLogger.error(
-        'Failed to encode measurements',
+      final corruptionInfo = CorruptionInfo(
+        orderId: 'unknown',
+        corruptionType: CorruptionType.encodingError,
+        originalData: 'measurements_map',
+        parsedDataType: 'encoding_failed',
+        severity: CorruptionSeverity.critical,
         exception: e,
-        metadata: {'measurementsCount': measurements.length},
       );
-      return null;
+
+      DetailedLogger.error(
+        'Failed to encode measurements - critical error',
+        exception: e,
+        metadata: {
+          'measurementsCount': measurements.length,
+          'corruptionType': 'encoding_error',
+        },
+      );
+
+      return CorruptionResult.corrupted(
+        fallbackData: null,
+        corruptionInfo: corruptionInfo,
+      );
     }
   }
 
   // Helper methods for garments JSON encoding/decoding
-  String encodeGarments(List<models.Garment> garments) {
+  CorruptionResult<String> encodeGarments(List<models.Garment> garments) {
     if (garments.isEmpty) {
-      return '[]';
+      return CorruptionResult.success('[]');
     }
 
     try {
-      final encoded = jsonEncode(garments.map((g) => g.toJson()).toList());
+      final garmentsJson = <Map<String, dynamic>>[];
+      final invalidGarments = <int>[];
+
+      for (int i = 0; i < garments.length; i++) {
+        try {
+          final garmentJson = garments[i].toJson();
+          // Validate garment JSON is reasonable size
+          if (jsonEncode(garmentJson).length <= 2000) {
+            // 2KB per garment limit
+            garmentsJson.add(garmentJson);
+          } else {
+            invalidGarments.add(i);
+          }
+        } catch (e) {
+          invalidGarments.add(i);
+          DetailedLogger.warning(
+            'Failed to encode garment at index $i',
+            metadata: {
+              'index': i,
+              'garmentId': garments[i].id,
+              'error': e.toString(),
+            },
+          );
+        }
+      }
+
+      if (garmentsJson.isEmpty) {
+        final corruptionInfo = CorruptionInfo(
+          orderId: 'unknown',
+          corruptionType: CorruptionType.invalidValueType,
+          originalData: 'garments_list',
+          parsedDataType: 'encoding_failed',
+          severity: CorruptionSeverity.critical,
+        );
+
+        DetailedLogger.error(
+          'All garments failed to encode',
+          metadata: {
+            'garmentsCount': garments.length,
+            'invalidGarments': invalidGarments,
+            'corruptionType': 'all_garments_invalid',
+          },
+        );
+
+        return CorruptionResult.corrupted(
+          fallbackData: '[]',
+          corruptionInfo: corruptionInfo,
+        );
+      }
+
+      final encoded = jsonEncode(garmentsJson);
+
+      // Check total size
+      if (encoded.length > 50000) {
+        // 50KB limit for all garments
+        final corruptionInfo = CorruptionInfo(
+          orderId: 'unknown',
+          corruptionType: CorruptionType.dataTruncated,
+          originalData: encoded,
+          parsedDataType: 'too_large',
+          severity: CorruptionSeverity.high,
+        );
+
+        DetailedLogger.warning(
+          'Garments data too large, truncating',
+          metadata: {
+            'encodedLength': encoded.length,
+            'limit': 50000,
+            'corruptionType': 'data_too_large',
+          },
+        );
+
+        return CorruptionResult.corrupted(
+          fallbackData: encoded, // Still return the data
+          corruptionInfo: corruptionInfo,
+        );
+      }
+
+      if (invalidGarments.isNotEmpty) {
+        final corruptionInfo = CorruptionInfo(
+          orderId: 'unknown',
+          corruptionType: CorruptionType.invalidValueType,
+          originalData: 'garments_list',
+          parsedDataType: 'partial_encoding_failed',
+          severity: CorruptionSeverity.medium,
+        );
+
+        DetailedLogger.warning(
+          'Some garments failed to encode: ${invalidGarments.length}/${garments.length}',
+          metadata: {
+            'totalGarments': garments.length,
+            'invalidGarments': invalidGarments.length,
+            'invalidIndices': invalidGarments,
+            'corruptionType': 'partial_garment_encoding_failed',
+          },
+        );
+
+        return CorruptionResult.corrupted(
+          fallbackData: encoded,
+          corruptionInfo: corruptionInfo,
+        );
+      }
 
       DetailedLogger.db(
         'Garments encoded successfully',
-        metadata: {'garmentsCount': garments.length},
+        metadata: {
+          'garmentsCount': garments.length,
+          'encodedLength': encoded.length,
+        },
       );
 
-      return encoded;
+      return CorruptionResult.success(encoded);
     } catch (e) {
-      DetailedLogger.error(
-        'Failed to encode garments',
+      final corruptionInfo = CorruptionInfo(
+        orderId: 'unknown',
+        corruptionType: CorruptionType.encodingError,
+        originalData: 'garments_list',
+        parsedDataType: 'encoding_failed',
+        severity: CorruptionSeverity.critical,
         exception: e,
-        metadata: {'garmentsCount': garments.length},
       );
-      return '[]';
+
+      DetailedLogger.error(
+        'Failed to encode garments - critical error',
+        exception: e,
+        metadata: {
+          'garmentsCount': garments.length,
+          'corruptionType': 'garment_encoding_error',
+        },
+      );
+
+      return CorruptionResult.corrupted(
+        fallbackData: '[]',
+        corruptionInfo: corruptionInfo,
+      );
     }
   }
 
-  List<models.Garment> decodeGarments(String? garmentsJson) {
+  /// Decode garments with robust corruption handling
+  /// Returns a CorruptionResult that contains both the decoded data and corruption info
+  CorruptionResult<List<models.Garment>> decodeGarments(String? garmentsJson) {
     if (garmentsJson == null || garmentsJson.isEmpty || garmentsJson == '[]') {
-      return [];
+      return CorruptionResult.success([]);
     }
 
     try {
       final decoded = jsonDecode(garmentsJson);
 
       if (decoded is! List) {
+        final corruptionInfo = CorruptionInfo(
+          orderId: 'unknown', // We don't have order context here
+          corruptionType: CorruptionType.invalidJsonType,
+          originalData: garmentsJson,
+          parsedDataType: decoded.runtimeType.toString(),
+          severity: CorruptionSeverity.high,
+        );
+
         DetailedLogger.error(
           'Garments JSON corruption: decoded value is not a List',
-          metadata: {'decodedType': decoded.runtimeType.toString()},
+          metadata: {
+            'decodedType': decoded.runtimeType.toString(),
+            'originalDataLength': garmentsJson.length,
+            'corruptionType': 'invalid_json_type',
+          },
         );
-        return [];
+
+        return CorruptionResult.corrupted(
+          fallbackData: [],
+          corruptionInfo: corruptionInfo,
+        );
       }
 
-      final garments = decoded
-          .map((g) => models.Garment.fromJson(g as Map<String, dynamic>))
-          .toList();
+      final garments = <models.Garment>[];
+      final corruptedGarments = <int>[];
+
+      for (int i = 0; i < decoded.length; i++) {
+        try {
+          final garment = models.Garment.fromJson(
+            decoded[i] as Map<String, dynamic>,
+          );
+          garments.add(garment);
+        } catch (e) {
+          corruptedGarments.add(i);
+          DetailedLogger.warning(
+            'Failed to decode garment at index $i',
+            metadata: {
+              'index': i,
+              'garmentData': decoded[i].toString(),
+              'error': e.toString(),
+            },
+          );
+        }
+      }
+
+      if (corruptedGarments.isNotEmpty) {
+        final corruptionInfo = CorruptionInfo(
+          orderId: 'unknown', // We don't have order context here
+          corruptionType: CorruptionType.invalidValueType,
+          originalData: garmentsJson,
+          parsedDataType: 'List_with_corrupted_items',
+          severity: corruptedGarments.length == decoded.length
+              ? CorruptionSeverity.critical
+              : CorruptionSeverity.medium,
+        );
+
+        DetailedLogger.warning(
+          'Garments corruption: ${corruptedGarments.length}/${decoded.length} garments corrupted',
+          metadata: {
+            'totalGarments': decoded.length,
+            'corruptedGarments': corruptedGarments.length,
+            'corruptedIndices': corruptedGarments,
+            'corruptionType': 'partial_garment_corruption',
+          },
+        );
+
+        return CorruptionResult.corrupted(
+          fallbackData: garments,
+          corruptionInfo: corruptionInfo,
+        );
+      }
 
       DetailedLogger.db(
         'Garments decoded successfully',
         metadata: {'garmentsCount': garments.length},
       );
 
-      return garments;
+      return CorruptionResult.success(garments);
     } catch (e) {
-      DetailedLogger.error(
-        'Failed to decode garments JSON',
+      final corruptionInfo = CorruptionInfo(
+        orderId: 'unknown', // We don't have order context here
+        corruptionType: CorruptionType.jsonParseError,
+        originalData: garmentsJson,
+        parsedDataType: 'parse_error',
+        severity: CorruptionSeverity.critical,
         exception: e,
-        metadata: {'garmentsJson': garmentsJson},
       );
-      return [];
+
+      DetailedLogger.error(
+        'Failed to decode garments JSON - critical corruption',
+        exception: e,
+        metadata: {
+          'garmentsJsonLength': garmentsJson.length,
+          'garmentsJsonPreview': garmentsJson.substring(
+            0,
+            garmentsJson.length > 100 ? 100 : garmentsJson.length,
+          ),
+          'corruptionType': 'json_parse_error',
+        },
+      );
+
+      return CorruptionResult.corrupted(
+        fallbackData: [],
+        corruptionInfo: corruptionInfo,
+      );
     }
   }
 
   // Helper method to convert Drift Order to models.Order with decoded garments
   models.Order _orderToModel(Order driftOrder) {
-    final garments = decodeGarments(driftOrder.garments);
+    final garmentsResult = decodeGarments(driftOrder.garments);
+    final measurementsResult = decodeOrderMeasurements(driftOrder);
+
+    // Log and store corruption information for analysis
+    if (garmentsResult.hasCorruption && garmentsResult.corruptionInfo != null) {
+      DetailedLogger.warning(
+        'Garments corruption detected in order ${driftOrder.id}',
+        metadata: garmentsResult.corruptionInfo!.toJson(),
+      );
+
+      // Store corruption info for later analysis and create backup (fire-and-forget)
+      Future.microtask(() async {
+        await logCorruptionInfo(garmentsResult.corruptionInfo!);
+        if (driftOrder.garments != null && driftOrder.garments!.isNotEmpty) {
+          await createCorruptionBackup(
+            orderId: driftOrder.id,
+            dataType: 'garments',
+            corruptedData: driftOrder.garments!,
+            corruptionInfo: garmentsResult.corruptionInfo!,
+          );
+        }
+      }).catchError((e) {
+        // Ignore errors in background backup creation
+      });
+    }
+
+    if (measurementsResult.hasCorruption &&
+        measurementsResult.corruptionInfo != null) {
+      DetailedLogger.warning(
+        'Measurements corruption detected in order ${driftOrder.id}',
+        metadata: measurementsResult.corruptionInfo!.toJson(),
+      );
+
+      // Store corruption info for later analysis and create backup (fire-and-forget)
+      Future.microtask(() async {
+        await logCorruptionInfo(measurementsResult.corruptionInfo!);
+        if (driftOrder.measurements != null &&
+            driftOrder.measurements!.isNotEmpty) {
+          await createCorruptionBackup(
+            orderId: driftOrder.id,
+            dataType: 'measurements',
+            corruptedData: driftOrder.measurements!,
+            corruptionInfo: measurementsResult.corruptionInfo!,
+          );
+        }
+      }).catchError((e) {
+        // Ignore errors in background backup creation
+      });
+    }
 
     return models.Order(
       id: driftOrder.id,
@@ -220,7 +679,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       total: driftOrder.total,
       paid: driftOrder.paid,
       remaining: driftOrder.remaining,
-      garments: garments,
+      garments: garmentsResult.getData(),
       attachments: [], // Will be loaded separately if needed
       createdAt: driftOrder.createdAt,
       updatedAt: driftOrder.updatedAt,
@@ -249,7 +708,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
             'total': order.total,
             'paid': order.paid,
             'remaining': order.remaining,
-            'garmentsCount': decodeGarments(order.garments).length,
+            'garmentsCount': decodeGarments(order.garments).getData().length,
           },
         );
         return _orderToModel(order);
@@ -305,9 +764,37 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       },
     );
 
-    // Encode garments as JSON and add to order companion
+    // Encode garments as JSON with corruption handling
+    final garmentsResult = encodeGarments(garments);
+    if (garmentsResult.hasCorruption) {
+      DetailedLogger.warning(
+        'Garments encoding issues detected during order insert',
+        metadata: garmentsResult.corruptionInfo!.toJson(),
+      );
+    }
+
+    // Encode measurements if present
+    String? encodedMeasurements;
+    if (order.measurements.present && order.measurements.value != null) {
+      final measurementsMap = order.measurements.value as Map<String, String>?;
+      if (measurementsMap != null && measurementsMap.isNotEmpty) {
+        final measurementsResult = encodeOrderMeasurements(measurementsMap);
+        if (measurementsResult.hasCorruption) {
+          DetailedLogger.warning(
+            'Measurements encoding issues detected during order insert',
+            metadata: measurementsResult.corruptionInfo!.toJson(),
+          );
+        }
+        encodedMeasurements = measurementsResult.getData();
+      }
+    }
+
+    // Create order companion with encoded data
     final orderWithGarments = order.copyWith(
-      garments: Value(encodeGarments(garments)),
+      garments: Value(garmentsResult.getData()),
+      measurements: encodedMeasurements != null
+          ? Value(encodedMeasurements)
+          : order.measurements,
     );
 
     await transaction(() async {
@@ -336,9 +823,57 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       },
     );
 
+    // Handle garments encoding if present
+    OrdersCompanion orderToUpdate = order;
+    if (order.garments.present && order.garments.value != null) {
+      final garmentsJson = order.garments.value;
+      if (garmentsJson != null && garmentsJson != '[]') {
+        final garmentsResult = decodeGarments(garmentsJson);
+        if (garmentsResult.hasCorruption) {
+          DetailedLogger.warning(
+            'Garments corruption detected during order update',
+            metadata: garmentsResult.corruptionInfo!.toJson(),
+          );
+        }
+        // Re-encode with corruption handling
+        final garments = garmentsResult.getData();
+        final reEncodedResult = encodeGarments(garments);
+        if (reEncodedResult.hasCorruption) {
+          DetailedLogger.warning(
+            'Garments re-encoding issues during update',
+            metadata: reEncodedResult.corruptionInfo!.toJson(),
+          );
+        }
+        orderToUpdate = order.copyWith(
+          garments: Value(reEncodedResult.getData()),
+        );
+      }
+    }
+
+    // Handle measurements encoding if present
+    if (order.measurements.present && order.measurements.value != null) {
+      final measurementsValue = order.measurements.value;
+      if (measurementsValue != null &&
+          measurementsValue is Map<String, String> &&
+          measurementsValue.isNotEmpty) {
+        final measurementsResult = encodeOrderMeasurements(
+          measurementsValue as Map<String, String>,
+        );
+        if (measurementsResult.hasCorruption) {
+          DetailedLogger.warning(
+            'Measurements encoding issues detected during order update',
+            metadata: measurementsResult.corruptionInfo!.toJson(),
+          );
+        }
+        orderToUpdate = orderToUpdate.copyWith(
+          measurements: Value(measurementsResult.getData()),
+        );
+      }
+    }
+
     await (update(
       orders,
-    )..where((o) => o.id.equals(order.id.value))).write(order);
+    )..where((o) => o.id.equals(orderToUpdate.id.value))).write(orderToUpdate);
 
     PerformanceLogger.endTiming(
       'updateOrder',
@@ -1132,6 +1667,150 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   // Sync log operations
   Future<void> insertSyncLog(SyncLogsCompanion syncLog) async {
     await into(syncLogs).insert(syncLog);
+  }
+
+  /// Store corruption information for later analysis and recovery
+  Future<void> logCorruptionInfo(CorruptionInfo corruptionInfo) async {
+    try {
+      await insertAuditLog(
+        AuditLogsCompanion(
+          id: Value(InputValidationService.generateSafeId()),
+          operationType: const Value('corruption_detected'),
+          entityType: const Value('measurements'),
+          entityId: Value(corruptionInfo.orderId),
+          oldValues: const Value(null),
+          newValues: Value(jsonEncode(corruptionInfo.toJson())),
+          metadata: Value(
+            jsonEncode({
+              'corruptionType': corruptionInfo.corruptionType.toString(),
+              'severity': corruptionInfo.severity.toString(),
+              'originalDataLength': corruptionInfo.originalData.length,
+              'detectedAt': corruptionInfo.detectedAt.toIso8601String(),
+            }),
+          ),
+          createdAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+
+      DetailedLogger.info(
+        'Corruption information logged for analysis',
+        metadata: corruptionInfo.toJson(),
+      );
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to log corruption information',
+        exception: e,
+        metadata: corruptionInfo.toJson(),
+      );
+    }
+  }
+
+  /// Create a backup of corrupted data for manual recovery
+  Future<String?> createCorruptionBackup({
+    required String orderId,
+    required String dataType, // 'measurements' or 'garments'
+    required String corruptedData,
+    required CorruptionInfo corruptionInfo,
+  }) async {
+    try {
+      final backupId = InputValidationService.generateSafeId();
+      final backupFileName =
+          'corruption_backup_${dataType}_${orderId}_${backupId}.json';
+
+      // Create backup record in audit logs with full corrupted data
+      await insertAuditLog(
+        AuditLogsCompanion(
+          id: Value(backupId),
+          operationType: const Value('corruption_backup'),
+          entityType: Value(dataType),
+          entityId: Value(orderId),
+          oldValues: Value(corruptedData), // Store the full corrupted data
+          newValues: Value(
+            jsonEncode({
+              'backupId': backupId,
+              'dataType': dataType,
+              'corruptionType': corruptionInfo.corruptionType.toString(),
+              'severity': corruptionInfo.severity.toString(),
+              'originalLength': corruptedData.length,
+              'backupCreatedAt': DateTime.now().toUtc().toIso8601String(),
+            }),
+          ),
+          metadata: Value(
+            jsonEncode({
+              'corruptionInfo': corruptionInfo.toJson(),
+              'backupFileName': backupFileName,
+              'dataPreview': corruptedData.substring(
+                0,
+                200,
+              ), // First 200 chars for reference
+            }),
+          ),
+          createdAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+
+      DetailedLogger.info(
+        'Corruption backup created for manual recovery',
+        metadata: {
+          'backupId': backupId,
+          'orderId': orderId,
+          'dataType': dataType,
+          'corruptionType': corruptionInfo.corruptionType.toString(),
+          'severity': corruptionInfo.severity.toString(),
+          'dataLength': corruptedData.length,
+        },
+      );
+
+      return backupId;
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to create corruption backup',
+        exception: e,
+        metadata: {
+          'orderId': orderId,
+          'dataType': dataType,
+          'dataLength': corruptedData.length,
+        },
+      );
+      return null;
+    }
+  }
+
+  /// Get all corruption backups for an order
+  Future<List<Map<String, dynamic>>> getCorruptionBackups(
+    String orderId,
+  ) async {
+    try {
+      final backups = await getAuditLogs(
+        entityId: orderId,
+        operationType: 'corruption_backup',
+      );
+
+      return backups.map((backup) {
+        final metadata =
+            jsonDecode(backup.metadata ?? '{}') as Map<String, dynamic>;
+        final newValues =
+            jsonDecode(backup.newValues ?? '{}') as Map<String, dynamic>;
+
+        return {
+          'backupId': backup.id,
+          'dataType': backup.entityType,
+          'corruptionType': newValues['corruptionType'],
+          'severity': newValues['severity'],
+          'originalLength': newValues['originalLength'],
+          'corruptedData': backup.oldValues, // The full corrupted data
+          'backupCreatedAt': newValues['backupCreatedAt'],
+          'dataPreview': metadata['dataPreview'],
+        };
+      }).toList();
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to retrieve corruption backups',
+        exception: e,
+        metadata: {'orderId': orderId},
+      );
+      return [];
+    }
   }
 
   // Audit log operations

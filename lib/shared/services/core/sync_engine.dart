@@ -317,9 +317,29 @@ class SyncEngine {
       );
 
       if (local == null) {
-        ordersToInsert.add(companion);
+        // Validate remote data before inserting
+        if (await _validateRemoteOrderData(r)) {
+          ordersToInsert.add(companion);
+        } else {
+          await _log(
+            status: 'remote_data_invalid',
+            message: 'Skipping insert due to invalid remote data',
+            orderId: localId,
+            metadata: {'remoteId': remoteId, 'validationFailed': true},
+          );
+        }
       } else if (_conflict.prefersRemote(remoteUpdatedAt, local.updatedAt)) {
-        ordersToUpdate.add(companion);
+        // Validate remote data before updating
+        if (await _validateRemoteOrderData(r)) {
+          ordersToUpdate.add(companion);
+        } else {
+          await _log(
+            status: 'remote_data_invalid',
+            message: 'Skipping update due to invalid remote data',
+            orderId: localId,
+            metadata: {'remoteId': remoteId, 'validationFailed': true},
+          );
+        }
       }
 
       appliedCount++;
@@ -634,6 +654,161 @@ class SyncEngine {
         .select('id')
         .maybeSingle()
         .timeout(const Duration(seconds: 2));
+  }
+
+  /// Validate remote order data before applying it locally
+  Future<bool> _validateRemoteOrderData(Map<String, dynamic> record) async {
+    try {
+      // Basic field validation
+      final requiredFields = [
+        'id',
+        'order_number',
+        'customer_name',
+        'phone',
+        'order_received_at',
+        'delivery_date',
+        'created_at',
+        'updated_at',
+      ];
+
+      for (final field in requiredFields) {
+        if (!record.containsKey(field) || record[field] == null) {
+          await _log(
+            status: 'validation_failed',
+            message: 'Missing required field: $field',
+            metadata: {'field': field, 'recordKeys': record.keys.toList()},
+          );
+          return false;
+        }
+      }
+
+      // Validate measurements JSON if present
+      final measurements = record['measurements'];
+      if (measurements != null) {
+        if (measurements is String &&
+            measurements.isNotEmpty &&
+            measurements != '{}') {
+          try {
+            final decoded = jsonDecode(measurements);
+            if (decoded is! Map) {
+              await _log(
+                status: 'validation_failed',
+                message: 'Invalid measurements format: not a Map',
+                metadata: {'measurementsType': decoded.runtimeType.toString()},
+              );
+              return false;
+            }
+
+            // Check for reasonable size
+            final encodedSize = jsonEncode(decoded).length;
+            if (encodedSize > 10000) {
+              // 10KB limit
+              await _log(
+                status: 'validation_failed',
+                message: 'Measurements too large: ${encodedSize} bytes',
+                metadata: {'size': encodedSize, 'limit': 10000},
+              );
+              return false;
+            }
+          } catch (e) {
+            await _log(
+              status: 'validation_failed',
+              message: 'Invalid measurements JSON: $e',
+              metadata: {'measurements': measurements.substring(0, 100)},
+            );
+            return false;
+          }
+        }
+      }
+
+      // Validate garments JSON if present
+      final garments = record['garments'];
+      if (garments != null) {
+        if (garments is String && garments.isNotEmpty && garments != '[]') {
+          try {
+            final decoded = jsonDecode(garments);
+            if (decoded is! List) {
+              await _log(
+                status: 'validation_failed',
+                message: 'Invalid garments format: not a List',
+                metadata: {'garmentsType': decoded.runtimeType.toString()},
+              );
+              return false;
+            }
+
+            // Check for reasonable size and count
+            if (decoded.length > 50) {
+              // Max 50 garments per order
+              await _log(
+                status: 'validation_failed',
+                message: 'Too many garments: ${decoded.length}',
+                metadata: {'garmentCount': decoded.length, 'limit': 50},
+              );
+              return false;
+            }
+
+            final encodedSize = garments.length;
+            if (encodedSize > 50000) {
+              // 50KB limit
+              await _log(
+                status: 'validation_failed',
+                message: 'Garments data too large: ${encodedSize} bytes',
+                metadata: {'size': encodedSize, 'limit': 50000},
+              );
+              return false;
+            }
+          } catch (e) {
+            await _log(
+              status: 'validation_failed',
+              message: 'Invalid garments JSON: $e',
+              metadata: {'garments': garments.substring(0, 100)},
+            );
+            return false;
+          }
+        }
+      }
+
+      // Validate numeric fields
+      final total = record['total'];
+      final paid = record['paid'];
+      final remaining = record['remaining'];
+
+      if (total != null && total is! num) {
+        await _log(
+          status: 'validation_failed',
+          message: 'Invalid total format: ${total.runtimeType}',
+          metadata: {'total': total},
+        );
+        return false;
+      }
+
+      if (paid != null && paid is! num) {
+        await _log(
+          status: 'validation_failed',
+          message: 'Invalid paid format: ${paid.runtimeType}',
+          metadata: {'paid': paid},
+        );
+        return false;
+      }
+
+      if (remaining != null && remaining is! num) {
+        await _log(
+          status: 'validation_failed',
+          message: 'Invalid remaining format: ${remaining.runtimeType}',
+          metadata: {'remaining': remaining},
+        );
+        return false;
+      }
+
+      return true;
+    } catch (e) {
+      await _log(
+        status: 'validation_error',
+        message: 'Error during remote data validation: $e',
+        metadata: {'exception': e.toString()},
+      );
+      return false;
+    }
   }
 
   // Garments sync removed - garments are stored as JSON in orders table

@@ -706,7 +706,8 @@ class OrderCardWidget extends ConsumerWidget {
           .toList();
       final orderMeasurements = ref
           .read(ordersDaoProvider)
-          .decodeOrderMeasurements(dbOrder);
+          .decodeOrderMeasurements(dbOrder)
+          .getData();
 
       final orderDetail = OrderDetail.fromDatabaseOrder(
         orderWithGarments,

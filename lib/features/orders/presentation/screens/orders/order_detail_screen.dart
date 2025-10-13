@@ -114,7 +114,8 @@ class OrderDetailScreen extends HookConsumerWidget {
   ) {
     final measurements = ref
         .read(ordersDaoProvider)
-        .decodeOrderMeasurements(order);
+        .decodeOrderMeasurements(order)
+        .getData();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
@@ -1412,7 +1413,8 @@ class OrderDetailScreen extends HookConsumerWidget {
 
       final orderMeasurements = ref
           .read(ordersDaoProvider)
-          .decodeOrderMeasurements(orderToUse);
+          .decodeOrderMeasurements(orderToUse)
+          .getData();
 
       final orderDetail = OrderDetail.fromDatabaseOrder(
         orderToUse,
@@ -1669,7 +1671,8 @@ class OrderDetailScreen extends HookConsumerWidget {
       // Create OrderDetail with Business Info from Settings
       final orderMeasurements = ref
           .read(ordersDaoProvider)
-          .decodeOrderMeasurements(dbOrder);
+          .decodeOrderMeasurements(dbOrder)
+          .getData();
 
       final orderDetail = OrderDetail.fromDatabaseOrder(
         orderWithGarments,

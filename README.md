@@ -1,10 +1,26 @@
 # DulhaHouse Order Management System
 
-**Version**: 1.1.4+6  
-**Build Date**: October 13, 2025  
+**Version**: 1.1.5+7  
+**Build Date**: January 13, 2025  
 **Platform**: Flutter (Multi-platform)
 
 A production-ready, offline-first order management system for businesses with comprehensive analytics, real-time synchronization, and complete print settings configuration.
+
+---
+
+## 🆕 What's New in v1.1.5
+
+### 🔧 Critical Measurements Sync Fixes
+- **Fixed data synchronization issues** - Resolved JSONB vs TEXT type mismatch between local and remote databases
+- **Eliminated data corruption** - Fixed double-encoded JSON data in existing orders
+- **Standardized sync handling** - Unified measurements processing across all sync services
+- **Enhanced data integrity** - Added comprehensive validation and automatic cleanup
+- **Database migration script** - Safe migration with view dependency handling
+
+### 🗄️ Database Improvements
+- **Schema alignment** - Converted Supabase measurements column from JSONB to TEXT
+- **Data recovery** - Automatic cleanup of corrupted measurements during migration
+- **View dependencies** - Proper handling of database views during schema updates
 
 ---
 
@@ -404,11 +420,18 @@ See our [project board](#) for detailed roadmap.
 
 ## 📅 Version History
 
+- **v1.1.5** (2025-01-13) - Measurements Data Sync Bug Fixes
+- **v1.1.4** (2025-01-13) - Performance & Print System Fixes
+- **v1.1.3** (2025-01-12) - Print Settings Configuration
+- **v1.1.2** (2025-01-12) - Job Sheet Printing Fixes
 - **v1.1.1** (2025-10-12) - UI Label Improvements & Currency Update
 - **v1.1.0** (2025-10-12) - Analytics Dashboard & Performance Optimizations
 - **v1.0.0** (2024-01-15) - Initial Release
 
 See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
+
+### 📋 Recent Bug Fixes
+- **[Measurements Sync Fix v1.1.5](docs/measurements-sync-fix-v1.1.5.md)** - Comprehensive documentation of critical measurements data synchronization fixes
 
 ---
 

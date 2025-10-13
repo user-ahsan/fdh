@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:uuid/uuid.dart';
@@ -424,7 +425,9 @@ class SyncService {
         'delivery_date': order.deliveryDate.toIso8601String().split('T')[0],
         'status': order.status,
         'notes': order.notes,
-        'measurements': order.measurements,
+        'measurements': order.measurements != null
+            ? jsonDecode(order.measurements!)
+            : null,
         'total': cappedTotal,
         'paid': cappedPaid,
         'remaining': cappedRemaining,

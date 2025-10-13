@@ -150,6 +150,22 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   CorruptionResult<Map<String, String>> decodeOrderMeasurements(Order order) {
     final measurements = order.measurements;
 
+    DetailedLogger.db(
+      'decodeOrderMeasurements called',
+      metadata: {
+        'orderId': order.id,
+        'measurementsLength': measurements?.length ?? 0,
+        'measurementsIsNull': measurements == null,
+        'measurementsIsEmpty': measurements?.isEmpty ?? true,
+        'measurementsPreview':
+            measurements?.substring(
+              0,
+              measurements.length > 200 ? 200 : measurements.length,
+            ) ??
+            'null',
+      },
+    );
+
     if (measurements == null || measurements.isEmpty) {
       DetailedLogger.db(
         'No measurements found for order',
@@ -776,7 +792,37 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     // Encode measurements if present
     String? encodedMeasurements;
     if (order.measurements.present && order.measurements.value != null) {
-      final measurementsMap = order.measurements.value as Map<String, String>?;
+      final measurementsValue = order.measurements.value;
+
+      // Handle both String (JSON) and Map<String, String> types
+      Map<String, String>? measurementsMap;
+      if (measurementsValue is String && measurementsValue.isNotEmpty) {
+        // Decode JSON string to Map
+        try {
+          final decoded = jsonDecode(measurementsValue);
+          if (decoded is Map) {
+            measurementsMap = Map<String, String>.from(decoded);
+          }
+        } catch (e) {
+          DetailedLogger.error(
+            'Failed to decode measurements JSON during insert',
+            exception: e,
+            metadata: {'measurementsValue': measurementsValue},
+          );
+        }
+      } else if (measurementsValue != null) {
+        // measurementsValue is a Map (either Map<String, String> or generic Map)
+        try {
+          measurementsMap = Map<String, String>.from(measurementsValue as Map);
+        } catch (e) {
+          DetailedLogger.error(
+            'Failed to convert measurements to Map<String, String>',
+            exception: e,
+            metadata: {'measurementsValueType': measurementsValue.runtimeType},
+          );
+        }
+      }
+
       if (measurementsMap != null && measurementsMap.isNotEmpty) {
         final measurementsResult = encodeOrderMeasurements(measurementsMap);
         if (measurementsResult.hasCorruption) {
@@ -853,12 +899,38 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     // Handle measurements encoding if present
     if (order.measurements.present && order.measurements.value != null) {
       final measurementsValue = order.measurements.value;
-      if (measurementsValue != null &&
-          measurementsValue is Map<String, String> &&
-          measurementsValue.isNotEmpty) {
-        final measurementsResult = encodeOrderMeasurements(
-          measurementsValue as Map<String, String>,
-        );
+
+      // Handle both String (JSON) and Map<String, String> types
+      Map<String, String>? measurementsMap;
+      if (measurementsValue is String && measurementsValue.isNotEmpty) {
+        // Decode JSON string to Map
+        try {
+          final decoded = jsonDecode(measurementsValue);
+          if (decoded is Map) {
+            measurementsMap = Map<String, String>.from(decoded);
+          }
+        } catch (e) {
+          DetailedLogger.error(
+            'Failed to decode measurements JSON during update',
+            exception: e,
+            metadata: {'measurementsValue': measurementsValue},
+          );
+        }
+      } else if (measurementsValue != null) {
+        // measurementsValue is a Map (either Map<String, String> or generic Map)
+        try {
+          measurementsMap = Map<String, String>.from(measurementsValue as Map);
+        } catch (e) {
+          DetailedLogger.error(
+            'Failed to convert measurements to Map<String, String>',
+            exception: e,
+            metadata: {'measurementsValueType': measurementsValue.runtimeType},
+          );
+        }
+      }
+
+      if (measurementsMap != null && measurementsMap.isNotEmpty) {
+        final measurementsResult = encodeOrderMeasurements(measurementsMap);
         if (measurementsResult.hasCorruption) {
           DetailedLogger.warning(
             'Measurements encoding issues detected during order update',
@@ -1317,6 +1389,15 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
             'total': order.total,
             'paid': order.paid,
             'remaining': order.remaining,
+            'measurementsLength': order.measurements?.length ?? 0,
+            'measurementsPreview':
+                order.measurements?.substring(
+                  0,
+                  order.measurements!.length > 100
+                      ? 100
+                      : order.measurements!.length,
+                ) ??
+                'null',
           },
         );
       }

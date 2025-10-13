@@ -304,7 +304,7 @@ class SyncEngine {
               ? (r['measurements'] is String
                     ? r['measurements'] as String
                     : jsonEncode(r['measurements']))
-              : '{}',
+              : null,
         ), // Add order-level measurements
         total: Value(_asDouble(r['total'])),
         paid: Value(_asDouble(r['paid'])),

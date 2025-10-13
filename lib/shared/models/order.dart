@@ -1,5 +1,33 @@
+import 'dart:convert';
 import 'package:uuid/uuid.dart';
 import 'garment_type.dart';
+
+Map<String, String> _parseMeasurements(dynamic measurements) {
+  if (measurements == null) {
+    return {};
+  }
+
+  if (measurements is Map<String, String>) {
+    return measurements;
+  }
+
+  if (measurements is Map) {
+    return Map<String, String>.from(measurements);
+  }
+
+  if (measurements is String && measurements.isNotEmpty) {
+    try {
+      final decoded = jsonDecode(measurements);
+      if (decoded is Map) {
+        return Map<String, String>.from(decoded);
+      }
+    } catch (e) {
+      // If JSON decoding fails, return empty map
+    }
+  }
+
+  return {};
+}
 
 class Order {
   final String id;
@@ -299,9 +327,7 @@ class Garment {
           : GarmentType.other,
       quantity: json['quantity'] as int? ?? 1,
       rate: (json['rate'] as num?)?.toDouble() ?? 0.0,
-      measurements: Map<String, String>.from(
-        json['measurements'] as Map? ?? {},
-      ),
+      measurements: _parseMeasurements(json['measurements']),
       notes: json['notes'] as String?,
     );
   }

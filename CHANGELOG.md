@@ -5,6 +5,51 @@ All notable changes to the DulhaHouse Order Management application will be docum
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.5] - 2025-01-13
+
+### Fixed
+
+#### 🔧 Measurements Data Sync
+- **Critical Measurements Sync Bug**: Fixed major data synchronization issues with measurements fields
+  - Resolved JSONB vs TEXT type mismatch between local SQLite and Supabase database
+  - Fixed double-encoded JSON data corruption in existing orders
+  - Standardized measurements handling across all sync services (sync_service.dart, sync_engine.dart, realtime_sync_service.dart)
+  - Corrected inconsistent null vs empty object handling in sync payloads
+- **Data Integrity Improvements**:
+  - Enhanced measurements encoding/decoding with robust error handling
+  - Added comprehensive data validation during sync operations
+  - Implemented automatic data cleanup for corrupted measurements
+  - Fixed view dependencies that were preventing schema updates
+- **Sync Service Consistency**:
+  - Unified measurements data format across all sync methods
+  - Fixed measurements payload inconsistency (now sends `null` instead of `{}` for empty measurements)
+  - Improved error handling and logging for measurements operations
+
+#### 🗄️ Database Schema Fixes
+- **Supabase Schema Update**: Created migration script to convert measurements column from JSONB to TEXT
+  - Handles existing view dependencies (active_orders, completed_orders)
+  - Safely migrates existing data while preserving all measurements
+  - Cleans up double-encoded JSON data automatically
+  - Includes verification steps to ensure successful migration
+
+### Changed
+
+#### 🔄 Sync Operations
+- **Measurements Sync**: All measurements now sync reliably between local and remote databases
+- **Data Format**: Standardized measurements storage as TEXT with JSON string content
+- **Error Handling**: Enhanced error detection and recovery for measurements data
+
+### Technical Details
+- **Version**: 1.1.5+7
+- **Files Modified**:
+  - `lib/features/sync/data/sync_service.dart` - Fixed measurements payload consistency
+  - `lib/shared/services/core/sync_engine.dart` - Standardized measurements handling
+  - `lib/shared/services/realtime/realtime_sync_service.dart` - Unified measurements processing
+  - `docs/fix-measurements-schema.sql` - Database migration script for schema fix
+- **Database Migration**: Required Supabase schema update to convert measurements column type
+- **Data Recovery**: Automatic cleanup of corrupted measurements data during migration
+- **Backwards Compatibility**: All existing measurements data preserved and restored
+
 ## [1.1.4] - 2025-01-13
 
 ### Fixed
@@ -288,6 +333,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Version History
 
+- **1.1.5** (2025-01-13) - Measurements Data Sync Bug Fixes
 - **1.1.4** (2025-01-13) - Performance & Print System Fixes
 - **1.1.3** (2025-01-12) - Print Settings Configuration
 - **1.1.2** (2025-01-12) - Job Sheet Printing Fixes

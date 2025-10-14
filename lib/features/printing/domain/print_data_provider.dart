@@ -175,14 +175,9 @@ class PrintDataNotifier extends StateNotifier<PrintDataState> {
       }
     }
 
-    // Check if advanced is valid (>= 0 and <= total)
+    // Check if advanced is valid (>= 0)
     if (state.advanced < 0) {
       setError('Advanced amount cannot be negative');
-      return false;
-    }
-
-    if (state.advanced > state.total) {
-      setError('Advanced amount cannot exceed total');
       return false;
     }
 

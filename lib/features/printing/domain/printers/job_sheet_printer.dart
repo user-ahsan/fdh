@@ -94,16 +94,8 @@ class JobSheetPrinter {
 
     final double availableWrapWidth = contentWidth;
 
-    // Collect measurements for estimation
-    final allMeasurements = <String, String>{};
-    if (order.orderMeasurements.isNotEmpty) {
-      allMeasurements.addAll(order.orderMeasurements);
-    }
-    for (final g in order.garments) {
-      if (g.measurements.isNotEmpty) {
-        allMeasurements.addAll(g.measurements);
-      }
-    }
+    // Collect measurements for estimation (order-level only)
+    final allMeasurements = order.orderMeasurements;
 
     double _estimateTopInfo(double sc) {
       // Approximate three lines on left, two on right, with gaps and padding
@@ -188,18 +180,6 @@ class JobSheetPrinter {
     // Combine paper size scale with content fitting scale
     final double finalScale = paperScale * contentFitScale;
 
-    // Calculate content height without notes to determine if notes will fit
-    final double contentWithoutNotesHeight = _calculateContentHeight(
-      order,
-      contentWidth,
-      finalScale,
-      includeNotes: false,
-    );
-
-    final double availableContentHeight = availableHeight - (8 * finalScale);
-    final bool hasSpaceForNotes =
-        contentWithoutNotesHeight < availableContentHeight;
-
     doc.addPage(
       pw.Page(
         pageFormat: pageFormat,
@@ -240,12 +220,8 @@ class JobSheetPrinter {
                             contentWidth,
                             scale: finalScale,
                           ),
-                          if (hasSpaceForNotes) ...[
-                            pw.SizedBox(height: 12 * finalScale),
-                            pw.Expanded(
-                              child: _buildNotesSection(notes, finalScale),
-                            ),
-                          ],
+                          pw.SizedBox(height: 12 * finalScale),
+                          pw.Expanded(child: _buildNotesSection(finalScale)),
                         ],
                       ),
                     ),
@@ -491,14 +467,10 @@ class JobSheetPrinter {
     double availableWidth, {
     double scale = 1.0,
   }) {
-    final allMeasurements = <String, String>{};
-    if (order.orderMeasurements.isNotEmpty) {
-      allMeasurements.addAll(order.orderMeasurements);
-    }
-    for (final garment in order.garments) {
-      if (garment.measurements.isNotEmpty) {
-        allMeasurements.addAll(garment.measurements);
-      }
+    final allMeasurements = order.orderMeasurements;
+
+    if (allMeasurements.isEmpty) {
+      return pw.SizedBox();
     }
 
     // Separate measurements into shirt and trouser categories
@@ -515,8 +487,9 @@ class JobSheetPrinter {
       if (numericValue != null && numericValue == 0) continue;
 
       // Exclude turban and shoe measurements
-      if (key.toLowerCase() == 'turban' || key.toLowerCase() == 'shoe')
+      if (key.toLowerCase() == 'turban' || key.toLowerCase() == 'shoe') {
         continue;
+      }
 
       // Categorize measurements
       if (_isShirtMeasurement(key)) {
@@ -632,135 +605,7 @@ class JobSheetPrinter {
     );
   }
 
-  double _calculateContentHeight(
-    OrderDetail order,
-    double contentWidth,
-    double scale, {
-    bool includeNotes = true,
-  }) {
-    double totalHeight = 0;
-
-    // Header height
-    totalHeight += 100 * scale; // Logo height
-    totalHeight += 12 * scale; // Space after logo
-    totalHeight += 40 * scale; // Order info rows
-    totalHeight += 8 * scale; // Initial spacing
-
-    // Garments section
-    if (order.garments.isNotEmpty) {
-      totalHeight += 20 * scale; // "Garments:" text
-      totalHeight += 6 * scale; // Space after text
-      totalHeight += _estimateGarmentsHeight(order, contentWidth, scale);
-      totalHeight += 12 * scale; // Space after garments
-    }
-
-    // Measurements section
-    final allMeasurements = <String, String>{};
-    if (order.orderMeasurements.isNotEmpty) {
-      allMeasurements.addAll(order.orderMeasurements);
-    }
-    for (final garment in order.garments) {
-      if (garment.measurements.isNotEmpty) {
-        allMeasurements.addAll(garment.measurements);
-      }
-    }
-
-    // Filter measurements
-    final shirtMeasurements = <String, String>{};
-    final trouserMeasurements = <String, String>{};
-
-    for (final entry in allMeasurements.entries) {
-      final key = entry.key;
-      final value = entry.value.trim();
-
-      if (value.isEmpty) continue;
-      final numericValue = double.tryParse(value);
-      if (numericValue != null && numericValue == 0) continue;
-
-      if (key.toLowerCase() == 'turban' || key.toLowerCase() == 'shoe')
-        continue;
-
-      if (_isShirtMeasurement(key)) {
-        shirtMeasurements[key] = value;
-      } else if (_isTrouserMeasurement(key)) {
-        trouserMeasurements[key] = value;
-      }
-    }
-
-    if (shirtMeasurements.isNotEmpty || trouserMeasurements.isNotEmpty) {
-      totalHeight += 20 * scale; // "Measurements:" text
-      totalHeight += 8 * scale; // Space after text
-      totalHeight += _estimateMeasurementsHeight(
-        shirtMeasurements,
-        trouserMeasurements,
-        scale,
-      );
-      totalHeight += 12 * scale; // Space after measurements
-    }
-
-    // Notes section (if included and has content)
-    if (includeNotes && order.notes != null && order.notes!.isNotEmpty) {
-      totalHeight += 20 * scale; // "Notes:" text
-      totalHeight += 6 * scale; // Space after text
-      totalHeight += _estimateNotesHeight(order.notes!, contentWidth, scale);
-    }
-
-    return totalHeight;
-  }
-
-  double _estimateGarmentsHeight(
-    OrderDetail order,
-    double width,
-    double scale,
-  ) {
-    if (order.garments.isEmpty) return 0;
-
-    final double pillWidth = 120 * scale;
-    final double pillHeight = 24 * scale;
-    final double spacing = 8 * scale;
-    final double runSpacing = 6 * scale;
-
-    final int itemsPerRow = ((width - 20 * scale) / (pillWidth + spacing))
-        .floor();
-    if (itemsPerRow <= 0) return pillHeight; // At least one row
-
-    final int rows = ((order.garments.length + itemsPerRow - 1) ~/ itemsPerRow);
-    return rows * (pillHeight + runSpacing) - runSpacing;
-  }
-
-  double _estimateMeasurementsHeight(
-    Map<String, String> shirtMeasurements,
-    Map<String, String> trouserMeasurements,
-    double scale,
-  ) {
-    final double lineHeight = 14 * scale;
-    final double sectionSpacing =
-        20 * scale; // Space between shirt and trouser sections
-
-    final int shirtLines = shirtMeasurements.isNotEmpty
-        ? shirtMeasurements.length + 2
-        : 0; // +2 for title and spacing
-    final int trouserLines = trouserMeasurements.isNotEmpty
-        ? trouserMeasurements.length + 2
-        : 0;
-
-    return (shirtLines + trouserLines) * lineHeight + sectionSpacing;
-  }
-
-  double _estimateNotesHeight(String notes, double width, double scale) {
-    final double fontSize = 12 * scale;
-    final double lineHeight = fontSize * 1.2;
-    final int charsPerLine = (width / (fontSize * 0.6)).floor();
-
-    final int lines = (notes.length / charsPerLine).ceil();
-    return lines * lineHeight;
-  }
-
-  pw.Widget _buildNotesSection(String? notes, double scale) {
-    if (notes == null || notes.isEmpty) {
-      return pw.SizedBox();
-    }
-
+  pw.Widget _buildNotesSection(double scale) {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       mainAxisSize: pw.MainAxisSize.min,
@@ -772,11 +617,7 @@ class JobSheetPrinter {
             fontWeight: pw.FontWeight.bold,
           ),
         ),
-        pw.SizedBox(height: 6 * scale),
-        pw.Container(
-          width: double.infinity,
-          child: pw.Text(notes, style: pw.TextStyle(fontSize: 12 * scale)),
-        ),
+        pw.SizedBox(height: 60 * scale),
       ],
     );
   }

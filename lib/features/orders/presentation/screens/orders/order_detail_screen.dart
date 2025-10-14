@@ -366,19 +366,52 @@ class OrderDetailScreen extends HookConsumerWidget {
   }
 
   Future<void> _handleWhatsApp(BuildContext context, String phone) async {
-    final phoneNumber = phone.replaceAll(RegExp(r'[^\d+]'), '');
-    final Uri whatsappUri = Uri.parse('https://wa.me/$phoneNumber');
+    final phoneNumber = phone.replaceAll(RegExp(r'\D'), '');
+
+    final whatsappUri = Uri.parse('whatsapp://send?phone=$phoneNumber');
+    final whatsappBusinessUri = Uri.parse(
+      'whatsapp://send?phone=$phoneNumber&type=phone_number&app_absent=0',
+    );
+    final webWhatsappUri = Uri.parse('https://wa.me/$phoneNumber');
+
     try {
       if (await canLaunchUrl(whatsappUri)) {
         await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
-      } else {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Cannot open WhatsApp on this device'),
-              backgroundColor: Colors.red,
+        return;
+      }
+
+      if (await canLaunchUrl(whatsappBusinessUri)) {
+        await launchUrl(
+          whatsappBusinessUri,
+          mode: LaunchMode.externalApplication,
+        );
+        return;
+      }
+
+      if (context.mounted) {
+        final useWeb = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('WhatsApp Not Found'),
+            content: const Text(
+              'WhatsApp is not installed on your device.\n\n'
+              'Would you like to open WhatsApp Web in your browser instead?',
             ),
-          );
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Use Web'),
+              ),
+            ],
+          ),
+        );
+
+        if (useWeb == true && context.mounted) {
+          await launchUrl(webWhatsappUri, mode: LaunchMode.platformDefault);
         }
       }
     } catch (e) {

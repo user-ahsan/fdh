@@ -55,10 +55,6 @@ class CreateOrderInput {
       errors.add('Paid amount cannot be negative');
     }
 
-    if (paid > total) {
-      errors.add('Paid amount cannot exceed total amount');
-    }
-
     return errors;
   }
 

@@ -9,15 +9,13 @@ import '../../../../shared/models/order_detail.dart';
 import '../../../../shared/models/order.dart';
 import '../../../../shared/models/garment_type.dart';
 import '../../../../shared/services/orders/order_service.dart';
-import '../../../../shared/services/core/settings_service.dart';
 import '../../../../shared/providers/providers.dart';
 import '../domain/printers/pdf_printer.dart';
 import '../domain/print_data_provider.dart';
-import '../domain/printers/job_sheet_printer.dart';
 
 class EditablePrintPreviewScreen extends HookConsumerWidget {
   final OrderDetail order;
-  final String printType; // 'customer_receipt' or 'tailor_sheet'
+  final String printType; // 'customer_receipt' only
 
   const EditablePrintPreviewScreen({
     super.key,
@@ -248,8 +246,6 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     switch (printType) {
       case 'customer_receipt':
         return 'Customer Receipt Preview';
-      case 'tailor_sheet':
-        return 'Tailor Job Sheet Preview';
       default:
         return 'Print Preview';
     }
@@ -850,38 +846,6 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-
-          // Notes field for job sheet (only for tailor sheets)
-          if (printType == 'tailor_sheet') ...[
-            const Text(
-              'Job Sheet Notes',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-                color: Colors.black,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.grey[50],
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey[300]!),
-              ),
-              child: TextField(
-                controller: notesController,
-                maxLines: 3,
-                onChanged: (value) => {}, // Update notes in real-time if needed
-                decoration: const InputDecoration(
-                  hintText: 'Enter notes for job sheet (optional)',
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                ),
-                style: const TextStyle(fontSize: 14),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -1031,15 +995,6 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
               _createUpdatedOrderDetail(printData),
             );
             break;
-          case 'tailor_sheet':
-            final notesText = notesController.text.trim();
-            pdfBytes = await JobSheetPrinter().generate(
-              _createUpdatedOrderDetail(printData),
-              PdfPrinter.getConfiguredPageFormat(),
-              logoPath: SettingsService.businessLogo,
-              notes: notesText.isEmpty ? null : notesText,
-            );
-            break;
           default:
             throw Exception('Unknown print type: $printType');
         }
@@ -1107,15 +1062,6 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           case 'customer_receipt':
             pdfBytes = await printer.generateCustomerPdf(
               _createUpdatedOrderDetail(printData),
-            );
-            break;
-          case 'tailor_sheet':
-            final notesText = notesController?.text.trim() ?? '';
-            pdfBytes = await JobSheetPrinter().generate(
-              _createUpdatedOrderDetail(printData),
-              PdfPrinter.getConfiguredPageFormat(),
-              logoPath: SettingsService.businessLogo,
-              notes: notesText.isEmpty ? null : notesText,
             );
             break;
           default:
@@ -1257,8 +1203,6 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     switch (printType) {
       case 'customer_receipt':
         return '${sanitizedCustomerName}-${order.orderNumber}-receipt.pdf';
-      case 'tailor_sheet':
-        return '${sanitizedCustomerName}-${order.orderNumber}-jobsheet.pdf';
       default:
         return '${sanitizedCustomerName}-${order.orderNumber}.pdf';
     }

@@ -5,6 +5,78 @@ All notable changes to the DulhaHouse Order Management application will be docum
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.6] - 2025-01-14
+
+### Fixed
+
+#### 📱 WhatsApp Integration Improvements
+- **Phone Number Formatting**: Fixed automatic "+" addition to phone numbers
+  - Changed regex from `r'[^\d+]'` to `r'\D'` to remove all non-digits including "+"
+  - Phone numbers like "03101234567" now stay as-is without modifications
+  - WhatsApp URLs now correctly formatted for Pakistani phone numbers
+- **Enhanced WhatsApp Launch Strategy**: Implemented robust 3-tier fallback system
+  - First tries regular WhatsApp app (`whatsapp://` scheme)
+  - Falls back to WhatsApp Business if regular app not available
+  - Shows clear, user-friendly dialog offering WhatsApp Web as final fallback
+  - Dialog explains "WhatsApp is not installed on your device" with "Use Web" option
+  - Uses `https://wa.me/` for cross-platform web compatibility
+  - Better UX on devices without WhatsApp installed
+
+#### 🖨️ Job Sheet Printing Enhancements
+- **Removed Editable Preview for Job Sheets**: Streamlined printing workflow
+  - Job sheets now print directly without showing preview screen
+  - Removed all tailor_sheet handling from EditablePrintPreviewScreen
+  - Editable preview now only handles customer receipts
+  - Cleaner, faster printing experience for job sheets
+- **Fixed Notes Section**: Changed to blank space for handwritten notes
+  - Notes section now always shows "Notes:" heading with empty space below
+  - Removed automatic printing of order notes content
+  - Provides 60px blank space for tailors to write custom notes by hand
+  - More practical for production environment
+- **Fixed Measurements Display**: Corrected measurements to use order-level only
+  - Removed incorrect garment-level measurement integration
+  - All measurements now properly sourced from order.orderMeasurements
+  - Simplified measurement collection logic
+  - Supports both numeric values (e.g., "36") and text values (e.g., "Slim Fit")
+  - Maintains proper categorization into Shirt and Trouser sections
+
+#### 💰 Payment Validation Updates
+- **Removed Advance Amount Restriction**: Business requirement change
+  - Advance payment can now exceed total amount
+  - Useful for deposits on future orders
+  - Removed validation from create_order_screen.dart
+  - Removed validation from print_data_provider.dart
+  - Removed validation from create_order_use_case.dart
+  - Kept validation that advance cannot be negative
+
+### Changed
+
+#### 📝 Code Quality
+- **Cleaned Up Unused Code**: Removed obsolete functions and imports
+  - Removed unused import: SettingsService from editable_print_preview_screen.dart
+  - Removed unused import: JobSheetPrinter from editable_print_preview_screen.dart
+  - Removed unused methods: _calculateContentHeight, _estimateGarmentsHeight, _estimateMeasurementsHeight, _estimateNotesHeight
+  - Improved code maintainability and reduced bundle size
+
+#### 🔧 Technical Improvements
+- **WhatsApp Integration**: Enhanced error handling and user messaging
+- **Print System**: Simplified job sheet generation flow
+- **Data Flow**: Corrected measurements data source for job sheets
+- **Validation Logic**: Updated to match business requirements
+
+### Technical Details
+- **Version**: 1.1.6+8
+- **Files Modified**:
+  - `lib/features/orders/presentation/widgets/order_card_widget.dart` - WhatsApp fixes
+  - `lib/features/orders/presentation/screens/orders/order_detail_screen.dart` - WhatsApp fixes
+  - `lib/features/printing/presentation/editable_print_preview_screen.dart` - Removed job sheet handling
+  - `lib/features/orders/presentation/screens/orders/create_order_screen.dart` - Removed advance validation
+  - `lib/features/printing/domain/print_data_provider.dart` - Removed advance validation
+  - `lib/shared/use_cases/create_order_use_case.dart` - Removed advance validation
+  - `lib/features/printing/domain/printers/job_sheet_printer.dart` - Fixed notes and measurements
+- **Linter Status**: All changes pass linter validation with zero errors
+- **Backwards Compatibility**: Fully compatible with existing orders and data
+
 ## [1.1.5] - 2025-01-13
 
 ### Fixed
@@ -333,6 +405,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Version History
 
+- **1.1.6** (2025-01-14) - WhatsApp Integration & Job Sheet Printing Enhancements
 - **1.1.5** (2025-01-13) - Measurements Data Sync Bug Fixes
 - **1.1.4** (2025-01-13) - Performance & Print System Fixes
 - **1.1.3** (2025-01-12) - Print Settings Configuration

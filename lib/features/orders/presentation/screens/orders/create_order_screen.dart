@@ -687,19 +687,6 @@ class CreateOrderScreen extends HookConsumerWidget {
       return;
     }
 
-    if (paid > total) {
-      DetailedLogger.ui(
-        'Advance amount exceeds total',
-        metadata: {'paid': paid, 'total': total},
-      );
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Advance amount cannot be greater than total amount'),
-        ),
-      );
-      return;
-    }
-
     isLoading.value = true;
 
     try {

@@ -187,17 +187,17 @@ class SyncEngine {
       final results = await _sp
           .from('orders')
           .select(
-            'id, local_id, order_number, customer_name, phone, address, order_received_at, delivery_date, status, notes, total, paid, remaining, created_at, updated_at, deleted',
+            'id, local_id, order_number, customer_name, phone, address, order_received_at, delivery_date, status, notes, measurements, garments, total, paid, remaining, created_at, updated_at, deleted',
           )
           .eq('owner', uid)
           .order('updated_at', ascending: false) // Use indexed field
           .limit(50) // Reduced batch size for better performance
           .timeout(
-            const Duration(seconds: 2), // Reduced timeout
+            const Duration(seconds: 5), // Increased timeout for slow devices
             onTimeout: () {
               PerformanceLogger.logNetworkOperation(
                 'Orders fetch',
-                const Duration(seconds: 2),
+                const Duration(seconds: 5),
                 endpoint: 'orders',
               );
               return [];
@@ -306,6 +306,13 @@ class SyncEngine {
                     : jsonEncode(r['measurements']))
               : null,
         ), // Add order-level measurements
+        garments: Value(
+          r['garments'] != null
+              ? (r['garments'] is String
+                    ? r['garments'] as String
+                    : jsonEncode(r['garments']))
+              : null,
+        ),
         total: Value(_asDouble(r['total'])),
         paid: Value(_asDouble(r['paid'])),
         remaining: Value(_asDouble(r['remaining'])),
@@ -473,14 +480,21 @@ class SyncEngine {
                 .upsert(payload, onConflict: 'local_id')
                 .select('id')
                 .maybeSingle()
-                .timeout(const Duration(seconds: 2));
+                .timeout(const Duration(seconds: 10));
             remoteId = row?['id']?.toString();
           } catch (e) {
             await _log(
-              status: 'order_upsert_failed',
-              message: e.toString(),
+              status: 'order_push_failed',
+              message: 'Failed to push order (timeout or network): $e',
               orderId: o.id,
+              metadata: {
+                'hasGarments': garments.isNotEmpty,
+                'hasMeasurements': o.measurements != null,
+                'attachmentsCount': attachments.length,
+                'payloadSize': jsonEncode(payload).length,
+              },
             );
+            continue;
           }
         } else {
           // Non-UUID: use upsert with order_number as conflict key
@@ -490,14 +504,21 @@ class SyncEngine {
                 .upsert(payload, onConflict: 'order_number,owner')
                 .select('id')
                 .maybeSingle()
-                .timeout(const Duration(seconds: 2));
+                .timeout(const Duration(seconds: 10));
             remoteId = row?['id']?.toString();
           } catch (e) {
             await _log(
-              status: 'order_upsert_failed',
-              message: e.toString(),
+              status: 'order_push_failed',
+              message: 'Failed to push order (timeout or network): $e',
               orderId: o.id,
+              metadata: {
+                'hasGarments': garments.isNotEmpty,
+                'hasMeasurements': o.measurements != null,
+                'attachmentsCount': attachments.length,
+                'payloadSize': jsonEncode(payload).length,
+              },
             );
+            continue;
           }
         }
 
@@ -513,7 +534,7 @@ class SyncEngine {
                   .order('updated_at', ascending: false)
                   .limit(1)
                   .maybeSingle()
-                  .timeout(const Duration(seconds: 2));
+                  .timeout(const Duration(seconds: 10));
               remoteId = fetched?['id']?.toString();
             } catch (_) {}
           }

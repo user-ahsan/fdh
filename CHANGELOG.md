@@ -5,6 +5,57 @@ All notable changes to the DulhaHouse Order Management application will be docum
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.7] - 2025-01-15
+
+### Fixed
+
+#### 🔄 Order Sync Improvements
+- **Garments Not Being Fetched from Cloud**: Fixed critical sync issue
+  - Added `garments` field to Supabase SELECT query in sync engine
+  - Added `measurements` field to Supabase SELECT query for completeness
+  - Garments JSON now properly stored in local database during sync
+  - Fixed issue where orders like "awais" had garments in cloud but not displayed in app
+  - Files Modified: `lib/shared/services/core/sync_engine.dart`
+
+- **Measurements Not Syncing on Low-End Devices**: Improved reliability
+  - Increased fetch timeout from 2s to 5s for better network tolerance
+  - Increased push timeout from 2s to 10s to accommodate slow devices/networks
+  - Enhanced error handling with detailed logging (payload size, garments count, etc.)
+  - Push operations now skip failed orders instead of marking them as synced
+  - Better error messages for debugging sync failures
+  - Files Modified: `lib/shared/services/core/sync_engine.dart`
+
+#### 📱 Phone Number Display & WhatsApp UX
+- **Phone Number Formatting**: Improved display format throughout app
+  - Added new `formatPhoneNumberForDisplay()` method with single-dash format
+  - Phone numbers now display as `0310-1234567` (instead of `0310-123-4567`)
+  - Cleaner, more readable format for Pakistani phone numbers
+  - Call button uses formatted phone number
+  - Files Modified: `lib/shared/services/validation/validation_service.dart`
+
+- **Removed WhatsApp Dialogue Box**: Streamlined user experience
+  - WhatsApp now automatically falls back to web version when app not installed
+  - Removed "WhatsApp Not Found" dialogue prompt
+  - Seamless transition: tries app → tries business app → opens web automatically
+  - WhatsApp Web functionality remains unchanged and working perfectly
+  - Better UX with no interruptions
+  - Files Modified:
+    - `lib/features/orders/presentation/screens/orders/order_detail_screen.dart`
+    - `lib/features/orders/presentation/widgets/order_card_widget.dart`
+
+### Technical Details
+
+- **Sync Engine Optimization**:
+  - Remote order fetch now includes all necessary fields (garments, measurements)
+  - Proper JSON encoding/decoding for both string and object formats from Supabase
+  - Timeout adjustments prevent premature failures on slower connections
+  - Detailed metadata logging helps diagnose future sync issues
+
+- **Phone Number Handling**:
+  - Display format: `0310-1234567` (visual presentation)
+  - WhatsApp format: `923101234567` (strips all non-digits for API)
+  - Call format: `tel:0310-1234567` (tel: scheme handles dashes automatically)
+
 ## [1.1.6] - 2025-01-14
 
 ### Fixed

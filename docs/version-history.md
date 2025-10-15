@@ -4,6 +4,72 @@ This document tracks all versions and their major changes.
 
 ---
 
+## Version 1.1.7+9 (2025-01-15)
+
+### 🔄 Critical Sync Fixes & UX Improvements
+
+#### Order Sync Fixes
+- **Garments Not Being Fetched from Cloud**:
+  - Fixed critical issue where garments existed in Supabase but weren't displayed in app
+  - Added `garments` and `measurements` fields to Supabase SELECT query
+  - Garments JSON now properly stored in local database during sync
+  - Example: "awais" order's casual_coat garments now sync correctly
+  
+- **Measurements Not Syncing on Low-End Devices**:
+  - Increased fetch timeout from 2s → 5s for better network tolerance
+  - Increased push timeout from 2s → 10s to accommodate slow devices
+  - Enhanced error handling with detailed logging (payload size, garments count, etc.)
+  - Failed orders now skipped instead of incorrectly marked as synced
+  - Reliable sync even on 2G/3G networks
+
+#### Phone Number Display
+- **New Single-Dash Format**: Phone numbers now display as `0310-1234567` (cleaner, more readable)
+- Added `formatPhoneNumberForDisplay()` method for consistent formatting
+- Call button uses formatted phone number
+- Applied throughout order details and customer info sections
+
+#### WhatsApp UX Enhancement
+- **Removed Dialogue Box**: WhatsApp now automatically falls back to web version
+- No more "WhatsApp Not Found" dialogue interrupting user flow
+- Seamless transition: tries app → tries business app → opens web automatically
+- Better user experience with no interruptions
+
+#### Files Modified
+- `lib/shared/services/core/sync_engine.dart` - Sync fixes with garments/measurements
+- `lib/shared/services/validation/validation_service.dart` - Phone formatting
+- `lib/features/orders/presentation/screens/orders/order_detail_screen.dart` - Display & WhatsApp
+- `lib/features/orders/presentation/widgets/order_card_widget.dart` - WhatsApp UX
+
+#### Impact
+- ✅ All garments now sync correctly from cloud
+- ✅ Measurements reliably uploaded on slow networks
+- ✅ Cleaner phone number display
+- ✅ Seamless WhatsApp experience
+- ✅ Better error logging for debugging
+
+---
+
+## Version 1.1.6+8 (2025-01-14)
+
+### 📱 WhatsApp & Printing Enhancements
+
+#### WhatsApp Integration
+- **Phone Number Formatting Fix**: Removed automatic "+" addition
+- **3-Tier Fallback System**: WhatsApp → WhatsApp Business → Web
+- Better handling for devices without WhatsApp installed
+
+#### Job Sheet Printing
+- **Removed Editable Preview**: Job sheets print directly now
+- **Fixed Notes Section**: Blank space for handwritten notes
+- **Fixed Measurements Display**: Order-level measurements only
+- Streamlined printing workflow
+
+#### Payment Validation
+- **Removed Advance Amount Restriction**: Can exceed total amount now
+- Useful for deposits on future orders
+
+---
+
 ## Version 1.1.4+6 (2025-01-13)
 
 ### ⚡ Performance & Print System Fixes

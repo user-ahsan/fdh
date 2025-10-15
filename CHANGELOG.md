@@ -5,6 +5,25 @@ All notable changes to the DulhaHouse Order Management application will be docum
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.8] - 2025-01-15
+
+### Fixed
+
+#### 📱 Phone Number Display Consistency
+- **Order Card Widget Formatting**: Extended phone number formatting to order cards
+  - Phone numbers in order cards now display as `0310-1234567` (single-dash format)
+  - Call button in order cards now uses formatted phone `0310-1234567`
+  - WhatsApp functionality unchanged (strips to digits and adds country code)
+  - Consistent phone display across entire app (order details + order cards + order lists)
+  - Files Modified: `lib/features/orders/presentation/widgets/order_card_widget.dart`
+
+### Technical Details
+
+- Phone display is now uniform throughout the application
+- Display format: `0310-1234567` (visual presentation everywhere)
+- Call format: `tel:0310-1234567` (tel: scheme handles dashes automatically)
+- WhatsApp format: `923101234567` (strips all non-digits for WhatsApp API)
+
 ## [1.1.7] - 2025-01-15
 
 ### Fixed

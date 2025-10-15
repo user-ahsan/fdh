@@ -4,6 +4,37 @@ This document tracks all versions and their major changes.
 
 ---
 
+## Version 1.1.8+10 (2025-01-15)
+
+### 📱 Phone Number Display Consistency
+
+#### Order Card Widget Formatting
+- **Extended Formatting to Order Cards**: Phone numbers in order list cards now display in consistent `0310-1234567` format
+- **Call Button Consistency**: Call button in order cards uses formatted phone number
+- **WhatsApp Unchanged**: WhatsApp continues to strip digits and add country code correctly
+- **App-Wide Consistency**: Phone numbers now display uniformly across:
+  - Order detail screens
+  - Order card widgets (list view)
+  - Customer info sections
+  - All call and WhatsApp actions
+
+#### Technical Changes
+- Added ValidationService import to order_card_widget.dart
+- Updated `_buildPhoneRow()` to use `formatPhoneNumberForDisplay()`
+- Updated `_handleCall()` to use formatted phone number
+- WhatsApp handler unchanged (correctly strips to digits)
+
+#### Files Modified
+- `lib/features/orders/presentation/widgets/order_card_widget.dart` - Phone display consistency
+
+#### Impact
+- ✅ Consistent phone number formatting throughout app
+- ✅ Better visual consistency in order lists
+- ✅ Improved user experience with uniform display
+- ✅ All phone actions work correctly
+
+---
+
 ## Version 1.1.7+9 (2025-01-15)
 
 ### 🔄 Critical Sync Fixes & UX Improvements

@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../shared/services/core/settings_service.dart';
 import '../../../../shared/services/core/detailed_logger.dart';
+import '../../../../shared/services/validation/validation_service.dart';
 import '../../../../shared/constants/ui_constants.dart';
 import '../../../../shared/providers/providers.dart';
 import '../../../../shared/models/order_detail.dart';
@@ -381,6 +382,10 @@ class OrderCardWidget extends ConsumerWidget {
   }
 
   Widget _buildPhoneRow(BuildContext context) {
+    final formattedPhone = ValidationService.formatPhoneNumberForDisplay(
+      order.phone,
+    );
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -404,7 +409,7 @@ class OrderCardWidget extends ConsumerWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              order.phone,
+              formattedPhone,
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -607,7 +612,10 @@ class OrderCardWidget extends ConsumerWidget {
 
   Future<void> _handleCall(BuildContext context) async {
     FocusScope.of(context).unfocus();
-    final Uri phoneUri = Uri(scheme: 'tel', path: order.phone);
+    final formattedPhone = ValidationService.formatPhoneNumberForDisplay(
+      order.phone,
+    );
+    final Uri phoneUri = Uri(scheme: 'tel', path: formattedPhone);
     try {
       if (await canLaunchUrl(phoneUri)) {
         await launchUrl(phoneUri);

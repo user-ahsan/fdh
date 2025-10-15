@@ -657,31 +657,9 @@ class OrderCardWidget extends ConsumerWidget {
         return;
       }
 
+      // If WhatsApp is not installed, automatically use web version
       if (context.mounted) {
-        final useWeb = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('WhatsApp Not Found'),
-            content: const Text(
-              'WhatsApp is not installed on your device.\n\n'
-              'Would you like to open WhatsApp Web in your browser instead?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Use Web'),
-              ),
-            ],
-          ),
-        );
-
-        if (useWeb == true && context.mounted) {
-          await launchUrl(webWhatsappUri, mode: LaunchMode.platformDefault);
-        }
+        await launchUrl(webWhatsappUri, mode: LaunchMode.platformDefault);
       }
     } catch (e) {
       if (context.mounted) {

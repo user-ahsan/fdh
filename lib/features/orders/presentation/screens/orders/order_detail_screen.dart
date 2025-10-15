@@ -13,6 +13,7 @@ import '../../../../printing/domain/printers/pdf_printer.dart';
 import '../../../../printing/domain/printers/job_sheet_printer.dart';
 import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/services/core/detailed_logger.dart';
+import '../../../../../shared/services/validation/validation_service.dart';
 import '../../../../../shared/constants/measurement_fields.dart';
 import '../../../../../shared/constants/ui_constants.dart';
 
@@ -280,6 +281,8 @@ class OrderDetailScreen extends HookConsumerWidget {
   }
 
   Widget _buildPhoneFieldWithActions(BuildContext context, String phone) {
+    final formattedPhone = ValidationService.formatPhoneNumberForDisplay(phone);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -296,7 +299,7 @@ class OrderDetailScreen extends HookConsumerWidget {
           children: [
             Expanded(
               child: Text(
-                phone,
+                formattedPhone,
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -305,7 +308,7 @@ class OrderDetailScreen extends HookConsumerWidget {
             ),
             const SizedBox(width: 12),
             InkWell(
-              onTap: () => _handleCall(context, phone),
+              onTap: () => _handleCall(context, formattedPhone),
               borderRadius: BorderRadius.circular(8),
               child: Container(
                 padding: const EdgeInsets.all(10),
@@ -388,31 +391,9 @@ class OrderDetailScreen extends HookConsumerWidget {
         return;
       }
 
+      // If WhatsApp is not installed, automatically use web version
       if (context.mounted) {
-        final useWeb = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('WhatsApp Not Found'),
-            content: const Text(
-              'WhatsApp is not installed on your device.\n\n'
-              'Would you like to open WhatsApp Web in your browser instead?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Use Web'),
-              ),
-            ],
-          ),
-        );
-
-        if (useWeb == true && context.mounted) {
-          await launchUrl(webWhatsappUri, mode: LaunchMode.platformDefault);
-        }
+        await launchUrl(webWhatsappUri, mode: LaunchMode.platformDefault);
       }
     } catch (e) {
       if (context.mounted) {

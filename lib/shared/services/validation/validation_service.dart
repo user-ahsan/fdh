@@ -330,6 +330,31 @@ class ValidationService {
     return cleaned;
   }
 
+  // Format phone number for display (single dash format: 0310-1234567)
+  static String formatPhoneNumberForDisplay(String value) {
+    final cleaned = _cleanPhoneNumber(value);
+
+    // Handle +92 format
+    if (cleaned.startsWith('+92')) {
+      if (cleaned.length <= 4) return cleaned;
+      return '${cleaned.substring(0, 4)}-${cleaned.substring(4)}';
+    }
+
+    // Handle 92 format (without +)
+    if (cleaned.startsWith('92')) {
+      if (cleaned.length <= 3) return cleaned;
+      return '${cleaned.substring(0, 3)}-${cleaned.substring(3)}';
+    }
+
+    // Handle 03XX format (most common)
+    if (cleaned.startsWith('03')) {
+      if (cleaned.length <= 4) return cleaned;
+      return '${cleaned.substring(0, 4)}-${cleaned.substring(4)}';
+    }
+
+    return cleaned;
+  }
+
   // Validate form
   static FormValidationResult validateForm(Map<FieldType, String> fields) {
     final errors = <FieldType, String>{};

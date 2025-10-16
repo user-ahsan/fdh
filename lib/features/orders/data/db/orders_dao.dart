@@ -196,6 +196,8 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
           },
         );
 
+        _autoHealCorruptedMeasurements(order, measurements);
+
         return CorruptionResult.corrupted(
           fallbackData: <String, String>{},
           corruptionInfo: corruptionInfo,
@@ -244,6 +246,45 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       return CorruptionResult.corrupted(
         fallbackData: <String, String>{},
         corruptionInfo: corruptionInfo,
+      );
+    }
+  }
+
+  /// Auto-heal corrupted measurements by clearing them
+  Future<void> _autoHealCorruptedMeasurements(
+    Order order,
+    String corruptedData,
+  ) async {
+    try {
+      DetailedLogger.info(
+        'Auto-healing corrupted measurements',
+        metadata: {
+          'orderId': order.id,
+          'orderNumber': order.orderNumber,
+          'corruptedData': corruptedData.substring(
+            0,
+            corruptedData.length > 50 ? 50 : corruptedData.length,
+          ),
+        },
+      );
+
+      await (update(orders)..where((o) => o.id.equals(order.id))).write(
+        OrdersCompanion(
+          measurements: const Value(null),
+          updatedAt: Value(DateTime.now().toUtc()),
+          syncStatus: const Value('pending'),
+        ),
+      );
+
+      DetailedLogger.success(
+        'Corrupted measurements cleared - order can now be edited',
+        metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
+      );
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to auto-heal corrupted measurements',
+        exception: e,
+        metadata: {'orderId': order.id},
       );
     }
   }
@@ -1822,8 +1863,8 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
               'backupFileName': backupFileName,
               'dataPreview': corruptedData.substring(
                 0,
-                200,
-              ), // First 200 chars for reference
+                corruptedData.length > 200 ? 200 : corruptedData.length,
+              ),
             }),
           ),
           createdAt: Value(DateTime.now().toUtc()),

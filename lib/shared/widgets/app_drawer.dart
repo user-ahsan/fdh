@@ -11,6 +11,7 @@ import '../../features/orders/presentation/screens/tools/tools_screen.dart';
 import '../../features/orders/presentation/screens/settings/settings_screen.dart';
 import '../../features/orders/presentation/screens/settings/profile_screen.dart';
 import '../../features/analytics/presentation/screens/analytics_dashboard_screen.dart';
+import 'corruption_alert_widget.dart';
 // Removed ExportImportScreen navigation per request
 // No imports of screens that would create circular dependencies
 
@@ -151,6 +152,7 @@ class AppDrawer extends HookConsumerWidget {
           Expanded(
             child: ListView(
               children: [
+                const CorruptionAlertWidget(),
                 // ZIP Import/Export (reuse existing utilities)
                 ListTile(
                   leading: const Icon(Icons.upload_file),

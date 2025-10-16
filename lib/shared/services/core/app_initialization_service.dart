@@ -3,9 +3,11 @@ import 'performance_logger.dart';
 import 'detailed_logger.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
 import '../../models/garment_type.dart';
+import '../../providers/corruption_notifier.dart';
 import 'settings_service.dart';
 import 'sync_engine.dart';
 
@@ -42,7 +44,7 @@ class AppInitializationService {
   }
 
   /// Initialize the app with proper data synchronization
-  Future<void> initialize() async {
+  Future<void> initialize(WidgetRef ref) async {
     try {
       PerformanceLogger.startTiming('AppInitialization.total');
 
@@ -106,7 +108,7 @@ class AppInitializationService {
       PerformanceLogger.startTiming('AppInitialization.integrityCheck');
       try {
         // Run integrity checks after sync to detect any data corruption
-        await _runIntegrityChecks();
+        await _runIntegrityChecks(ref);
         PerformanceLogger.endTiming('AppInitialization.integrityCheck');
       } catch (e) {
         PerformanceLogger.endTiming(
@@ -189,7 +191,7 @@ class AppInitializationService {
   }
 
   /// Run comprehensive integrity checks to detect data corruption
-  Future<void> _runIntegrityChecks() async {
+  Future<void> _runIntegrityChecks(WidgetRef ref) async {
     try {
       DetailedLogger.info('Starting comprehensive data integrity checks');
 
@@ -228,6 +230,13 @@ class AppInitializationService {
                 CorruptionSeverity.critical) {
               hasCriticalCorruption = true;
             }
+
+            _registerCorruptionIncident(
+              ref,
+              order.id,
+              order.orderNumber,
+              'Invalid measurements data detected',
+            );
           }
         }
 
@@ -310,5 +319,22 @@ class AppInitializationService {
       );
       rethrow;
     }
+  }
+
+  void _registerCorruptionIncident(
+    WidgetRef ref,
+    String orderId,
+    String orderNumber,
+    String issueDescription,
+  ) {
+    final incident = CorruptionIncident(
+      orderId: orderId,
+      orderNumber: orderNumber,
+      issueDescription: issueDescription,
+      resolution: 'Auto-fixed: Corrupted data cleared and set to null',
+      detectedAt: DateTime.now(),
+      wasAutoHealed: true,
+    );
+    ref.read(corruptionNotifierProvider.notifier).addIncident(incident);
   }
 }

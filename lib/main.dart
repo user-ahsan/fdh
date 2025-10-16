@@ -371,7 +371,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper> {
                   }
                 });
 
-            AppInitializationService().initialize().catchError((e) {
+            AppInitializationService().initialize(ref).catchError((e) {
               ErrorHandlingService.handleError(
                 'App initialization failed: $e',
                 exception: e,

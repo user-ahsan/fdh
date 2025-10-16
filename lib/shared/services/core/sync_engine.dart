@@ -302,8 +302,15 @@ class SyncEngine {
         measurements: Value(
           r['measurements'] != null
               ? (r['measurements'] is String
-                    ? r['measurements'] as String
-                    : jsonEncode(r['measurements']))
+                    ? (r['measurements'] as String).isNotEmpty &&
+                              r['measurements'] != '{}' &&
+                              r['measurements'] != 'null'
+                          ? r['measurements'] as String
+                          : null
+                    : r['measurements'] is Map &&
+                          (r['measurements'] as Map).isNotEmpty
+                    ? jsonEncode(r['measurements'])
+                    : null)
               : null,
         ), // Add order-level measurements
         garments: Value(
@@ -442,9 +449,9 @@ class SyncEngine {
           'delivery_date': o.deliveryDate.toIso8601String().split('T')[0],
           'status': o.status,
           'notes': o.notes,
-          'measurements': o.measurements != null
+          'measurements': o.measurements != null && o.measurements!.isNotEmpty
               ? jsonDecode(o.measurements!)
-              : {}, // Add order-level measurements
+              : null,
           'total': cappedTotal,
           'paid': cappedPaid,
           'remaining': cappedRemaining,

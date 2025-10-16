@@ -33,6 +33,8 @@ import '../services/sync/priority_sync_service.dart';
 import '../services/network/network_cost_manager.dart';
 import '../repositories/order_repository.dart';
 
+export 'corruption_notifier.dart';
+
 bool _ordersListsEqual(List<app_db.Order> a, List<app_db.Order> b) {
   if (a.length != b.length) return false;
   for (int i = 0; i < a.length; i++) {

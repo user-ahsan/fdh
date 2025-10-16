@@ -366,8 +366,15 @@ class RealtimeSyncService {
       measurements: Value(
         record['measurements'] != null
             ? (record['measurements'] is String
-                  ? record['measurements'] as String
-                  : jsonEncode(record['measurements']))
+                  ? (record['measurements'] as String).isNotEmpty &&
+                            record['measurements'] != '{}' &&
+                            record['measurements'] != 'null'
+                        ? record['measurements'] as String
+                        : null
+                  : record['measurements'] is Map &&
+                        (record['measurements'] as Map).isNotEmpty
+                  ? jsonEncode(record['measurements'])
+                  : null)
             : null,
       ), // Add order-level measurements
       total: Value((record['total'] as num?)?.toDouble() ?? 0.0),
@@ -402,8 +409,15 @@ class RealtimeSyncService {
       measurements: Value(
         record['measurements'] != null
             ? (record['measurements'] is String
-                  ? record['measurements'] as String
-                  : jsonEncode(record['measurements']))
+                  ? (record['measurements'] as String).isNotEmpty &&
+                            record['measurements'] != '{}' &&
+                            record['measurements'] != 'null'
+                        ? record['measurements'] as String
+                        : null
+                  : record['measurements'] is Map &&
+                        (record['measurements'] as Map).isNotEmpty
+                  ? jsonEncode(record['measurements'])
+                  : null)
             : null,
       ), // Add order-level measurements
       total: Value((record['total'] as num?)?.toDouble() ?? 0.0),

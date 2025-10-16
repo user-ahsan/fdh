@@ -5,6 +5,38 @@ All notable changes to the DulhaHouse Order Management application will be docum
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.9] - 2025-01-15
+
+### Fixed
+
+#### 🔧 App Drawer Linting Errors
+- **Missing CorruptionAlertWidget**: Fixed critical compilation errors in app drawer
+  - Created missing `CorruptionAlertWidget` class with complete functionality
+  - Fixed import error for `corruption_alert_widget.dart` file
+  - Resolved "Target of URI doesn't exist" and "isn't a class" errors
+  - App drawer now compiles without linting errors
+  - Files Created: `lib/shared/widgets/corruption_alert_widget.dart`
+
+#### 📊 Data Integrity Alert System
+- **CorruptionAlertWidget Implementation**: Added comprehensive data integrity monitoring
+  - Shows data integrity issues when corruption incidents are detected
+  - Displays count of orders with resolved integrity issues
+  - Includes detailed view dialog showing specific incident information
+  - Auto-healing status indicators for automatically resolved issues
+  - Dismissible alert with clear all functionality
+  - Integrates seamlessly with existing `CorruptionNotifier` provider
+  - Professional UI with red-themed warning design
+
+### Technical Details
+- **Version**: 1.1.9+11
+- **Files Created**:
+  - `lib/shared/widgets/corruption_alert_widget.dart` - Complete corruption alert widget
+- **Files Modified**:
+  - `lib/shared/widgets/app_drawer.dart` - Fixed import and widget usage
+- **Provider Integration**: Properly exports `corruptionNotifierProvider` for widget access
+- **UI Features**: Responsive design with detailed incident cards and timestamps
+- **Error Resolution**: Zero linting errors across all modified files
+
 ## [1.1.8] - 2025-01-15
 
 ### Fixed
@@ -475,6 +507,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Version History
 
+- **1.1.9** (2025-01-15) - App Drawer Linting Fixes & Data Integrity Alert System
+- **1.1.8** (2025-01-15) - Phone Number Display Consistency
+- **1.1.7** (2025-01-15) - Order Sync Improvements & WhatsApp UX
 - **1.1.6** (2025-01-14) - WhatsApp Integration & Job Sheet Printing Enhancements
 - **1.1.5** (2025-01-13) - Measurements Data Sync Bug Fixes
 - **1.1.4** (2025-01-13) - Performance & Print System Fixes

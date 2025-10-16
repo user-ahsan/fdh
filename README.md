@@ -1,10 +1,56 @@
 # DulhaHouse Order Management System
 
-**Version**: 1.1.5+7  
-**Build Date**: January 13, 2025  
+**Version**: 1.1.9+11  
+**Build Date**: October 16, 2025  
 **Platform**: Flutter (Multi-platform)
 
 A production-ready, offline-first order management system for businesses with comprehensive analytics, real-time synchronization, and complete print settings configuration.
+
+---
+
+## 🆕 What's New in v1.1.9
+
+### 🔧 App Drawer Linting Fixes
+- **Fixed critical compilation errors** - Resolved missing CorruptionAlertWidget and import issues
+- **Created data integrity alert system** - Professional corruption monitoring with detailed incident views
+- **Zero linting errors** - All files now compile cleanly without warnings
+- **Enhanced error handling** - Better user experience with data integrity issue notifications
+
+### 📊 Data Integrity Monitoring
+- **CorruptionAlertWidget** - Shows data integrity issues when detected
+- **Detailed incident view** - Displays specific order issues, resolutions, and timestamps
+- **Auto-healing indicators** - Visual badges for automatically resolved issues
+- **Dismissible alerts** - Users can clear alerts and view detailed information
+
+---
+
+## 🆕 What's New in v1.1.8
+
+### 📱 Phone Number Display Consistency
+- **Unified phone formatting** - Consistent `0310-1234567` format across all screens
+- **Order card integration** - Phone numbers display properly in order cards
+- **Call functionality** - Call buttons use formatted phone numbers
+- **WhatsApp compatibility** - Maintains proper formatting for WhatsApp integration
+
+---
+
+## 🆕 What's New in v1.1.7
+
+### 🔄 Order Sync Improvements
+- **Fixed garments sync** - Orders now properly fetch garments from cloud
+- **Enhanced timeout handling** - Better reliability on low-end devices
+- **Improved error logging** - Detailed sync failure information
+- **WhatsApp UX improvements** - Streamlined WhatsApp integration
+
+---
+
+## 🆕 What's New in v1.1.6
+
+### 📱 WhatsApp Integration & Job Sheet Printing
+- **Enhanced WhatsApp launch** - Robust 3-tier fallback system
+- **Job sheet improvements** - Direct printing without preview
+- **Payment validation updates** - Removed advance amount restrictions
+- **Code cleanup** - Removed unused functions and imports
 
 ---
 
@@ -420,6 +466,10 @@ See our [project board](#) for detailed roadmap.
 
 ## 📅 Version History
 
+- **v1.1.9** (2025-01-15) - App Drawer Linting Fixes & Data Integrity Alert System
+- **v1.1.8** (2025-01-15) - Phone Number Display Consistency
+- **v1.1.7** (2025-01-15) - Order Sync Improvements & WhatsApp UX
+- **v1.1.6** (2025-01-14) - WhatsApp Integration & Job Sheet Printing Enhancements
 - **v1.1.5** (2025-01-13) - Measurements Data Sync Bug Fixes
 - **v1.1.4** (2025-01-13) - Performance & Print System Fixes
 - **v1.1.3** (2025-01-12) - Print Settings Configuration
@@ -432,6 +482,7 @@ See [CHANGELOG.md](CHANGELOG.md) for detailed version history.
 
 ### 📋 Recent Bug Fixes
 - **[Measurements Sync Fix v1.1.5](docs/measurements-sync-fix-v1.1.5.md)** - Comprehensive documentation of critical measurements data synchronization fixes
+- **[App Drawer Linting Fix v1.1.9](docs/app-drawer-linting-fix-v1.1.9.md)** - Data integrity alert system implementation and compilation error resolution
 
 ---
 

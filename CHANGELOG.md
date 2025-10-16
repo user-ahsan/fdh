@@ -5,6 +5,96 @@ All notable changes to the DulhaHouse Order Management application will be docum
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.10] - 2025-01-15
+
+### Added
+
+#### 🔄 Measurements System Overhaul
+- **Order-Level Measurements Architecture**: Complete refactoring from garment-level to order-level measurements
+  - All 19 measurement fields now stored at order level
+  - Proper categorization: Shirt (11 fields) and Pant/Trouser (8 fields)
+  - String field support for alphanumeric measurements (Shoulder, Turban)
+  - Enhanced input validation with 100-character limits
+  - Comprehensive data integrity monitoring
+
+#### 📊 Enhanced Synchronization
+- **Sync Engine Improvements**: Added robust measurement validation and error handling
+  - `_validateAndDecodeMeasurements()` method with 10KB size limits
+  - JSON parsing error protection and corruption prevention
+  - Enhanced pre-sync validation and post-sync verification
+  - Improved realtime sync measurement handling
+  - Better error logging and debugging capabilities
+
+#### 🖨️ Printing Features Synchronization
+- **Job Sheet Printer Alignment**: Updated to work with order-level measurements
+  - Correct measurement categorization (shirt vs trouser)
+  - Proper field name consistency across all components
+  - Enhanced measurement display and layout
+  - Fixed missing fields in trouser measurements set
+
+### Changed
+
+#### 🔧 Technical Improvements
+- **Database Operations**: Enhanced encoding/decoding with comprehensive error handling
+  - Improved `encodeOrderMeasurements()` and `decodeOrderMeasurements()` methods
+  - Enhanced corruption detection and auto-healing mechanisms
+  - Better validation for measurement data integrity
+  - Robust handling of edge cases and malformed data
+
+#### 🎨 UI Consistency
+- **Measurement Editor**: Added input validation and improved user experience
+  - Text field validation with character limits
+  - Consistent field naming across all components
+  - Better error handling and user feedback
+  - Unified measurement handling across all screens
+
+#### 📱 Export/Import System
+- **Data Preservation**: Updated to correctly handle order-level measurements
+  - Proper measurement encoding in export operations
+  - Correct measurement decoding in import operations
+  - Enhanced data integrity during transfer operations
+  - Better error handling for corrupted measurement data
+
+### Fixed
+
+#### 🐛 Critical Bug Fixes
+- **Garment Measurements Removal**: Eliminated garment-level measurement references
+  - Removed obsolete `GarmentFormWidget` (unused file)
+  - Updated help text to reflect order-level measurements
+  - Cleaned up database migration code for obsolete garment table
+  - Fixed measurement field inconsistencies in printing components
+
+#### 🔄 Sync Issues
+- **Realtime Sync**: Fixed missing garments field in realtime operations
+  - Added garments field to `OrdersCompanion` creation
+  - Enhanced measurement handling in insert/update operations
+  - Improved error logging for sync failures
+  - Better handling of malformed measurement data
+
+### Technical Details
+
+#### Files Modified
+- `lib/shared/widgets/order_measurements_editor.dart` - Added input validation
+- `lib/shared/services/core/sync_engine.dart` - Enhanced measurement validation
+- `lib/features/printing/domain/printers/job_sheet_printer.dart` - Fixed field categorization
+- `lib/features/orders/presentation/screens/settings/help_screen.dart` - Updated help text
+- `lib/features/orders/data/db/app_database.dart` - Cleaned up migration code
+
+#### Files Removed
+- `lib/features/orders/presentation/screens/garments/garment_form_widget.dart` - Obsolete widget
+
+#### Database Schema
+- Measurements now stored in `orders.measurements` column as JSON
+- Garments stored as JSON in `orders.garments` column
+- Removed obsolete garment table migration code
+
+#### Performance
+- Enhanced sync performance with better validation
+- Improved error handling reduces sync failures
+- Better memory usage with optimized measurement handling
+
+---
+
 ## [1.1.9] - 2025-01-15
 
 ### Fixed

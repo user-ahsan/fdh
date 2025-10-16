@@ -1,10 +1,35 @@
 # DulhaHouse Order Management System
 
-**Version**: 1.1.9+11  
-**Build Date**: October 16, 2025  
+**Version**: 1.1.10+12  
+**Build Date**: January 15, 2025  
 **Platform**: Flutter (Multi-platform)
 
 A production-ready, offline-first order management system for businesses with comprehensive analytics, real-time synchronization, and complete print settings configuration.
+
+---
+
+## 🆕 What's New in v1.1.10
+
+### 🔄 Measurements System Overhaul & Synchronization Improvements
+- **Order-Level Measurements Architecture** - Completely refactored to use order-level measurements instead of garment-level
+- **Enhanced Data Synchronization** - Improved sync engine with robust validation and error handling
+- **Printing Features Synchronization** - All printing components now properly aligned with new measurement system
+- **Comprehensive Error Handling** - Added input validation, JSON parsing protection, and corruption prevention
+- **UI Consistency Improvements** - Unified measurement handling across all screens and components
+
+### 📊 Measurement System Improvements
+- **19 Measurement Fields** - All measurement fields properly categorized (Shirt: 11, Pant/Trouser: 8)
+- **String Field Support** - Proper handling of alphanumeric fields (Shoulder, Turban) with text input
+- **Input Validation** - Added 100-character limit validation for measurement values
+- **Data Integrity** - Enhanced corruption detection and auto-healing mechanisms
+- **Printing Alignment** - Job sheet printer correctly displays all measurement categories
+
+### 🔧 Technical Enhancements
+- **Sync Engine Robustness** - Added `_validateAndDecodeMeasurements()` with 10KB size limits
+- **Database Operations** - Improved encoding/decoding with comprehensive error handling
+- **Realtime Sync** - Enhanced measurement handling in real-time updates
+- **Export/Import** - Updated to preserve order-level measurements correctly
+- **Code Cleanup** - Removed obsolete garment-level measurement code and unused files
 
 ---
 

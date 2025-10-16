@@ -16,34 +16,6 @@ import '../../../../shared/models/garment_type.dart';
 import '../../../../shared/services/media/file_picker_service.dart';
 import '../db/app_database.dart';
 import '../db/orders_dao.dart';
-// settings_service import removed with JSON export removal
-
-Map<String, String> _parseGarmentMeasurements(dynamic measurements) {
-  if (measurements == null) {
-    return {};
-  }
-
-  if (measurements is Map<String, String>) {
-    return measurements;
-  }
-
-  if (measurements is Map) {
-    return Map<String, String>.from(measurements);
-  }
-
-  if (measurements is String && measurements.isNotEmpty) {
-    try {
-      final decoded = jsonDecode(measurements);
-      if (decoded is Map) {
-        return Map<String, String>.from(decoded);
-      }
-    } catch (e) {
-      // If JSON decoding fails, return empty map
-    }
-  }
-
-  return {};
-}
 
 class ExportImportService {
   ExportImportService(this._ordersDao);
@@ -294,18 +266,14 @@ class ExportImportService {
               final quantity = qv is int ? qv : (qv is num ? qv.toInt() : 1);
               final notes = g['notes'] as String?;
               final rate = (g['rate'] as num?)?.toDouble() ?? 0.0;
-              final measurements = _parseGarmentMeasurements(g['measurements']);
 
-              // Convert to models.Garment
+              // Convert to models.Garment (measurements removed - now order-level only)
               return models.Garment(
                 id: id,
                 orderId: order.id,
                 type: GarmentType.fromString(typeStr),
                 quantity: quantity,
                 rate: rate,
-                measurements: measurements.map(
-                  (k, v) => MapEntry(k.toString(), v.toString()),
-                ),
                 notes: notes,
               );
             }).toList(),

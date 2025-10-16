@@ -1,5 +1,4 @@
 import 'dart:typed_data';
-import 'dart:convert';
 import 'garment_type.dart';
 import 'order.dart';
 
@@ -82,9 +81,7 @@ class GarmentDetail {
   final int quantity;
   final double rate;
   final String? notes;
-  final Map<String, String> measurements;
   final List<Uint8List>? attachments;
-  // Composite fields removed
 
   const GarmentDetail({
     required this.id,
@@ -93,39 +90,11 @@ class GarmentDetail {
     required this.quantity,
     this.rate = 0.0,
     this.notes,
-    required this.measurements,
     this.attachments,
   });
 
   /// Create GarmentDetail from database Garment
   factory GarmentDetail.fromDatabaseGarment(dynamic garment) {
-    final dynamic rawMeasurements = garment.measurements;
-
-    Map<String, String> parsedMeasurements = <String, String>{};
-
-    if (rawMeasurements == null) {
-      parsedMeasurements = <String, String>{};
-    } else if (rawMeasurements is String) {
-      try {
-        final dynamic decoded = jsonDecode(rawMeasurements);
-        if (decoded is Map) {
-          parsedMeasurements = decoded.map((key, value) {
-            final String k = key.toString();
-            final String v = value.toString();
-            return MapEntry<String, String>(k, v);
-          });
-        }
-      } catch (_) {
-        parsedMeasurements = <String, String>{};
-      }
-    } else if (rawMeasurements is Map) {
-      parsedMeasurements = rawMeasurements.map((key, value) {
-        final String k = key.toString();
-        final String v = value.toString();
-        return MapEntry<String, String>(k, v);
-      });
-    }
-
     return GarmentDetail(
       id: garment.id,
       type: garment.type,
@@ -133,8 +102,7 @@ class GarmentDetail {
       quantity: garment.quantity,
       rate: garment.rate ?? 0.0,
       notes: garment.notes,
-      measurements: parsedMeasurements,
-      attachments: null, // Will be populated if needed
+      attachments: null,
     );
   }
 
@@ -147,8 +115,7 @@ class GarmentDetail {
       quantity: garment.quantity,
       rate: garment.rate,
       notes: garment.notes,
-      measurements: garment.measurements,
-      attachments: null, // Will be populated if needed
+      attachments: null,
     );
   }
 }

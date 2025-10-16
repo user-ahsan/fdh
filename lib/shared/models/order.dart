@@ -1,33 +1,5 @@
-import 'dart:convert';
 import 'package:uuid/uuid.dart';
 import 'garment_type.dart';
-
-Map<String, String> _parseMeasurements(dynamic measurements) {
-  if (measurements == null) {
-    return {};
-  }
-
-  if (measurements is Map<String, String>) {
-    return measurements;
-  }
-
-  if (measurements is Map) {
-    return Map<String, String>.from(measurements);
-  }
-
-  if (measurements is String && measurements.isNotEmpty) {
-    try {
-      final decoded = jsonDecode(measurements);
-      if (decoded is Map) {
-        return Map<String, String>.from(decoded);
-      }
-    } catch (e) {
-      // If JSON decoding fails, return empty map
-    }
-  }
-
-  return {};
-}
 
 class Order {
   final String id;
@@ -254,7 +226,6 @@ class Garment {
   final GarmentType type;
   final int quantity;
   final double rate;
-  final Map<String, String> measurements;
   final String? notes;
 
   const Garment({
@@ -263,7 +234,6 @@ class Garment {
     required this.type,
     this.quantity = 1,
     this.rate = 0.0,
-    this.measurements = const {},
     this.notes,
   });
 
@@ -272,7 +242,6 @@ class Garment {
     required GarmentType type,
     int quantity = 1,
     double rate = 0.0,
-    Map<String, String> measurements = const {},
     String? notes,
   }) {
     return Garment(
@@ -281,7 +250,6 @@ class Garment {
       type: type,
       quantity: quantity,
       rate: rate,
-      measurements: measurements,
       notes: notes,
     );
   }
@@ -292,7 +260,6 @@ class Garment {
     GarmentType? type,
     int? quantity,
     double? rate,
-    Map<String, String>? measurements,
     String? notes,
   }) {
     return Garment(
@@ -301,7 +268,6 @@ class Garment {
       type: type ?? this.type,
       quantity: quantity ?? this.quantity,
       rate: rate ?? this.rate,
-      measurements: measurements ?? this.measurements,
       notes: notes ?? this.notes,
     );
   }
@@ -313,7 +279,6 @@ class Garment {
       'type': type.toJson(),
       'quantity': quantity,
       'rate': rate,
-      'measurements': measurements,
       'notes': notes,
     };
   }
@@ -327,7 +292,6 @@ class Garment {
           : GarmentType.other,
       quantity: json['quantity'] as int? ?? 1,
       rate: (json['rate'] as num?)?.toDouble() ?? 0.0,
-      measurements: _parseMeasurements(json['measurements']),
       notes: json['notes'] as String?,
     );
   }

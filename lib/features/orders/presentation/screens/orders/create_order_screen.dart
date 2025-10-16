@@ -731,8 +731,6 @@ class CreateOrderScreen extends HookConsumerWidget {
             orderId: '',
             type: type,
             quantity: quantity,
-            measurements:
-                const <String, String>{}, // No garment-level measurements
             notes: null,
           ),
         );

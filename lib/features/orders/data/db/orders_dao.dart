@@ -147,6 +147,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
   /// Decode order measurements with robust corruption handling
   /// Returns a CorruptionResult that contains both the decoded data and corruption info
+  /// Enhanced with comprehensive logging and error handling
   CorruptionResult<Map<String, String>> decodeOrderMeasurements(Order order) {
     final measurements = order.measurements;
 
@@ -154,6 +155,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       'decodeOrderMeasurements called',
       metadata: {
         'orderId': order.id,
+        'orderNumber': order.orderNumber,
         'measurementsLength': measurements?.length ?? 0,
         'measurementsIsNull': measurements == null,
         'measurementsIsEmpty': measurements?.isEmpty ?? true,
@@ -168,8 +170,12 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
     if (measurements == null || measurements.isEmpty) {
       DetailedLogger.db(
-        'No measurements found for order',
-        metadata: {'orderId': order.id},
+        'No measurements found for order - this is OK if measurements not yet added',
+        metadata: {
+          'orderId': order.id,
+          'orderNumber': order.orderNumber,
+          'syncStatus': order.syncStatus,
+        },
       );
       return CorruptionResult.success(<String, String>{});
     }
@@ -187,12 +193,14 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
         );
 
         DetailedLogger.error(
-          'Measurements corruption: decoded value is not a Map',
+          'MEASUREMENTS CORRUPTION: decoded value is not a Map',
           metadata: {
             'orderId': order.id,
+            'orderNumber': order.orderNumber,
             'decodedType': decoded.runtimeType.toString(),
             'originalDataLength': measurements.length,
             'corruptionType': 'invalid_json_type',
+            'syncStatus': order.syncStatus,
           },
         );
 
@@ -206,15 +214,14 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
       final result = Map<String, String>.from(decoded);
 
-      // Note: Since we're working with Map<String, String>, all values are guaranteed to be strings
-      // No need for additional type checking as the type system ensures this
-
       DetailedLogger.db(
-        'Measurements decoded successfully',
+        '✅ Measurements decoded successfully',
         metadata: {
           'orderId': order.id,
+          'orderNumber': order.orderNumber,
           'measurementsCount': result.length,
           'fields': result.keys.toList(),
+          'syncStatus': order.syncStatus,
         },
       );
 

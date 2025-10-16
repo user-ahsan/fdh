@@ -336,7 +336,6 @@ class SyncService {
             'quantity': garment.quantity,
             'notes': garment.notes,
             'rate': garment.rate,
-            'measurements': garment.measurements,
             'garment_type_info': {
               'name': garmentType.name,
               'display_name': garmentType.displayName,
@@ -354,7 +353,6 @@ class SyncService {
             'quantity': garment.quantity,
             'notes': garment.notes,
             'rate': garment.rate,
-            'measurements': garment.measurements,
             'garment_type_info': {
               'name': garment.type.name,
               'display_name': garment.type.displayName,

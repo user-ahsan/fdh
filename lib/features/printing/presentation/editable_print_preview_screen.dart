@@ -1166,8 +1166,6 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         quantity: editableGarment.quantity,
         rate: editableGarment.rate.toDouble(),
         notes: editableGarment.notes,
-        measurements:
-            const {}, // Will be populated from original order if needed
       );
     }).toList();
 

@@ -287,6 +287,31 @@ class SyncEngine {
       // Only set remoteId if it's a valid UUID to avoid type mismatch errors
       final bool isValidUuid = _looksLikeUuid(remoteId);
 
+      // Log measurement sync for debugging
+      if (r['measurements'] != null) {
+        await _log(
+          status: 'measurements_received',
+          message: 'Order ${r['order_number']} has measurements from Supabase',
+          orderId: localId,
+          metadata: {
+            'measurementsType': r['measurements'].runtimeType.toString(),
+            'measurementsPreview': r['measurements'] is String
+                ? (r['measurements'] as String).substring(
+                    0,
+                    (r['measurements'] as String).length > 100
+                        ? 100
+                        : (r['measurements'] as String).length,
+                  )
+                : r['measurements'].toString().substring(
+                    0,
+                    r['measurements'].toString().length > 100
+                        ? 100
+                        : r['measurements'].toString().length,
+                  ),
+          },
+        );
+      }
+
       final companion = OrdersCompanion(
         id: Value(localId),
         orderNumber: Value(r['order_number'] as String),
@@ -312,7 +337,7 @@ class SyncEngine {
                     ? jsonEncode(r['measurements'])
                     : null)
               : null,
-        ), // Add order-level measurements
+        ),
         garments: Value(
           r['garments'] != null
               ? (r['garments'] is String
@@ -372,6 +397,10 @@ class SyncEngine {
         context:
             '${ordersToInsert.length} inserts, ${ordersToUpdate.length} updates',
       );
+
+      // Verify measurements were synced correctly
+      await _verifyMeasurementsAfterSync(ordersToInsert, ordersToUpdate);
+
       await _yield();
     }
 
@@ -406,7 +435,6 @@ class SyncEngine {
               'quantity': garment.quantity,
               'notes': garment.notes,
               'rate': garment.rate,
-              'measurements': garment.measurements,
               'garment_type_info': {
                 'name': garmentType.name,
                 'display_name': garmentType.displayName,
@@ -423,7 +451,6 @@ class SyncEngine {
               'quantity': garment.quantity,
               'notes': garment.notes,
               'rate': garment.rate,
-              'measurements': garment.measurements,
               'garment_type_info': {
                 'name': garment.type.name,
                 'display_name': garment.type.displayName,
@@ -439,6 +466,22 @@ class SyncEngine {
 
         final attachments = await _ordersDao.getAttachmentsForOrder(o.id);
 
+        // Log measurement push for debugging
+        if (o.measurements != null && o.measurements!.isNotEmpty) {
+          await _log(
+            status: 'measurements_pushing',
+            message: 'Pushing measurements for order ${o.orderNumber}',
+            orderId: o.id,
+            metadata: {
+              'measurementsLength': o.measurements!.length,
+              'measurementsPreview': o.measurements!.substring(
+                0,
+                o.measurements!.length > 100 ? 100 : o.measurements!.length,
+              ),
+            },
+          );
+        }
+
         final payload = {
           'local_id': o.id,
           'order_number': o.orderNumber,
@@ -449,9 +492,7 @@ class SyncEngine {
           'delivery_date': o.deliveryDate.toIso8601String().split('T')[0],
           'status': o.status,
           'notes': o.notes,
-          'measurements': o.measurements != null && o.measurements!.isNotEmpty
-              ? jsonDecode(o.measurements!)
-              : null,
+          'measurements': _validateAndDecodeMeasurements(o.measurements),
           'total': cappedTotal,
           'paid': cappedPaid,
           'remaining': cappedRemaining,
@@ -661,6 +702,38 @@ class SyncEngine {
     }
   }
 
+  /// Validate and decode measurements JSON with error handling
+  dynamic _validateAndDecodeMeasurements(String? measurements) {
+    if (measurements == null || measurements.isEmpty) {
+      return null;
+    }
+
+    try {
+      // Check if it's valid JSON and not too large
+      if (measurements.length > 10000) {
+        // 10KB limit
+        // Log synchronously to avoid async issues
+        print(
+          '[SyncEngine] Measurements JSON too large: ${measurements.length} chars',
+        );
+        return null;
+      }
+
+      final decoded = jsonDecode(measurements);
+
+      // Validate that it's a Map with reasonable structure
+      if (decoded is Map && decoded.isNotEmpty) {
+        return decoded;
+      }
+
+      return null;
+    } catch (e) {
+      // Log synchronously to avoid async issues
+      print('[SyncEngine] Failed to decode measurements JSON: $e');
+      return null;
+    }
+  }
+
   Future<void> _ensureServerOrderTotals({
     required String remoteId,
     required double total,
@@ -836,6 +909,87 @@ class SyncEngine {
         metadata: {'exception': e.toString()},
       );
       return false;
+    }
+  }
+
+  /// Verify measurements were synced correctly after batch upsert
+  Future<void> _verifyMeasurementsAfterSync(
+    List<OrdersCompanion> ordersInserted,
+    List<OrdersCompanion> ordersUpdated,
+  ) async {
+    try {
+      int totalWithMeasurements = 0;
+      int totalVerified = 0;
+
+      final allOrders = [...ordersInserted, ...ordersUpdated];
+
+      for (final orderCompanion in allOrders) {
+        // Only verify orders that had measurements in the sync
+        if (orderCompanion.measurements.present &&
+            orderCompanion.measurements.value != null &&
+            orderCompanion.measurements.value!.isNotEmpty) {
+          totalWithMeasurements++;
+
+          // Read back from database to verify
+          final orderId = orderCompanion.id.value;
+          final dbOrder = await _ordersDao.getOrderById(orderId);
+
+          if (dbOrder != null) {
+            final decodedResult = _ordersDao.decodeOrderMeasurements(dbOrder);
+            final measurements = decodedResult.getData();
+
+            if (measurements.isNotEmpty) {
+              totalVerified++;
+
+              await _log(
+                status: 'measurements_verified',
+                message:
+                    'Order ${dbOrder.orderNumber} measurements verified after sync',
+                orderId: orderId,
+                metadata: {
+                  'measurementsCount': measurements.length,
+                  'measurementFields': measurements.keys.take(5).join(', '),
+                },
+              );
+            } else {
+              await _log(
+                status: 'measurements_verification_failed',
+                message:
+                    'Order ${dbOrder.orderNumber} has empty measurements after sync',
+                orderId: orderId,
+                metadata: {
+                  'rawMeasurements': dbOrder.measurements?.substring(
+                    0,
+                    dbOrder.measurements!.length > 100
+                        ? 100
+                        : dbOrder.measurements!.length,
+                  ),
+                },
+              );
+            }
+          }
+        }
+      }
+
+      if (totalWithMeasurements > 0) {
+        await _log(
+          status: 'measurements_sync_summary',
+          message: 'Measurements verification complete',
+          metadata: {
+            'totalWithMeasurements': totalWithMeasurements,
+            'totalVerified': totalVerified,
+            'verificationRate': totalWithMeasurements > 0
+                ? '${(totalVerified / totalWithMeasurements * 100).toStringAsFixed(1)}%'
+                : '0%',
+          },
+        );
+      }
+    } catch (e) {
+      await _log(
+        status: 'measurements_verification_error',
+        message: 'Error verifying measurements after sync: $e',
+        metadata: {'exception': e.toString()},
+      );
     }
   }
 

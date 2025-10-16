@@ -114,26 +114,9 @@ class AppDatabase extends _$AppDatabase {
         );
       }
       if (from < 8) {
-        // Add measurements and garmentType columns to garments table
-        // Check if columns exist first to avoid duplicate column errors
-        final db = m.database;
-        final result = await db
-            .customSelect('PRAGMA table_info(garments)')
-            .get();
-        final existingColumns = result
-            .map((row) => row.data['name'] as String)
-            .toSet();
-
-        if (!existingColumns.contains('measurements')) {
-          await m.issueCustomQuery(
-            "ALTER TABLE garments ADD COLUMN measurements TEXT",
-          );
-        }
-        if (!existingColumns.contains('garment_type')) {
-          await m.issueCustomQuery(
-            "ALTER TABLE garments ADD COLUMN garment_type TEXT",
-          );
-        }
+        // Migration 8: Add measurements and garmentType columns to garments table
+        // NOTE: This migration is now obsolete as garments are stored as JSON in orders.garments
+        // Keeping for historical reference but no longer executed
       }
       if (from < 9) {
         // Migration to ensure local DB matches latest backend structure
@@ -155,30 +138,8 @@ class AppDatabase extends _$AppDatabase {
           );
         }
 
-        // Check garments table structure
-        final garmentsResult = await db
-            .customSelect('PRAGMA table_info(garments)')
-            .get();
-        final garmentsColumns = garmentsResult
-            .map((row) => row.data['name'] as String)
-            .toSet();
-
-        // Ensure garments table has all required fields
-        if (!garmentsColumns.contains('measurements')) {
-          await m.issueCustomQuery(
-            "ALTER TABLE garments ADD COLUMN measurements TEXT",
-          );
-        }
-        if (!garmentsColumns.contains('garment_type')) {
-          await m.issueCustomQuery(
-            "ALTER TABLE garments ADD COLUMN garment_type TEXT",
-          );
-        }
-        if (!garmentsColumns.contains('rate')) {
-          await m.issueCustomQuery(
-            "ALTER TABLE garments ADD COLUMN rate REAL DEFAULT 0",
-          );
-        }
+        // NOTE: Garments table migrations removed as garments are now stored as JSON in orders.garments
+        // The garments table is no longer used in the current schema
       }
       if (from < 10) {
         // Add network operations queue table for resilient sync

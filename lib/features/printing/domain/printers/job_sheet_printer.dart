@@ -561,6 +561,8 @@ class JobSheetPrinter {
       'Knee',
       'Lower leg',
       'Bottom',
+      'Turban',
+      'Shoe',
     };
     return trouserKeys.contains(key);
   }

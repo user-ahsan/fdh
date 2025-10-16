@@ -59,6 +59,8 @@ class OrderService {
           'total': total,
           'paid': paid,
           'garments': garments.length,
+          'measurementsCount': measurements.length,
+          'hasMeasurements': measurements.isNotEmpty,
         },
       );
 
@@ -82,7 +84,6 @@ class OrderService {
           data: {
             'type': garment.type.name,
             'quantity': garment.quantity,
-            'measurements': garment.measurements,
             'notes': garment.notes,
           },
         );
@@ -99,6 +100,8 @@ class OrderService {
           'orderId': orderId,
           'orderNumber': orderNumber,
           'garmentsCount': garments.length,
+          'measurementsCount': measurements.length,
+          'hasMeasurements': measurements.isNotEmpty,
         },
       );
 
@@ -275,6 +278,8 @@ class OrderService {
           'existingTotal': existingOrder.total,
           'newTotal': total,
           'garmentsCount': garments.length,
+          'measurementsCount': measurements?.length ?? 0,
+          'hasMeasurements': (measurements?.isNotEmpty ?? false),
         },
       );
 
@@ -286,7 +291,6 @@ class OrderService {
           data: {
             'type': garment.type.name,
             'quantity': garment.quantity,
-            'measurements': garment.measurements,
             'notes': garment.notes,
           },
         );

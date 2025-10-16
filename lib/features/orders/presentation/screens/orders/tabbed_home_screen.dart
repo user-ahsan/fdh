@@ -463,7 +463,10 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
 
     return RefreshIndicator(
       onRefresh: () async {
-        developer.log('Pull-to-refresh Active Orders', name: 'UI.Refresh');
+        developer.log(
+          'Pull-to-refresh Active Orders - syncing order-level measurements',
+          name: 'UI.Refresh',
+        );
         try {
           final syncEngine = widget.ref.read(syncEngineProvider);
           await syncEngine.syncAll();
@@ -475,7 +478,28 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
             widget.ref.read(lastSyncTimeProvider.notifier).state =
                 result.lastSyncTime;
           }
-        } catch (_) {}
+
+          // Show success message
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Sync complete: Orders and measurements updated'),
+                duration: Duration(seconds: 2),
+                backgroundColor: Colors.green,
+              ),
+            );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Sync failed: $e'),
+                duration: const Duration(seconds: 3),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
       },
       child: _buildOrdersList(
         context,
@@ -670,7 +694,10 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
 
     return RefreshIndicator(
       onRefresh: () async {
-        developer.log('Pull-to-refresh Completed Orders', name: 'UI.Refresh');
+        developer.log(
+          'Pull-to-refresh Completed Orders - syncing order-level measurements',
+          name: 'UI.Refresh',
+        );
         try {
           final syncEngine = widget.ref.read(syncEngineProvider);
           await syncEngine.syncAll();
@@ -682,7 +709,28 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
             widget.ref.read(lastSyncTimeProvider.notifier).state =
                 result.lastSyncTime;
           }
-        } catch (_) {}
+
+          // Show success message
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Sync complete: Orders and measurements updated'),
+                duration: Duration(seconds: 2),
+                backgroundColor: Colors.green,
+              ),
+            );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Sync failed: $e'),
+                duration: const Duration(seconds: 3),
+                backgroundColor: Colors.red,
+              ),
+            );
+          }
+        }
       },
       child: _buildOrdersList(
         context,

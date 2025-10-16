@@ -206,7 +206,7 @@ class HelpScreen extends StatelessWidget {
             '1. Tap the + button to create a new order\n'
             '2. Fill in customer details (name, phone, address)\n'
             '3. Set delivery date\n'
-            '4. Add garments with measurements\n'
+            '4. Add garments and order measurements\n'
             '5. Take photos if needed\n'
             '6. Save the order\n\n'
             'Your order will automatically sync to the cloud when connected to the internet.',
@@ -400,4 +400,3 @@ class HelpScreen extends StatelessWidget {
     }
   }
 }
-

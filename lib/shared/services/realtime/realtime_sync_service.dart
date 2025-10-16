@@ -351,6 +351,23 @@ class RealtimeSyncService {
   }
 
   Future<void> _insertOrderFromRemote(Map<String, dynamic> record) async {
+    // Log measurements for debugging
+    if (record['measurements'] != null) {
+      DetailedLogger.info(
+        'Realtime INSERT: Order ${record['order_number']} has measurements',
+        metadata: {
+          'orderId': record['id'],
+          'measurementsType': record['measurements'].runtimeType.toString(),
+          'hasMeasurements': true,
+        },
+      );
+    } else {
+      DetailedLogger.info(
+        'Realtime INSERT: Order ${record['order_number']} has NO measurements',
+        metadata: {'orderId': record['id'], 'hasMeasurements': false},
+      );
+    }
+
     final companion = OrdersCompanion(
       id: Value(record['local_id'] as String? ?? record['id'] as String),
       orderNumber: Value(record['order_number'] as String),
@@ -376,7 +393,14 @@ class RealtimeSyncService {
                   ? jsonEncode(record['measurements'])
                   : null)
             : null,
-      ), // Add order-level measurements
+      ),
+      garments: Value(
+        record['garments'] != null
+            ? (record['garments'] is String
+                  ? record['garments'] as String
+                  : jsonEncode(record['garments']))
+            : null,
+      ),
       total: Value((record['total'] as num?)?.toDouble() ?? 0.0),
       paid: Value((record['paid'] as num?)?.toDouble() ?? 0.0),
       remaining: Value((record['remaining'] as num?)?.toDouble() ?? 0.0),
@@ -394,6 +418,28 @@ class RealtimeSyncService {
     String localId,
     Map<String, dynamic> record,
   ) async {
+    // Log measurements for debugging
+    if (record['measurements'] != null) {
+      DetailedLogger.info(
+        'Realtime UPDATE: Order ${record['order_number']} has measurements',
+        metadata: {
+          'localId': localId,
+          'remoteId': record['id'],
+          'measurementsType': record['measurements'].runtimeType.toString(),
+          'hasMeasurements': true,
+        },
+      );
+    } else {
+      DetailedLogger.info(
+        'Realtime UPDATE: Order ${record['order_number']} has NO measurements',
+        metadata: {
+          'localId': localId,
+          'remoteId': record['id'],
+          'hasMeasurements': false,
+        },
+      );
+    }
+
     final companion = OrdersCompanion(
       id: Value(localId),
       orderNumber: Value(record['order_number'] as String),
@@ -419,7 +465,14 @@ class RealtimeSyncService {
                   ? jsonEncode(record['measurements'])
                   : null)
             : null,
-      ), // Add order-level measurements
+      ),
+      garments: Value(
+        record['garments'] != null
+            ? (record['garments'] is String
+                  ? record['garments'] as String
+                  : jsonEncode(record['garments']))
+            : null,
+      ),
       total: Value((record['total'] as num?)?.toDouble() ?? 0.0),
       paid: Value((record['paid'] as num?)?.toDouble() ?? 0.0),
       remaining: Value((record['remaining'] as num?)?.toDouble() ?? 0.0),

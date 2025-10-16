@@ -260,7 +260,7 @@ class OrderMeasurementsEditor extends HookWidget {
     final focusNode = focusNodes.value[field]!;
     final label = measurementLabels[field] ?? field;
 
-    final alphanumericFields = {'Shoulder', 'shoulder', 'Turban', 'turban'};
+    final alphanumericFields = {'Shoulder', 'Turban'};
     final isAlphanumeric = alphanumericFields.contains(field);
     final keyboardType = isAlphanumeric
         ? TextInputType.text
@@ -290,6 +290,12 @@ class OrderMeasurementsEditor extends HookWidget {
               textInputAction: _getTextInputAction(field),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium,
+              validator: (value) {
+                if (value != null && value.length > 100) {
+                  return 'Value too long (max 100 chars)';
+                }
+                return null;
+              },
               decoration: InputDecoration(
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8.0),

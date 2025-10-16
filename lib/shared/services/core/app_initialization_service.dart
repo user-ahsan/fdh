@@ -310,6 +310,12 @@ class AppInitializationService {
             'last7Days': true,
           },
         );
+
+        // Trigger automatic corruption recovery if recent incidents found
+        await _triggerAutomaticCorruptionRecovery(
+          ref,
+          recentCorruptionLogs.length,
+        );
       }
     } catch (e) {
       DetailedLogger.error(
@@ -318,6 +324,83 @@ class AppInitializationService {
         metadata: {'context': 'comprehensive_integrity_check'},
       );
       rethrow;
+    }
+  }
+
+  /// Trigger automatic corruption recovery during app initialization
+  Future<void> _triggerAutomaticCorruptionRecovery(
+    WidgetRef ref,
+    int recentIncidentsCount,
+  ) async {
+    try {
+      DetailedLogger.info(
+        'Triggering automatic corruption recovery during initialization',
+        metadata: {'recentIncidents': recentIncidentsCount},
+      );
+
+      final ordersDao = _database.ordersDao;
+
+      // Get corruption statistics to determine if recovery is needed
+      final statistics = await ordersDao.getCorruptionStatistics();
+
+      if (statistics.corruptedOrdersCount > 0) {
+        DetailedLogger.info(
+          'Found corrupted orders, starting automatic healing',
+          metadata: {
+            'corruptedOrdersCount': statistics.corruptedOrdersCount,
+            'corruptionRate': statistics.corruptionRate,
+          },
+        );
+
+        // Perform batch auto-healing
+        final healingResult = await ordersDao.batchAutoHealCorruption(
+          healAllOrders: true,
+        );
+
+        if (healingResult.isSuccessful) {
+          DetailedLogger.success(
+            'Automatic corruption recovery completed successfully',
+            metadata: {
+              'healedOrders': healingResult.successfulHealings.length,
+              'failedHealings': healingResult.failedHealings.length,
+              'totalActions': healingResult.totalHealingActions.length,
+            },
+          );
+
+          // Register successful recovery incidents
+          for (final orderId in healingResult.successfulHealings) {
+            _registerCorruptionIncident(
+              ref,
+              orderId,
+              'Unknown', // Order number not available in batch result
+              'Automatic corruption recovery completed during app initialization',
+            );
+          }
+        } else {
+          DetailedLogger.error(
+            'Automatic corruption recovery failed',
+            metadata: {
+              'error': healingResult.message,
+              'failedOrders': healingResult.failedHealings.length,
+            },
+          );
+        }
+      } else {
+        DetailedLogger.info('No corrupted orders found, skipping recovery');
+      }
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to trigger automatic corruption recovery',
+        exception: e,
+        metadata: {'recentIncidents': recentIncidentsCount},
+      );
+
+      ErrorHandlingService.handleError(
+        'Automatic corruption recovery failed: $e',
+        exception: e,
+        type: ErrorType.database,
+        context: 'AppInitializationService._triggerAutomaticCorruptionRecovery',
+      );
     }
   }
 

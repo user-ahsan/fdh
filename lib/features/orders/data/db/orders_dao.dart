@@ -1995,6 +1995,361 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     )..orderBy([(s) => OrderingTerm.desc(s.createdAt)])).get();
   }
 
+  /// Comprehensive corruption auto-healing for a single order
+  Future<CorruptionHealingResult> autoHealOrderCorruption(
+    String orderId,
+  ) async {
+    try {
+      DetailedLogger.info(
+        'Starting comprehensive corruption auto-healing for order',
+        metadata: {'orderId': orderId},
+      );
+
+      final order = await getOrderById(orderId);
+      if (order == null) {
+        return CorruptionHealingResult.failure('Order not found: $orderId', []);
+      }
+
+      final healingActions = <String>[];
+      bool hasCorruption = false;
+
+      // Check and heal garments corruption
+      if (order.garments != null && order.garments!.isNotEmpty) {
+        final garmentsResult = decodeGarments(order.garments);
+        if (garmentsResult.hasCorruption) {
+          hasCorruption = true;
+          await _autoHealCorruptedGarments(order, order.garments!);
+          healingActions.add('Cleared corrupted garments data');
+        }
+      }
+
+      // Check and heal measurements corruption
+      if (order.measurements != null && order.measurements!.isNotEmpty) {
+        final measurementsResult = decodeOrderMeasurements(order);
+        if (measurementsResult.hasCorruption) {
+          hasCorruption = true;
+          await _autoHealCorruptedMeasurements(order, order.measurements!);
+          healingActions.add('Cleared corrupted measurements data');
+        }
+      }
+
+      if (hasCorruption) {
+        // Mark order for sync to update remote
+        await (update(orders)..where((o) => o.id.equals(orderId))).write(
+          OrdersCompanion(
+            syncStatus: const Value('pending'),
+            updatedAt: Value(DateTime.now().toUtc()),
+          ),
+        );
+
+        DetailedLogger.success(
+          'Order corruption auto-healed successfully',
+          metadata: {
+            'orderId': orderId,
+            'orderNumber': order.orderNumber,
+            'healingActions': healingActions,
+          },
+        );
+
+        return CorruptionHealingResult.success(
+          'Order corruption auto-healed',
+          healingActions,
+        );
+      } else {
+        return CorruptionHealingResult.success(
+          'No corruption detected in order',
+          [],
+        );
+      }
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to auto-heal order corruption',
+        exception: e,
+        metadata: {'orderId': orderId},
+      );
+      return CorruptionHealingResult.failure('Auto-healing failed: $e', []);
+    }
+  }
+
+  /// Batch corruption auto-healing for multiple orders
+  Future<BatchCorruptionHealingResult> batchAutoHealCorruption({
+    List<String>? orderIds,
+    bool healAllOrders = false,
+  }) async {
+    try {
+      DetailedLogger.info(
+        'Starting batch corruption auto-healing',
+        metadata: {
+          'healAllOrders': healAllOrders,
+          'specificOrderIds': orderIds?.length ?? 0,
+        },
+      );
+
+      List<String> targetOrderIds;
+      if (healAllOrders) {
+        final allOrders = await getAllOrders();
+        targetOrderIds = allOrders.map((o) => o.id).toList();
+      } else if (orderIds != null && orderIds.isNotEmpty) {
+        targetOrderIds = orderIds;
+      } else {
+        return BatchCorruptionHealingResult.failure(
+          'No orders specified for batch healing',
+          [],
+          [],
+        );
+      }
+
+      final healingResults = <CorruptionHealingResult>[];
+      final successfulHealings = <String>[];
+      final failedHealings = <String>[];
+
+      for (final orderId in targetOrderIds) {
+        final result = await autoHealOrderCorruption(orderId);
+        healingResults.add(result);
+
+        if (result.isSuccessful) {
+          successfulHealings.add(orderId);
+        } else {
+          failedHealings.add(orderId);
+        }
+      }
+
+      final totalActions = healingResults
+          .expand((r) => r.healingActions)
+          .toList();
+
+      DetailedLogger.success(
+        'Batch corruption auto-healing completed',
+        metadata: {
+          'totalOrders': targetOrderIds.length,
+          'successfulHealings': successfulHealings.length,
+          'failedHealings': failedHealings.length,
+          'totalHealingActions': totalActions.length,
+        },
+      );
+
+      return BatchCorruptionHealingResult.success(
+        'Batch healing completed: ${successfulHealings.length}/${targetOrderIds.length} orders healed',
+        totalActions,
+        successfulHealings,
+        failedHealings,
+      );
+    } catch (e) {
+      DetailedLogger.error(
+        'Batch corruption auto-healing failed',
+        exception: e,
+      );
+      return BatchCorruptionHealingResult.failure(
+        'Batch healing failed: $e',
+        [],
+        [],
+      );
+    }
+  }
+
+  /// Auto-heal corrupted garments by clearing them
+  Future<void> _autoHealCorruptedGarments(
+    Order order,
+    String corruptedData,
+  ) async {
+    try {
+      DetailedLogger.info(
+        'Auto-healing corrupted garments',
+        metadata: {
+          'orderId': order.id,
+          'orderNumber': order.orderNumber,
+          'corruptedData': corruptedData.substring(
+            0,
+            corruptedData.length > 50 ? 50 : corruptedData.length,
+          ),
+        },
+      );
+
+      await (update(orders)..where((o) => o.id.equals(order.id))).write(
+        OrdersCompanion(
+          garments: const Value(null),
+          updatedAt: Value(DateTime.now().toUtc()),
+          syncStatus: const Value('pending'),
+        ),
+      );
+
+      DetailedLogger.success(
+        'Corrupted garments cleared - order can now be edited',
+        metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
+      );
+    } catch (e) {
+      DetailedLogger.error(
+        'Failed to auto-heal corrupted garments',
+        exception: e,
+        metadata: {'orderId': order.id},
+      );
+    }
+  }
+
+  /// Comprehensive corruption prevention for new data
+  Future<CorruptionPreventionResult> preventCorruption({
+    required String orderId,
+    Map<String, String>? measurements,
+    List<Map<String, dynamic>>? garments,
+  }) async {
+    try {
+      final preventionActions = <String>[];
+      bool hasIssues = false;
+
+      // Validate measurements before encoding
+      if (measurements != null) {
+        final validationResult = _validateMeasurementsData(measurements);
+        if (!validationResult.isValid) {
+          hasIssues = true;
+          preventionActions.addAll(validationResult.issues);
+        }
+      }
+
+      // Validate garments before encoding
+      if (garments != null) {
+        final validationResult = _validateGarmentsData(garments);
+        if (!validationResult.isValid) {
+          hasIssues = true;
+          preventionActions.addAll(validationResult.issues);
+        }
+      }
+
+      if (hasIssues) {
+        DetailedLogger.warning(
+          'Corruption prevention detected issues',
+          metadata: {'orderId': orderId, 'issues': preventionActions},
+        );
+
+        return CorruptionPreventionResult.failure(
+          'Data validation failed',
+          preventionActions,
+        );
+      }
+
+      return CorruptionPreventionResult.success(
+        'Data validation passed',
+        preventionActions,
+      );
+    } catch (e) {
+      DetailedLogger.error(
+        'Corruption prevention failed',
+        exception: e,
+        metadata: {'orderId': orderId},
+      );
+      return CorruptionPreventionResult.failure(
+        'Prevention check failed: $e',
+        [],
+      );
+    }
+  }
+
+  /// Validate measurements data for corruption prevention
+  DataValidationResult _validateMeasurementsData(
+    Map<String, String> measurements,
+  ) {
+    final issues = <String>[];
+
+    for (final entry in measurements.entries) {
+      // Check for empty keys or values
+      if (entry.key.trim().isEmpty) {
+        issues.add('Empty measurement key found');
+      }
+      if (entry.value.trim().isEmpty) {
+        issues.add('Empty measurement value for key: ${entry.key}');
+      }
+
+      // Check for reasonable value lengths
+      if (entry.value.length > 100) {
+        issues.add('Measurement value too long for key: ${entry.key}');
+      }
+
+      // Check for suspicious characters that might cause JSON issues
+      if (entry.value.contains('"') || entry.value.contains('\\')) {
+        issues.add(
+          'Suspicious characters in measurement value for key: ${entry.key}',
+        );
+      }
+    }
+
+    return DataValidationResult(isValid: issues.isEmpty, issues: issues);
+  }
+
+  /// Validate garments data for corruption prevention
+  DataValidationResult _validateGarmentsData(
+    List<Map<String, dynamic>> garments,
+  ) {
+    final issues = <String>[];
+
+    for (int i = 0; i < garments.length; i++) {
+      final garment = garments[i];
+
+      // Check required fields
+      if (!garment.containsKey('id') || garment['id'] == null) {
+        issues.add('Garment $i missing required id field');
+      }
+      if (!garment.containsKey('type') || garment['type'] == null) {
+        issues.add('Garment $i missing required type field');
+      }
+
+      // Check for reasonable field values
+      if (garment.containsKey('id') && garment['id'] is String) {
+        final id = garment['id'] as String;
+        if (id.length > 100) {
+          issues.add('Garment $i has id too long');
+        }
+      }
+
+      if (garment.containsKey('type') && garment['type'] is String) {
+        final type = garment['type'] as String;
+        if (type.length > 50) {
+          issues.add('Garment $i has type too long');
+        }
+      }
+    }
+
+    return DataValidationResult(isValid: issues.isEmpty, issues: issues);
+  }
+
+  /// Get corruption statistics for monitoring
+  Future<CorruptionStatistics> getCorruptionStatistics() async {
+    try {
+      final corruptionLogs = await getAuditLogs(
+        operationType: 'corruption_detected',
+        fromDate: DateTime.now().subtract(const Duration(days: 30)),
+      );
+
+      final backupLogs = await getAuditLogs(
+        operationType: 'corruption_backup',
+        fromDate: DateTime.now().subtract(const Duration(days: 30)),
+      );
+
+      final totalOrders = await getAllOrders();
+      final corruptedOrders = <String>{};
+
+      for (final log in corruptionLogs) {
+        corruptedOrders.add(log.entityId);
+      }
+
+      final corruptionRate = totalOrders.isNotEmpty
+          ? (corruptedOrders.length / totalOrders.length * 100)
+          : 0.0;
+
+      return CorruptionStatistics(
+        totalCorruptionIncidents: corruptionLogs.length,
+        totalBackupsCreated: backupLogs.length,
+        corruptedOrdersCount: corruptedOrders.length,
+        totalOrdersCount: totalOrders.length,
+        corruptionRate: corruptionRate,
+        lastCorruptionDate: corruptionLogs.isNotEmpty
+            ? corruptionLogs.first.createdAt
+            : null,
+      );
+    } catch (e) {
+      DetailedLogger.error('Failed to get corruption statistics', exception: e);
+      return CorruptionStatistics.empty();
+    }
+  }
+
   Future<List<SyncLog>> getFailedSyncLogs() async {
     return await (select(syncLogs)
           ..where((s) => s.status.equals('failed'))
@@ -2185,6 +2540,167 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       'paused': allOps.where((op) => op.status == 'paused').length,
       'completed': allOps.where((op) => op.status == 'completed').length,
       'failed': allOps.where((op) => op.status == 'failed').length,
+    };
+  }
+}
+
+// Corruption healing result classes
+class CorruptionHealingResult {
+  final bool isSuccessful;
+  final String message;
+  final List<String> healingActions;
+
+  CorruptionHealingResult._({
+    required this.isSuccessful,
+    required this.message,
+    required this.healingActions,
+  });
+
+  factory CorruptionHealingResult.success(
+    String message,
+    List<String> actions,
+  ) {
+    return CorruptionHealingResult._(
+      isSuccessful: true,
+      message: message,
+      healingActions: actions,
+    );
+  }
+
+  factory CorruptionHealingResult.failure(
+    String message,
+    List<String> actions,
+  ) {
+    return CorruptionHealingResult._(
+      isSuccessful: false,
+      message: message,
+      healingActions: actions,
+    );
+  }
+}
+
+class BatchCorruptionHealingResult {
+  final bool isSuccessful;
+  final String message;
+  final List<String> totalHealingActions;
+  final List<String> successfulHealings;
+  final List<String> failedHealings;
+
+  BatchCorruptionHealingResult._({
+    required this.isSuccessful,
+    required this.message,
+    required this.totalHealingActions,
+    required this.successfulHealings,
+    required this.failedHealings,
+  });
+
+  factory BatchCorruptionHealingResult.success(
+    String message,
+    List<String> totalActions,
+    List<String> successful,
+    List<String> failed,
+  ) {
+    return BatchCorruptionHealingResult._(
+      isSuccessful: true,
+      message: message,
+      totalHealingActions: totalActions,
+      successfulHealings: successful,
+      failedHealings: failed,
+    );
+  }
+
+  factory BatchCorruptionHealingResult.failure(
+    String message,
+    List<String> totalActions,
+    List<String> failed,
+  ) {
+    return BatchCorruptionHealingResult._(
+      isSuccessful: false,
+      message: message,
+      totalHealingActions: totalActions,
+      successfulHealings: [],
+      failedHealings: failed,
+    );
+  }
+}
+
+class CorruptionPreventionResult {
+  final bool isSuccessful;
+  final String message;
+  final List<String> preventionActions;
+
+  CorruptionPreventionResult._({
+    required this.isSuccessful,
+    required this.message,
+    required this.preventionActions,
+  });
+
+  factory CorruptionPreventionResult.success(
+    String message,
+    List<String> actions,
+  ) {
+    return CorruptionPreventionResult._(
+      isSuccessful: true,
+      message: message,
+      preventionActions: actions,
+    );
+  }
+
+  factory CorruptionPreventionResult.failure(
+    String message,
+    List<String> actions,
+  ) {
+    return CorruptionPreventionResult._(
+      isSuccessful: false,
+      message: message,
+      preventionActions: actions,
+    );
+  }
+}
+
+class DataValidationResult {
+  final bool isValid;
+  final List<String> issues;
+
+  DataValidationResult({required this.isValid, required this.issues});
+}
+
+class CorruptionStatistics {
+  final int totalCorruptionIncidents;
+  final int totalBackupsCreated;
+  final int corruptedOrdersCount;
+  final int totalOrdersCount;
+  final double corruptionRate;
+  final DateTime? lastCorruptionDate;
+
+  CorruptionStatistics({
+    required this.totalCorruptionIncidents,
+    required this.totalBackupsCreated,
+    required this.corruptedOrdersCount,
+    required this.totalOrdersCount,
+    required this.corruptionRate,
+    this.lastCorruptionDate,
+  });
+
+  factory CorruptionStatistics.empty() {
+    return CorruptionStatistics(
+      totalCorruptionIncidents: 0,
+      totalBackupsCreated: 0,
+      corruptedOrdersCount: 0,
+      totalOrdersCount: 0,
+      corruptionRate: 0.0,
+      lastCorruptionDate: null,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'totalCorruptionIncidents': totalCorruptionIncidents,
+      'totalBackupsCreated': totalBackupsCreated,
+      'corruptedOrdersCount': corruptedOrdersCount,
+      'totalOrdersCount': totalOrdersCount,
+      'corruptionRate': corruptionRate,
+      'lastCorruptionDate': lastCorruptionDate?.toIso8601String(),
     };
   }
 }

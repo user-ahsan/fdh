@@ -170,7 +170,7 @@ class GarmentSelectionSection extends HookWidget {
         ),
       );
 
-      if (type.name == 'sherwani' && selected) {
+      if (type.id == 'sherwani' && selected) {
         chips.add(_buildSherwaniAccessories(context, sherwaniAccessories));
       }
     }
@@ -297,7 +297,7 @@ class GarmentSelectionSection extends HookWidget {
 
       DetailedLogger.ui(
         'Garment selected',
-        metadata: {'garmentType': type.name, 'quantity': 1},
+        metadata: {'garmentType': type.id, 'quantity': 1},
       );
     } else {
       final currentQuantity = quantities[type.id] ?? 1;
@@ -309,7 +309,7 @@ class GarmentSelectionSection extends HookWidget {
 
       DetailedLogger.ui(
         'Quantity incremented',
-        metadata: {'garmentType': type.name, 'quantity': nextQuantity},
+        metadata: {'garmentType': type.id, 'quantity': nextQuantity},
       );
     }
   }
@@ -326,7 +326,7 @@ class GarmentSelectionSection extends HookWidget {
 
     DetailedLogger.ui(
       'Garment deselected via long press',
-      metadata: {'garmentType': type.name, 'remainingSelected': next.length},
+      metadata: {'garmentType': type.id, 'remainingSelected': next.length},
     );
   }
 }

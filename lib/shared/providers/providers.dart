@@ -19,7 +19,6 @@ import '../services/core/settings_service.dart';
 import '../models/garment_type.dart';
 import '../models/order.dart' as models;
 import '../services/orders/order_numbering_service.dart';
-import '../../features/sync/data/garment_type_sync_service.dart';
 import '../../features/sync/data/sync_status_service.dart';
 import '../../features/printing/domain/printers/pdf_printer.dart';
 import '../../features/printing/domain/printers/printer_interface.dart';
@@ -484,37 +483,11 @@ final filteredOrdersProvider =
       );
     });
 
-// Garment type sync providers
-final garmentTypeSyncServiceProvider = Provider<GarmentTypeSyncService>((ref) {
-  return GarmentTypeSyncService();
-});
+// Removed: Garment type sync providers not needed for built-in types only
 
-final garmentTypeSyncStatusProvider =
-    FutureProvider.family<GarmentTypeSyncStatus, String>((
-      ref,
-      garmentTypeId,
-    ) async {
-      final syncService = ref.watch(garmentTypeSyncServiceProvider);
-      return await syncService.getGarmentTypeSyncStatus(garmentTypeId);
-    });
-
-final allGarmentTypeSyncStatusesProvider =
-    FutureProvider<Map<String, GarmentTypeSyncStatus>>((ref) async {
-      final syncService = ref.watch(garmentTypeSyncServiceProvider);
-      return await syncService.getAllGarmentTypeSyncStatuses();
-    });
-
-// Garment types provider (merged built-ins + custom, active-first then sortOrder)
+// Garment types provider (built-in types only)
 final garmentTypesProvider = Provider<List<GarmentType>>((ref) {
-  final all = SettingsService.getAllGarmentTypes();
-  final List<GarmentType> copy = List<GarmentType>.from(all);
-  copy.sort((a, b) {
-    if (a.isActive != b.isActive) {
-      return a.isActive ? -1 : 1;
-    }
-    return a.sortOrder.compareTo(b.sortOrder);
-  });
-  return copy;
+  return GarmentType.values;
 });
 
 // Theme providers

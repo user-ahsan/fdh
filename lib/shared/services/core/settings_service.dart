@@ -107,12 +107,16 @@ class SettingsService {
           throw TimeoutException('SharedPreferences initialization timeout');
         },
       );
+      
+      // Simplified: No custom garment types to load
+      
     } catch (e) {
       // If timeout or error, schedule retry in background
       print('[SettingsService] Initialization failed: $e, scheduling retry');
       Future.delayed(const Duration(milliseconds: 500), () async {
         try {
           _prefs = await SharedPreferences.getInstance();
+          // Simplified: No custom garment types to load
           print('[SettingsService] Retry initialization successful');
         } catch (retryError) {
           print('[SettingsService] Retry initialization failed: $retryError');
@@ -1690,36 +1694,11 @@ The policies ensure:
     await setOrderStartCounters(map);
   }
 
-  // Garment type management
-  static Future<void> addCustomGarmentType(GarmentType type) async {
-    final currentTypes = customGarmentTypes;
-    if (!currentTypes.any((t) => t.name == type.name)) {
-      currentTypes.add(type);
-      await setCustomGarmentTypes(currentTypes);
-    }
-  }
-
-  static Future<void> removeCustomGarmentType(String typeName) async {
-    final currentTypes = customGarmentTypes;
-    currentTypes.removeWhere((t) => t.name == typeName);
-    await setCustomGarmentTypes(currentTypes);
-  }
-
-  static Future<void> updateCustomGarmentType(
-    String oldName,
-    GarmentType newType,
-  ) async {
-    final currentTypes = customGarmentTypes;
-    final index = currentTypes.indexWhere((t) => t.name == oldName);
-    if (index != -1) {
-      currentTypes[index] = newType;
-      await setCustomGarmentTypes(currentTypes);
-    }
-  }
+  // Removed: Custom garment type management not supported
 
   // Get all available garment types (built-in only)
   static List<GarmentType> getAllGarmentTypes() {
-    return List<GarmentType>.from(GarmentType.builtInValues)
+    return List<GarmentType>.from(GarmentType.values)
       ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
   }
 

@@ -233,21 +233,9 @@ class GarmentTypeSyncService {
     }
   }
 
-  /// Sync all custom garment types to the database
-  Future<List<GarmentTypeSyncResult>> syncAllCustomGarmentTypes() async {
-    final customGarmentTypes = SettingsService.getAllGarmentTypes()
-        .where((gt) => !gt.isBuiltIn)
-        .toList();
+  // Removed: Custom garment type sync not supported
 
-    final results = <GarmentTypeSyncResult>[];
-
-    for (final garmentType in customGarmentTypes) {
-      final result = await syncGarmentType(garmentType);
-      results.add(result);
-    }
-
-    return results;
-  }
+  // Removed: Complex garment type sync with conflict resolution not needed for built-in types only
 
   /// Check sync status of a garment type
   Future<GarmentTypeSyncStatus> getGarmentTypeSyncStatus(
@@ -297,22 +285,9 @@ class GarmentTypeSyncService {
     }
   }
 
-  /// Get sync status for all custom garment types
-  Future<Map<String, GarmentTypeSyncStatus>>
-  getAllGarmentTypeSyncStatuses() async {
-    final customGarmentTypes = SettingsService.getAllGarmentTypes()
-        .where((gt) => !gt.isBuiltIn)
-        .toList();
+  // Removed: Custom garment type sync status not needed
 
-    final statuses = <String, GarmentTypeSyncStatus>{};
-
-    for (final garmentType in customGarmentTypes) {
-      final status = await getGarmentTypeSyncStatus(garmentType.id);
-      statuses[garmentType.id] = status;
-    }
-
-    return statuses;
-  }
+  // Removed: Conflict resolution methods not needed for built-in types only
 }
 
 bool _looksLikeUuid(String? value) {
@@ -415,3 +390,5 @@ extension GarmentTypeSyncStatusExtension on GarmentTypeSyncStatus {
     }
   }
 }
+
+// Removed: Conflict resolution classes not needed for built-in types only

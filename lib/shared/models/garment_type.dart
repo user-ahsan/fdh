@@ -132,35 +132,9 @@ class GarmentType {
     kurtaTrouser,
   ];
 
-  // Runtime-provided types (promoted from custom) to be treated as built-in
-  static List<GarmentType> _runtimeTypes = <GarmentType>[];
+  // Simplified: Only use built-in types, no runtime/custom types
 
-  // Allow services to set runtime types once settings are loaded
-  static void setRuntimeTypes(List<GarmentType> types) {
-    // Ensure copies are marked as built-in
-    final promoted = types
-        .map((t) => t.isBuiltIn ? t : t.copyWith(isBuiltIn: true))
-        .toList();
-    _runtimeTypes = promoted;
-  }
-
-  factory GarmentType.create({
-    required String name,
-    required String displayName,
-    required List<String> measurementFields,
-    required Map<String, String> measurementLabels,
-    int sortOrder = 0,
-  }) {
-    return GarmentType(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      name: name.toLowerCase().replaceAll(' ', '_'),
-      displayName: displayName,
-      measurementFields: measurementFields,
-      measurementLabels: measurementLabels,
-      isBuiltIn: false,
-      sortOrder: sortOrder,
-    );
-  }
+  // Removed: Custom garment type creation not supported
 
   GarmentType copyWith({
     String? id,
@@ -189,6 +163,41 @@ class GarmentType {
     // Search across built-ins and any runtime-provided types
     final all = values;
     return all.firstWhere((type) => type.name == name, orElse: () => other);
+  }
+
+  static GarmentType fromId(String id) {
+    if (id.isEmpty) {
+      return other;
+    }
+    
+    try {
+      // Search across built-ins and any runtime-provided types by ID
+      final all = values;
+      final result = all.firstWhere((type) => type.id == id, orElse: () => other);
+      
+      // If we got 'other' back and the ID wasn't 'other', try fallback strategies
+      if (result.id == 'other' && id != 'other') {
+        // Try to find by name as fallback (for legacy data)
+        final byName = all.firstWhere((type) => type.name == id, orElse: () => other);
+        if (byName.id != 'other') {
+          return byName;
+        }
+        
+        // Try to find by display name as another fallback
+        final byDisplayName = all.firstWhere(
+          (type) => type.displayName.toLowerCase() == id.toLowerCase(), 
+          orElse: () => other,
+        );
+        if (byDisplayName.id != 'other') {
+          return byDisplayName;
+        }
+      }
+      
+      return result;
+    } catch (e) {
+      // If any error occurs during type resolution, return 'other' as safe fallback
+      return other;
+    }
   }
 
   static GarmentType fromJson(Map<String, dynamic> json) {
@@ -233,16 +242,9 @@ class GarmentType {
     return 'GarmentType(id: $id, name: $name, displayName: $displayName, isBuiltIn: $isBuiltIn)';
   }
 
-  // Static list of all garment types considered built-in at runtime
+  // Simplified: Only return built-in values
   static List<GarmentType> get values {
-    // Merge built-ins with runtime-provided, de-dupe by name (runtime wins)
-    final Map<String, GarmentType> byName = {
-      for (final t in builtInValues) t.name: t,
-    };
-    for (final t in _runtimeTypes) {
-      byName[t.name] = t;
-    }
-    final list = byName.values.toList()
+    final list = List<GarmentType>.from(builtInValues)
       ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
     return list;
   }

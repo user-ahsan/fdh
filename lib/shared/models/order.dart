@@ -223,7 +223,7 @@ class Order {
 class Garment {
   final String id;
   final String orderId;
-  final GarmentType type;
+  final String typeId;  // Changed from GarmentType type to String typeId
   final int quantity;
   final double rate;
   final String? notes;
@@ -231,11 +231,21 @@ class Garment {
   const Garment({
     required this.id,
     required this.orderId,
-    required this.type,
+    required this.typeId,
     this.quantity = 1,
     this.rate = 0.0,
     this.notes,
   });
+
+  // Helper method to get the GarmentType object from the type ID with error handling
+  GarmentType get type {
+    try {
+      return GarmentType.fromId(typeId);
+    } catch (e) {
+      // If any error occurs, return 'other' as safe fallback
+      return GarmentType.other;
+    }
+  }
 
   factory Garment.create({
     required String orderId,
@@ -247,7 +257,7 @@ class Garment {
     return Garment(
       id: const Uuid().v4(),
       orderId: orderId,
-      type: type,
+      typeId: type.id,
       quantity: quantity,
       rate: rate,
       notes: notes,
@@ -257,7 +267,8 @@ class Garment {
   Garment copyWith({
     String? id,
     String? orderId,
-    GarmentType? type,
+    String? typeId,
+    GarmentType? type,  // Keep for backward compatibility
     int? quantity,
     double? rate,
     String? notes,
@@ -265,7 +276,7 @@ class Garment {
     return Garment(
       id: id ?? this.id,
       orderId: orderId ?? this.orderId,
-      type: type ?? this.type,
+      typeId: typeId ?? (type?.id) ?? this.typeId,
       quantity: quantity ?? this.quantity,
       rate: rate ?? this.rate,
       notes: notes ?? this.notes,
@@ -276,7 +287,7 @@ class Garment {
     return {
       'id': id,
       'order_id': orderId,
-      'type': type.toJson(),
+      'type_id': typeId,  // Store only the type ID
       'quantity': quantity,
       'rate': rate,
       'notes': notes,
@@ -284,13 +295,41 @@ class Garment {
   }
 
   factory Garment.fromJson(Map<String, dynamic> json) {
+    // Handle both old format (full type object) and new format (type_id)
+    String typeId = GarmentType.other.id; // Default fallback
+    
+    try {
+      if (json.containsKey('type_id')) {
+        // New format: use type_id directly
+        final rawTypeId = json['type_id'];
+        typeId = rawTypeId is String && rawTypeId.isNotEmpty ? rawTypeId : GarmentType.other.id;
+      } else if (json['type'] is String) {
+        // Legacy format: type as string name
+        final typeName = json['type'] as String;
+        if (typeName.isNotEmpty) {
+          final garmentType = GarmentType.fromString(typeName);
+          typeId = garmentType.id;
+        }
+      } else if (json['type'] is Map<String, dynamic>) {
+        // Old format: full type object
+        try {
+          final garmentType = GarmentType.fromJson(json['type'] as Map<String, dynamic>);
+          typeId = garmentType.id;
+        } catch (e) {
+          // If garment type parsing fails, use fallback
+          typeId = GarmentType.other.id;
+        }
+      }
+    } catch (e) {
+      // If any error occurs during type parsing, use 'other' as fallback
+      typeId = GarmentType.other.id;
+    }
+
     return Garment(
       id: json['id'] as String? ?? const Uuid().v4(),
       orderId: json['order_id'] as String? ?? '',
-      type: json['type'] != null
-          ? GarmentType.fromJson(json['type'] as Map<String, dynamic>)
-          : GarmentType.other,
-      quantity: json['quantity'] as int? ?? 1,
+      typeId: typeId,
+      quantity: (json['quantity'] as num?)?.toInt() ?? 1,
       rate: (json['rate'] as num?)?.toDouble() ?? 0.0,
       notes: json['notes'] as String?,
     );
@@ -307,7 +346,7 @@ class Garment {
 
   @override
   String toString() {
-    return 'Garment(id: $id, type: $type, quantity: $quantity)';
+    return 'Garment(id: $id, typeId: $typeId, quantity: $quantity)';
   }
 }
 

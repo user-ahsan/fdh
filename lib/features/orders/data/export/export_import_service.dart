@@ -267,11 +267,25 @@ class ExportImportService {
               final notes = g['notes'] as String?;
               final rate = (g['rate'] as num?)?.toDouble() ?? 0.0;
 
-              // Convert to models.Garment (measurements removed - now order-level only)
+              // Convert to models.Garment with improved type handling
+              String typeId;
+              if (g.containsKey('type_id') && (g['type_id'] as String).isNotEmpty) {
+                // New format: use type_id directly
+                typeId = g['type_id'] as String;
+              } else if (g.containsKey('type_name')) {
+                // Export format: use type_name to find ID
+                final garmentType = GarmentType.fromString(g['type_name'] as String);
+                typeId = garmentType.id;
+              } else {
+                // Legacy format: use type string
+                final garmentType = GarmentType.fromString(typeStr);
+                typeId = garmentType.id;
+              }
+              
               return models.Garment(
                 id: id,
                 orderId: order.id,
-                type: GarmentType.fromString(typeStr),
+                typeId: typeId,
                 quantity: quantity,
                 rate: rate,
                 notes: notes,
@@ -406,6 +420,11 @@ class ExportImportService {
     // Ensure quantity is int
     final q = json['quantity'];
     if (q is double) json['quantity'] = q.toInt();
+    
+    // For export compatibility, also include the type name for legacy imports
+    json['type_name'] = g.type.name;
+    json['type_display_name'] = g.type.displayName;
+    
     // Measurements are now at order level, not garment level
     return json;
   }

@@ -4,7 +4,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:drift/drift.dart' as drift;
 import '../../../../../shared/providers/providers.dart';
 import '../../../../../shared/models/order.dart' as models;
-import '../../../../../shared/models/garment_type.dart';
 import '../../../data/db/app_database.dart';
 import '../../../../../shared/widgets/image_attachment_widget.dart';
 import '../../../../../shared/services/core/detailed_logger.dart';
@@ -594,8 +593,8 @@ class CreateOrderScreen extends HookConsumerWidget {
 
         if (orderWithGarments != null) {
           for (final garment in orderWithGarments.garments) {
-            garmentIds.add(garment.type.name);
-            quantities[garment.type.name] = garment.quantity;
+            garmentIds.add(garment.typeId);
+            quantities[garment.typeId] = garment.quantity;
           }
         }
 
@@ -719,17 +718,16 @@ class CreateOrderScreen extends HookConsumerWidget {
         }
       }
 
-      // Build garments from selection
+      // Build garments from selection using correct typeId structure
       final garments = <models.Garment>[];
-      for (final garmentId in selectedGarmentIds) {
-        final type = GarmentType.fromString(garmentId);
-        final quantity = garmentQuantities[garmentId] ?? 1;
+      for (final garmentTypeId in selectedGarmentIds) {
+        final quantity = garmentQuantities[garmentTypeId] ?? 1;
 
         garments.add(
           models.Garment(
-            id: 'temp_${DateTime.now().microsecondsSinceEpoch}_$garmentId',
-            orderId: '',
-            type: type,
+            id: 'temp_${DateTime.now().microsecondsSinceEpoch}_$garmentTypeId',
+            orderId: '', // Will be set by the service
+            typeId: garmentTypeId, // Use typeId instead of type object
             quantity: quantity,
             notes: null,
           ),

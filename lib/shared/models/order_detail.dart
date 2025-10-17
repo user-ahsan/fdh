@@ -110,7 +110,7 @@ class GarmentDetail {
   factory GarmentDetail.fromModelGarment(Garment garment) {
     return GarmentDetail(
       id: garment.id,
-      type: garment.type.name,
+      type: garment.typeId,  // Use stable type ID
       displayName: garment.type.displayName,
       quantity: garment.quantity,
       rate: garment.rate,

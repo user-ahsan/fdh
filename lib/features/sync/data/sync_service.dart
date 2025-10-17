@@ -325,43 +325,25 @@ class SyncService {
       final garments = orderWithGarments?.garments ?? [];
       final attachments = await _ordersDao.getAttachmentsForOrder(order.id);
 
-      // Get garment type information for each garment
-      final garmentsWithTypeInfo = <Map<String, dynamic>>[];
+      // Use simplified garment data with only type IDs (no redundant type info)
+      final garmentsData = <Map<String, dynamic>>[];
       for (final garment in garments) {
         try {
-          final garmentType = garment.type;
-
-          garmentsWithTypeInfo.add({
-            'type': garment.type.name,
+          garmentsData.add({
+            'id': garment.id,
+            'type_id': garment.typeId,  // Use type ID instead of full type object
             'quantity': garment.quantity,
             'notes': garment.notes,
             'rate': garment.rate,
-            'garment_type_info': {
-              'name': garmentType.name,
-              'display_name': garmentType.displayName,
-              'measurement_fields': garmentType.measurementFields,
-              'measurement_labels': garmentType.measurementLabels,
-              'is_built_in': garmentType.isBuiltIn,
-              'is_active': garmentType.isActive,
-              'sort_order': garmentType.sortOrder,
-            },
           });
         } catch (e) {
-          // Fallback if garment type not found or parse error
-          garmentsWithTypeInfo.add({
-            'type': garment.type.name,
+          // Fallback for corrupted garment data
+          garmentsData.add({
+            'id': garment.id,
+            'type_id': 'other',  // Fallback to 'other' type ID
             'quantity': garment.quantity,
             'notes': garment.notes,
             'rate': garment.rate,
-            'garment_type_info': {
-              'name': garment.type.name,
-              'display_name': garment.type.displayName,
-              'measurement_fields': [],
-              'measurement_labels': {},
-              'is_built_in': false,
-              'is_active': true,
-              'sort_order': 999,
-            },
           });
         }
       }
@@ -429,7 +411,7 @@ class SyncService {
         'total': cappedTotal,
         'paid': cappedPaid,
         'remaining': cappedRemaining,
-        'garments': garmentsWithTypeInfo,
+        'garments': garmentsData,
         'attachments': attachments
             .map(
               (a) => {

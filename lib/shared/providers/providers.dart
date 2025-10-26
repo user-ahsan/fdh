@@ -396,13 +396,13 @@ final allOrdersStreamProvider = StreamProvider.autoDispose<List<app_db.Order>>((
 
 // Optimized with auto-dispose to prevent memory leaks
 final orderByIdProvider = FutureProvider.autoDispose
-    .family<app_db.Order?, String>((ref, orderId) async {
+    .family<models.Order?, String>((ref, orderId) async {
       ref.onDispose(() {
         print('[Provider] Disposing orderByIdProvider for: $orderId');
       });
 
       final ordersDao = ref.read(ordersDaoProvider);
-      return await ordersDao.getOrderById(orderId);
+      return await ordersDao.getOrderByIdWithGarments(orderId);
     });
 
 // Statistics providers

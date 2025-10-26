@@ -1,10 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../../shared/providers/providers.dart';
-import '../../../data/db/app_database.dart' as app_db;
 import '../../../../../shared/models/order.dart' as models;
 import '../../../../../shared/models/order_detail.dart';
 import 'create_order_screen.dart';
@@ -36,8 +36,16 @@ class OrderDetailScreen extends HookConsumerWidget {
             onPressed: () => _editOrder(context),
           ),
           PopupMenuButton<String>(
-            onSelected: (value) =>
-                _handleMenuAction(context, ref, value, isLoading),
+            onSelected: (value) => _handleMenuAction(
+              context,
+              ref,
+              value,
+              isLoading,
+              order.maybeWhen(
+                data: (orderData) => orderData,
+                orElse: () => null,
+              ),
+            ),
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: 'print_receipt',
@@ -110,13 +118,15 @@ class OrderDetailScreen extends HookConsumerWidget {
   Widget _buildOrderDetails(
     BuildContext context,
     WidgetRef ref,
-    app_db.Order order,
+    models.Order order,
     ValueNotifier<bool> isLoading,
   ) {
-    final measurements = ref
-        .read(ordersDaoProvider)
-        .decodeOrderMeasurements(order)
-        .getData();
+    final measurements =
+        order.measurements != null && order.measurements!.isNotEmpty
+        ? (jsonDecode(order.measurements!) as Map<String, dynamic>).map(
+            (k, v) => MapEntry(k, v.toString()),
+          )
+        : <String, String>{};
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
@@ -182,7 +192,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildOrderHeader(BuildContext context, app_db.Order order) {
+  Widget _buildOrderHeader(BuildContext context, models.Order order) {
     return Card(
       elevation: UIConstants.elevationSm,
       shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
@@ -215,7 +225,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildCustomerInfo(BuildContext context, app_db.Order order) {
+  Widget _buildCustomerInfo(BuildContext context, models.Order order) {
     return Card(
       elevation: UIConstants.elevationSm,
       shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
@@ -407,7 +417,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
   }
 
-  Widget _buildDeliveryDateSection(BuildContext context, app_db.Order order) {
+  Widget _buildDeliveryDateSection(BuildContext context, models.Order order) {
     final daysUntilDelivery = order.deliveryDate
         .difference(DateTime.now())
         .inDays;
@@ -580,7 +590,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
   }
 
-  Widget _buildNotesSection(BuildContext context, app_db.Order order) {
+  Widget _buildNotesSection(BuildContext context, models.Order order) {
     return Card(
       elevation: UIConstants.elevationSm,
       shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
@@ -622,7 +632,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildPaymentSection(BuildContext context, app_db.Order order) {
+  Widget _buildPaymentSection(BuildContext context, models.Order order) {
     final paymentPercentage = order.total > 0
         ? ((order.paid / order.total) * 100).round()
         : 0;
@@ -857,7 +867,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildAttachmentsSection(WidgetRef ref, app_db.Order order) {
+  Widget _buildAttachmentsSection(WidgetRef ref, models.Order order) {
     return Builder(
       builder: (context) => Card(
         elevation: UIConstants.elevationSm,
@@ -942,7 +952,9 @@ class OrderDetailScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildGarmentsSection(WidgetRef ref, app_db.Order order) {
+  Widget _buildGarmentsSection(WidgetRef ref, models.Order order) {
+    final garments = order.garments;
+
     return Builder(
       builder: (context) => Card(
         elevation: UIConstants.elevationSm,
@@ -980,43 +992,53 @@ class OrderDetailScreen extends HookConsumerWidget {
                 ],
               ),
               const SizedBox(height: UIConstants.spacing),
-              // Get garments from order data using new DAO method
-              FutureBuilder<models.Order?>(
-                future: ref
-                    .read(ordersDaoProvider)
-                    .getOrderByIdWithGarments(order.id),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  if (snapshot.hasError) {
-                    DetailedLogger.error(
-                      'Error loading order with garments',
-                      exception: snapshot.error,
-                      metadata: {'orderId': order.id},
-                    );
-                    return Text('Error loading garments: ${snapshot.error}');
-                  }
-
-                  final orderWithGarments = snapshot.data;
-                  final garments = orderWithGarments?.garments ?? [];
-                  if (garments.isEmpty) {
-                    return const Text('No garments found');
-                  }
-
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: garments
-                        .map(
-                          (garment) =>
-                              _buildGarmentChipFromModel(context, garment),
-                        )
-                        .toList(),
-                  );
-                },
-              ),
+              if (garments.isEmpty)
+                Column(
+                  children: [
+                    const Text('No garments found'),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.1),
+                        border: Border.all(
+                          color: Colors.orange.withOpacity(0.3),
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            color: Colors.orange[700],
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'If you expected garments to be here, there may be a data issue. Try refreshing or contact support.',
+                              style: TextStyle(
+                                color: Colors.orange[700],
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: garments
+                      .map(
+                        (garment) =>
+                            _buildGarmentChipFromModel(context, garment),
+                      )
+                      .toList(),
+                ),
             ],
           ),
         ),
@@ -1077,7 +1099,7 @@ class OrderDetailScreen extends HookConsumerWidget {
 
   Widget _buildMeasurementsSection(
     WidgetRef ref,
-    app_db.Order order,
+    models.Order order,
     Map<String, String> measurements,
   ) {
     DetailedLogger.ui(
@@ -1294,7 +1316,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildSyncStatusCard(app_db.Order order) {
+  Widget _buildSyncStatusCard(models.Order order) {
     Color statusColor;
     String statusText;
 
@@ -1368,13 +1390,14 @@ class OrderDetailScreen extends HookConsumerWidget {
     WidgetRef ref,
     String action,
     ValueNotifier<bool> isLoading,
+    models.Order? order,
   ) async {
     switch (action) {
       case 'print_receipt':
-        await _printReceipt(context, ref, null);
+        await _printReceipt(context, ref, order);
         break;
       case 'print_job_sheet':
-        await _printJobSheet(context, ref, null);
+        await _printJobSheet(context, ref, order);
         break;
       case 'mark_completed':
         await _markCompleted(context, ref, isLoading);
@@ -1388,11 +1411,13 @@ class OrderDetailScreen extends HookConsumerWidget {
   Future<void> _printReceipt(
     BuildContext context,
     WidgetRef ref,
-    app_db.Order? order,
+    models.Order? order,
   ) async {
-    app_db.Order? orderToUse = order;
+    models.Order? orderToUse = order;
     if (orderToUse == null) {
-      final orderData = await ref.read(ordersDaoProvider).getOrderById(orderId);
+      final orderData = await ref
+          .read(ordersDaoProvider)
+          .getOrderByIdWithGarments(orderId);
       if (orderData == null) return;
       orderToUse = orderData;
     }
@@ -1403,32 +1428,28 @@ class OrderDetailScreen extends HookConsumerWidget {
   Future<void> _printJobSheet(
     BuildContext context,
     WidgetRef ref,
-    app_db.Order? order,
+    models.Order? order,
   ) async {
-    final app_db.Order orderToUse;
-    if (order == null) {
-      final orderData = await ref.read(ordersDaoProvider).getOrderById(orderId);
+    models.Order? orderToUse = order;
+    if (orderToUse == null) {
+      final orderData = await ref
+          .read(ordersDaoProvider)
+          .getOrderByIdWithGarments(orderId);
       if (orderData == null) return;
       orderToUse = orderData;
-    } else {
-      orderToUse = order;
     }
 
     try {
-      final orderWithGarments = await ref
-          .read(ordersDaoProvider)
-          .getOrderByIdWithGarments(orderToUse.id);
-
-      if (orderWithGarments == null) return;
-
-      final List<GarmentDetail> garmentDetails = orderWithGarments.garments
+      final List<GarmentDetail> garmentDetails = orderToUse.garments
           .map((g) => GarmentDetail.fromModelGarment(g))
           .toList();
 
-      final orderMeasurements = ref
-          .read(ordersDaoProvider)
-          .decodeOrderMeasurements(orderToUse)
-          .getData();
+      final orderMeasurements =
+          orderToUse.measurements != null && orderToUse.measurements!.isNotEmpty
+          ? (jsonDecode(orderToUse.measurements!) as Map<String, dynamic>).map(
+              (k, v) => MapEntry(k, v.toString()),
+            )
+          : <String, String>{};
 
       final orderDetail = OrderDetail.fromDatabaseOrder(
         orderToUse,
@@ -1662,18 +1683,22 @@ class OrderDetailScreen extends HookConsumerWidget {
           .read(ordersDaoProvider)
           .getOrderByIdWithGarments(orderId);
       if (orderWithGarments == null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Order not found')));
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Order not found')));
+        }
         return;
       }
 
       // Get database order for measurements
       final dbOrder = await ref.read(ordersDaoProvider).getOrderById(orderId);
       if (dbOrder == null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Order not found')));
+        if (context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Order not found')));
+        }
         return;
       }
 
@@ -1761,7 +1786,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
   }
 
-  Widget _buildReminderSection(WidgetRef ref, app_db.Order order) {
+  Widget _buildReminderSection(WidgetRef ref, models.Order order) {
     return Builder(
       builder: (context) => Card(
         elevation: UIConstants.elevationSm,

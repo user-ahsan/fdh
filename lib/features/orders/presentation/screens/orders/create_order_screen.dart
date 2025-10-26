@@ -654,9 +654,11 @@ class CreateOrderScreen extends HookConsumerWidget {
 
     if (selectedGarmentIds.isEmpty) {
       DetailedLogger.ui('No garments selected');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select at least one garment')),
-      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please select at least one garment')),
+        );
+      }
       return;
     }
 
@@ -669,9 +671,11 @@ class CreateOrderScreen extends HookConsumerWidget {
         'Invalid total amount',
         metadata: {'total': totalController.text},
       );
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid total amount')),
-      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter a valid total amount')),
+        );
+      }
       return;
     }
 

@@ -1,10 +1,27 @@
 # DulhaHouse Order Management System
 
-**Version**: 1.1.12+14  
+**Version**: 1.1.13+15  
 **Build Date**: December 20, 2024  
 **Platform**: Flutter (Multi-platform)
 
 A production-ready, offline-first order management system for businesses with comprehensive analytics, real-time synchronization, complete print settings configuration, and advanced corruption recovery capabilities.
+
+---
+
+## 🆕 What's New in v1.1.13
+
+### 🖨️ Print System Improvements & Comprehensive Logging
+- **Custom Page Size Fixes** - Fully configurable custom page sizes with accurate dimensions
+- **Scaling Improvements** - Properly scaled padding and content across all page sizes
+- **Enhanced Margins** - Reduced default margin from 0.6" to 0.3" for better print quality
+- **Comprehensive Logging** - Detailed logging throughout PDF generation for better debugging
+- **Performance Monitoring** - Track PDF file sizes, scale factors, and generation metrics
+
+### 📊 Technical Enhancements
+- **Detailed Page Format Logging** - Logs page dimensions, scale factors, and margin information
+- **Unit Conversion Tracking** - Tracks mm/cm/inches conversions with detailed metadata
+- **Error Context Logging** - Enhanced error handling with detailed context
+- **Performance Metrics** - File size tracking (bytes/KB) and generation time metrics
 
 ---
 
@@ -524,8 +541,8 @@ See our [project board](#) for detailed roadmap.
 
 ## 📈 Stats
 
-- **Version**: 1.1.12+14
-- **Lines of Code**: ~15,000+
+- **Version**: 1.1.13+15
+- **Lines of Code**: ~15,500+
 - **Test Coverage**: ~70%
 - **Supported Platforms**: 6
 - **Active Users**: Growing
@@ -545,6 +562,7 @@ See our [project board](#) for detailed roadmap.
 
 ## 📅 Version History
 
+- **v1.1.13** (2024-12-20) - Print System Improvements & Comprehensive Logging
 - **v1.1.12** (2024-12-20) - Order Garments Display Bug Fixes & Context Safety Improvements
 - **v1.1.11** (2024-12-19) - Comprehensive Corruption Recovery System & Data Integrity Monitoring
 - **v1.1.10** (2024-12-18) - Measurements System Overhaul & Enhanced Synchronization

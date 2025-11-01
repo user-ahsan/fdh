@@ -5,6 +5,74 @@ All notable changes to the FDH Order Management System will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.13] - 2024-12-20
+
+### 🖨️ Print System Improvements & Comprehensive Logging
+
+#### Custom Page Size Fixes
+- **Fixed**: Custom page size now fully configurable with accurate dimensions
+- **Fixed**: Scaling padding in customer receipts based on page size
+- **Enhanced**: Reduced default margin from 0.6" to 0.3" for custom page formats
+- **Improved**: Better content scaling across all page sizes
+
+#### Technical Enhancements
+- **Added**: Comprehensive logging throughout PDF generation
+- **Added**: Detailed page format logging with dimensions and scale factors
+- **Added**: Performance metrics logging for PDF generation
+- **Enhanced**: Scale factor calculation with detailed metrics
+- **Improved**: Error handling with detailed context logging
+
+### 🔧 Code Quality Improvements
+
+#### Logging Infrastructure
+- **Added**: DetailedLogger integration for PDF generation
+- **Added**: Per-page format logging (A4, A5, Letter, Legal, Custom)
+- **Added**: Unit conversion logging (mm/cm/inches)
+- **Added**: Scale factor calculation logging with metadata
+- **Enhanced**: Success/failure logging with file sizes and dimensions
+
+#### Performance Monitoring
+- **Added**: PDF file size tracking (bytes/KB)
+- **Added**: Scale factor calculation tracking
+- **Added**: Page format dimension logging
+- **Added**: Unit conversion tracking
+
+### 📊 Impact Summary
+
+#### Print Quality Improvements
+- ✅ Accurate custom page size dimensions
+- ✅ Properly scaled content on all page sizes
+- ✅ Reduced unnecessary margins
+- ✅ Better visual balance across page formats
+
+#### Development & Debugging
+- ✅ Comprehensive logging for troubleshooting
+- ✅ Detailed metrics for performance analysis
+- ✅ Better error context with metadata
+- ✅ Enhanced debugging capabilities
+
+### 🔄 Migration Notes
+
+#### For Developers
+- **No Breaking Changes**: All existing functionality remains intact
+- **Enhanced Logging**: Comprehensive logging now available for PDF generation
+- **Better Debugging**: Detailed metrics available for troubleshooting
+- **Improved Performance Monitoring**: Track PDF generation performance
+
+#### For Users
+- **Better Print Quality**: Custom page sizes now accurately reflected in printouts
+- **Improved Scaling**: Content properly scales across different page sizes
+- **Enhanced Reliability**: Better error handling and logging
+
+### 📚 Documentation Updates
+
+#### Updated Documentation
+- **Print Settings**: Updated to reflect custom page size fixes
+- **Logging Guide**: Enhanced logging documentation for PDF generation
+- **Troubleshooting**: Added logging-based troubleshooting guide
+
+---
+
 ## [1.1.12] - 2024-12-20
 
 ### 🐛 Critical Bug Fixes

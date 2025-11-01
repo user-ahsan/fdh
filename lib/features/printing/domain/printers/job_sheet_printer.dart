@@ -8,6 +8,7 @@ import '../../../../shared/models/order_detail.dart';
 import '../../../../shared/models/garment_type.dart';
 import '../../../../shared/services/core/settings_service.dart';
 import '../../../../shared/services/core/error_handling_service.dart';
+import '../../../../shared/services/core/detailed_logger.dart';
 
 /// Dedicated generator for Tailor Job Sheet PDF
 class JobSheetPrinter {
@@ -22,7 +23,20 @@ class JobSheetPrinter {
   double _calculateScaleFactor(PdfPageFormat pageFormat) {
     final referenceArea = PdfPageFormat.a4.width * PdfPageFormat.a4.height;
     final currentArea = pageFormat.width * pageFormat.height;
-    return sqrt(currentArea / referenceArea).clamp(0.5, 1.5);
+    final rawScale = sqrt(currentArea / referenceArea);
+    final clampedScale = rawScale.clamp(0.5, 1.5);
+
+    DetailedLogger.perf(
+      '📊 Job sheet scale factor calculated',
+      metadata: {
+        'referenceArea': referenceArea.toStringAsFixed(2),
+        'currentArea': currentArea.toStringAsFixed(2),
+        'rawScale': rawScale.toStringAsFixed(3),
+        'clampedScale': clampedScale.toStringAsFixed(3),
+      },
+    );
+
+    return clampedScale;
   }
 
   double _estimatePillsHeight({
@@ -76,10 +90,30 @@ class JobSheetPrinter {
     String? logoPath,
     String? notes,
   }) async {
+    DetailedLogger.info(
+      '🎨 Starting job sheet PDF generation',
+      metadata: {
+        'orderId': order.id,
+        'orderNumber': order.orderNumber,
+        'customerName': order.customerName,
+        'hasLogo': logoPath != null && logoPath.isNotEmpty,
+      },
+    );
+
     final doc = pw.Document();
 
     // Calculate dynamic scale factor based on paper size
     final double paperScale = _calculateScaleFactor(pageFormat);
+
+    DetailedLogger.info(
+      '📏 Job sheet page format calculated',
+      metadata: {
+        'widthPoints': pageFormat.width,
+        'heightPoints': pageFormat.height,
+        'marginPoints': pageFormat.marginLeft * 4,
+        'paperScale': paperScale.toStringAsFixed(3),
+      },
+    );
 
     // Use minimal padding to maximize page space
     final double horizontalPadding = 4.0 * paperScale;
@@ -234,12 +268,23 @@ class JobSheetPrinter {
       ),
     );
 
-    return await doc.save().timeout(
+    final bytes = await doc.save().timeout(
       const Duration(seconds: 3),
       onTimeout: () {
         throw TimeoutException('PDF save operation timed out');
       },
     );
+
+    DetailedLogger.success(
+      '✅ Job sheet PDF generated successfully',
+      metadata: {
+        'sizeBytes': bytes.length,
+        'sizeKB': (bytes.length / 1024).toStringAsFixed(2),
+        'finalScale': finalScale.toStringAsFixed(3),
+      },
+    );
+
+    return bytes;
   }
 
   // Watermark removed from layout to avoid zero-height confusion; consider

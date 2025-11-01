@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:async';
+import 'dart:math';
 import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -10,6 +11,7 @@ import 'package:image/image.dart' as img;
 import '../../../../shared/models/order_detail.dart';
 import '../../../../shared/services/core/settings_service.dart';
 import '../../../../shared/services/core/error_handling_service.dart';
+import '../../../../shared/services/core/detailed_logger.dart';
 import 'printer_interface.dart';
 import 'job_sheet_printer.dart';
 
@@ -82,7 +84,7 @@ class PdfPrinter implements PrinterInterface {
   static PdfPageFormat customFormat(
     double widthInches,
     double heightInches, {
-    double marginInches = 0.6,
+    double marginInches = 0.3,
   }) {
     return PdfPageFormat(
       inchesToPdfPoints(widthInches),
@@ -95,35 +97,74 @@ class PdfPrinter implements PrinterInterface {
   static PdfPageFormat getConfiguredPageFormat() {
     final type = SettingsService.printPageSizeType;
 
+    DetailedLogger.info(
+      '📄 Getting configured page format',
+      metadata: {'type': type},
+    );
+
     switch (type) {
       case 'a4':
+        DetailedLogger.info(
+          'Using A4 format: ${PdfPageFormat.a4.width}x${PdfPageFormat.a4.height} points',
+        );
         return a4Format;
       case 'a5':
+        DetailedLogger.info(
+          'Using A5 format: ${PdfPageFormat.a5.width}x${PdfPageFormat.a5.height} points',
+        );
         return a5Format;
       case 'letter':
+        DetailedLogger.info(
+          'Using Letter format: ${letterFormat.width}x${letterFormat.height} points',
+        );
         return letterFormat;
       case 'legal':
+        DetailedLogger.info(
+          'Using Legal format: ${legalFormat.width}x${legalFormat.height} points',
+        );
         return legalFormat;
       case 'custom':
         final width = SettingsService.printCustomWidth;
         final height = SettingsService.printCustomHeight;
         final unit = SettingsService.printCustomUnit;
 
+        DetailedLogger.info(
+          'Using custom page size',
+          metadata: {'width': width, 'height': height, 'unit': unit},
+        );
+
         // Convert to inches based on unit
         double widthInches, heightInches;
         if (unit == 'mm') {
           widthInches = width / 25.4;
           heightInches = height / 25.4;
+          DetailedLogger.info(
+            'Converted from mm to inches: ${widthInches}" x ${heightInches}"',
+          );
         } else if (unit == 'cm') {
           widthInches = width / 2.54;
           heightInches = height / 2.54;
+          DetailedLogger.info(
+            'Converted from cm to inches: ${widthInches}" x ${heightInches}"',
+          );
         } else {
           widthInches = width;
           heightInches = height;
+          DetailedLogger.info(
+            'Using inches directly: ${widthInches}" x ${heightInches}"',
+          );
         }
 
-        return customFormat(widthInches, heightInches);
+        final format = customFormat(widthInches, heightInches);
+        DetailedLogger.success(
+          'Created custom format: ${format.width}x${format.height} points with ${format.marginLeft * 4} points total margin',
+        );
+        return format;
       default:
+        DetailedLogger.warning(
+          'Unknown page size type, falling back to A5',
+          metadata: {'type': type},
+        );
         return a5Format; // fallback
     }
   }
@@ -199,6 +240,15 @@ class PdfPrinter implements PrinterInterface {
     PdfPageFormat pageFormat,
   ) async {
     try {
+      DetailedLogger.info(
+        '🎨 Starting customer PDF generation',
+        metadata: {
+          'orderId': order.id,
+          'orderNumber': order.orderNumber,
+          'customerName': order.customerName,
+        },
+      );
+
       final doc = pw.Document();
 
       final pdfHeaderPath = SettingsService.pdfHeaderPath;
@@ -206,6 +256,20 @@ class PdfPrinter implements PrinterInterface {
           pdfHeaderPath.isNotEmpty &&
           (pdfHeaderPath.startsWith('http') ||
               File(pdfHeaderPath).existsSync());
+
+      // Calculate scale factor based on page size
+      final double paperScale = _calculateScaleFactor(pageFormat);
+
+      DetailedLogger.info(
+        '📏 Page format calculated',
+        metadata: {
+          'widthPoints': pageFormat.width,
+          'heightPoints': pageFormat.height,
+          'marginPoints': pageFormat.marginLeft * 4,
+          'scaleFactor': paperScale.toStringAsFixed(3),
+          'hasCustomHeader': hasCustomPdfHeader,
+        },
+      );
 
       doc.addPage(
         pw.Page(
@@ -217,24 +281,24 @@ class PdfPrinter implements PrinterInterface {
                 if (hasCustomPdfHeader)
                   _buildPdfHeader(pageFormat, pdfHeaderPath)
                 else
-                  _buildShopHeader(pageFormat, order),
+                  _buildShopHeader(pageFormat, order, scale: paperScale),
 
                 pw.Padding(
-                  padding: const pw.EdgeInsets.only(
-                    left: 24,
-                    right: 24,
-                    top: 8,
+                  padding: pw.EdgeInsets.only(
+                    left: 24 * paperScale,
+                    right: 24 * paperScale,
+                    top: 8 * paperScale,
                   ),
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       _buildWatermark(order, pageFormat),
-                      pw.SizedBox(height: 16),
+                      pw.SizedBox(height: 16 * paperScale),
 
-                      _buildTopInfoGrid(order, pageFormat, scale: 1.0),
-                      pw.SizedBox(height: 16),
+                      _buildTopInfoGrid(order, pageFormat, scale: paperScale),
+                      pw.SizedBox(height: 16 * paperScale),
 
-                      _buildGarmentsSummary(order),
+                      _buildGarmentsSummary(order, scale: paperScale),
                     ],
                   ),
                 ),
@@ -242,12 +306,12 @@ class PdfPrinter implements PrinterInterface {
                 pw.Spacer(),
 
                 pw.Padding(
-                  padding: const pw.EdgeInsets.only(
-                    left: 24,
-                    right: 24,
-                    bottom: 8,
+                  padding: pw.EdgeInsets.only(
+                    left: 24 * paperScale,
+                    right: 24 * paperScale,
+                    bottom: 8 * paperScale,
                   ),
-                  child: _buildCustomerFooter(),
+                  child: _buildCustomerFooter(paperScale),
                 ),
               ],
             );
@@ -255,18 +319,32 @@ class PdfPrinter implements PrinterInterface {
         ),
       );
 
-      return await doc.save().timeout(
+      final bytes = await doc.save().timeout(
         const Duration(seconds: 3),
         onTimeout: () {
           throw TimeoutException('PDF save operation timed out');
         },
       );
+
+      DetailedLogger.success(
+        '✅ Customer PDF generated successfully',
+        metadata: {
+          'sizeBytes': bytes.length,
+          'sizeKB': (bytes.length / 1024).toStringAsFixed(2),
+        },
+      );
+
+      return bytes;
     } catch (e) {
       ErrorHandlingService.handleError(
         'Failed to generate customer PDF: $e',
         exception: e is Exception ? e : Exception(e.toString()),
         type: ErrorType.file,
         context: 'PdfPrinter._generateCustomerPdf',
+      );
+      DetailedLogger.error(
+        '❌ Customer PDF generation failed',
+        metadata: {'error': e.toString(), 'orderId': order.id},
       );
       rethrow;
     }
@@ -512,7 +590,11 @@ class PdfPrinter implements PrinterInterface {
   }
 
   /// Build shop header section (no logo for customer receipts)
-  pw.Widget _buildShopHeader(PdfPageFormat pageFormat, OrderDetail order) {
+  pw.Widget _buildShopHeader(
+    PdfPageFormat pageFormat,
+    OrderDetail order, {
+    double scale = 1.0,
+  }) {
     final isThermal = pageFormat.width < 300; // Thermal format check
     // Customer receipts don't include logos
     final businessName = order.shopName ?? SettingsService.businessName;
@@ -532,8 +614,11 @@ class PdfPrinter implements PrinterInterface {
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
         // Customer receipts don't include logos - just empty space
-        pw.SizedBox(width: isThermal ? 36 : 56, height: isThermal ? 36 : 56),
-        pw.SizedBox(width: 12),
+        pw.SizedBox(
+          width: (isThermal ? 36 : 56) * scale,
+          height: (isThermal ? 36 : 56) * scale,
+        ),
+        pw.SizedBox(width: 12 * scale),
         pw.Expanded(
           child: pw.Column(
             mainAxisSize: pw.MainAxisSize.min,
@@ -542,21 +627,21 @@ class PdfPrinter implements PrinterInterface {
               pw.Text(
                 businessName.isNotEmpty ? businessName : _shopName,
                 style: pw.TextStyle(
-                  fontSize: isThermal ? 14 : 18,
+                  fontSize: (isThermal ? 14 : 18) * scale,
                   fontWeight: pw.FontWeight.bold,
                 ),
                 textAlign: pw.TextAlign.center,
               ),
               if (!isThermal) ...[
-                pw.SizedBox(height: 2),
+                pw.SizedBox(height: 2 * scale),
                 pw.Text(
                   businessAddress ?? _shopAddress,
-                  style: pw.TextStyle(fontSize: 10),
+                  style: pw.TextStyle(fontSize: 10 * scale),
                   textAlign: pw.TextAlign.center,
                 ),
                 pw.Text(
                   businessPhone ?? _shopPhone,
-                  style: pw.TextStyle(fontSize: 10),
+                  style: pw.TextStyle(fontSize: 10 * scale),
                   textAlign: pw.TextAlign.center,
                 ),
               ],
@@ -570,7 +655,7 @@ class PdfPrinter implements PrinterInterface {
       width: pageFormat.width,
       height: headerHeight,
       child: pw.Container(
-        padding: const pw.EdgeInsets.all(8),
+        padding: pw.EdgeInsets.all(8 * scale),
         decoration: pw.BoxDecoration(
           border: pw.Border.all(color: PdfColors.black, width: 1),
         ),
@@ -653,7 +738,7 @@ class PdfPrinter implements PrinterInterface {
   }
 
   /// Build garments summary (for customer receipt - no measurements)
-  pw.Widget _buildGarmentsSummary(OrderDetail order) {
+  pw.Widget _buildGarmentsSummary(OrderDetail order, {double scale = 1.0}) {
     // Calculate totals
     double total = 0.0;
     for (final garment in order.garments) {
@@ -668,7 +753,7 @@ class PdfPrinter implements PrinterInterface {
       children: [
         // Table header
         pw.Container(
-          padding: const pw.EdgeInsets.all(8),
+          padding: pw.EdgeInsets.all(8 * scale),
           decoration: pw.BoxDecoration(
             color: PdfColors.grey300,
             border: pw.Border.all(color: PdfColors.black),
@@ -680,7 +765,7 @@ class PdfPrinter implements PrinterInterface {
                 child: pw.Text(
                   'QT',
                   style: pw.TextStyle(
-                    fontSize: 10,
+                    fontSize: 10 * scale,
                     fontWeight: pw.FontWeight.bold,
                   ),
                   textAlign: pw.TextAlign.center,
@@ -692,7 +777,7 @@ class PdfPrinter implements PrinterInterface {
                 child: pw.Text(
                   'ITEM',
                   style: pw.TextStyle(
-                    fontSize: 10,
+                    fontSize: 10 * scale,
                     fontWeight: pw.FontWeight.bold,
                   ),
                   textAlign: pw.TextAlign.center,
@@ -704,7 +789,7 @@ class PdfPrinter implements PrinterInterface {
                 child: pw.Text(
                   'RATE',
                   style: pw.TextStyle(
-                    fontSize: 10,
+                    fontSize: 10 * scale,
                     fontWeight: pw.FontWeight.bold,
                   ),
                   textAlign: pw.TextAlign.right,
@@ -716,7 +801,7 @@ class PdfPrinter implements PrinterInterface {
                 child: pw.Text(
                   'Sub-Total',
                   style: pw.TextStyle(
-                    fontSize: 10,
+                    fontSize: 10 * scale,
                     fontWeight: pw.FontWeight.bold,
                   ),
                   textAlign: pw.TextAlign.right,
@@ -730,7 +815,7 @@ class PdfPrinter implements PrinterInterface {
         ...order.garments.map((garment) {
           final subTotal = garment.quantity * garment.rate;
           return pw.Container(
-            padding: const pw.EdgeInsets.all(8),
+            padding: pw.EdgeInsets.all(8 * scale),
             decoration: pw.BoxDecoration(
               border: pw.Border(
                 bottom: pw.BorderSide(color: PdfColors.grey300),
@@ -742,7 +827,7 @@ class PdfPrinter implements PrinterInterface {
                   flex: 1,
                   child: pw.Text(
                     garment.quantity.toString(),
-                    style: pw.TextStyle(fontSize: 10),
+                    style: pw.TextStyle(fontSize: 10 * scale),
                     textAlign: pw.TextAlign.center,
                     overflow: pw.TextOverflow.clip,
                   ),
@@ -751,7 +836,7 @@ class PdfPrinter implements PrinterInterface {
                   flex: 4,
                   child: pw.Text(
                     garment.displayName,
-                    style: pw.TextStyle(fontSize: 10),
+                    style: pw.TextStyle(fontSize: 10 * scale),
                     textAlign: pw.TextAlign.center,
                     overflow: pw.TextOverflow.clip,
                     maxLines: 2,
@@ -761,7 +846,7 @@ class PdfPrinter implements PrinterInterface {
                   flex: 2,
                   child: pw.Text(
                     garment.rate.toInt().toString(),
-                    style: pw.TextStyle(fontSize: 10),
+                    style: pw.TextStyle(fontSize: 10 * scale),
                     textAlign: pw.TextAlign.right,
                     overflow: pw.TextOverflow.clip,
                   ),
@@ -770,7 +855,7 @@ class PdfPrinter implements PrinterInterface {
                   flex: 3,
                   child: pw.Text(
                     subTotal.toInt().toString(),
-                    style: pw.TextStyle(fontSize: 10),
+                    style: pw.TextStyle(fontSize: 10 * scale),
                     textAlign: pw.TextAlign.right,
                     overflow: pw.TextOverflow.clip,
                   ),
@@ -781,7 +866,7 @@ class PdfPrinter implements PrinterInterface {
         }),
         // Summary section
         pw.Container(
-          padding: const pw.EdgeInsets.all(12),
+          padding: pw.EdgeInsets.all(12 * scale),
           decoration: pw.BoxDecoration(
             color: PdfColors.grey100,
             border: pw.Border.all(color: PdfColors.black),
@@ -794,54 +879,54 @@ class PdfPrinter implements PrinterInterface {
                   pw.Text(
                     'TOTAL',
                     style: pw.TextStyle(
-                      fontSize: 12,
+                      fontSize: 12 * scale,
                       fontWeight: pw.FontWeight.bold,
                     ),
                   ),
                   pw.Text(
                     total.toInt().toString(),
                     style: pw.TextStyle(
-                      fontSize: 12,
+                      fontSize: 12 * scale,
                       fontWeight: pw.FontWeight.bold,
                     ),
                   ),
                 ],
               ),
-              pw.SizedBox(height: 8),
+              pw.SizedBox(height: 8 * scale),
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
                   pw.Text(
                     'ADVANCED',
                     style: pw.TextStyle(
-                      fontSize: 12,
+                      fontSize: 12 * scale,
                       fontWeight: pw.FontWeight.bold,
                     ),
                   ),
                   pw.Text(
                     advanced.toInt().toString(),
                     style: pw.TextStyle(
-                      fontSize: 12,
+                      fontSize: 12 * scale,
                       fontWeight: pw.FontWeight.bold,
                     ),
                   ),
                 ],
               ),
-              pw.SizedBox(height: 8),
+              pw.SizedBox(height: 8 * scale),
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
                   pw.Text(
                     'BALANCE',
                     style: pw.TextStyle(
-                      fontSize: 12,
+                      fontSize: 12 * scale,
                       fontWeight: pw.FontWeight.bold,
                     ),
                   ),
                   pw.Text(
                     balance.toInt().toString(),
                     style: pw.TextStyle(
-                      fontSize: 12,
+                      fontSize: 12 * scale,
                       fontWeight: pw.FontWeight.bold,
                       color: balance < 0 ? PdfColors.red : PdfColors.black,
                     ),
@@ -862,15 +947,15 @@ class PdfPrinter implements PrinterInterface {
   // Job-sheet-specific notes moved into JobSheetPrinter
 
   /// Build customer footer
-  pw.Widget _buildCustomerFooter() {
+  pw.Widget _buildCustomerFooter([double scale = 1.0]) {
     return pw.Container(
-      padding: const pw.EdgeInsets.all(8),
+      padding: pw.EdgeInsets.all(8 * scale),
       decoration: pw.BoxDecoration(
         border: pw.Border.all(color: PdfColors.black, width: 1),
       ),
       child: pw.Text(
         'Please keep this receipt for pickup.\nThank you for your business!',
-        style: pw.TextStyle(fontSize: 10),
+        style: pw.TextStyle(fontSize: 10 * scale),
         textAlign: pw.TextAlign.center,
       ),
     );
@@ -880,5 +965,26 @@ class PdfPrinter implements PrinterInterface {
   String _formatDate(DateTime date) {
     final localDate = date.isUtc ? date.toLocal() : date;
     return '${localDate.day}/${localDate.month}/${localDate.year}';
+  }
+
+  /// Calculate dynamic scale factor based on paper area
+  /// Reference: A4 = 1.0, smaller pages scale down, larger scale up
+  static double _calculateScaleFactor(PdfPageFormat pageFormat) {
+    final referenceArea = PdfPageFormat.a4.width * PdfPageFormat.a4.height;
+    final currentArea = pageFormat.width * pageFormat.height;
+    final rawScale = sqrt(currentArea / referenceArea);
+    final clampedScale = rawScale.clamp(0.7, 1.0);
+
+    DetailedLogger.perf(
+      '📊 Scale factor calculated',
+      metadata: {
+        'referenceArea': referenceArea.toStringAsFixed(2),
+        'currentArea': currentArea.toStringAsFixed(2),
+        'rawScale': rawScale.toStringAsFixed(3),
+        'clampedScale': clampedScale.toStringAsFixed(3),
+      },
+    );
+
+    return clampedScale;
   }
 }

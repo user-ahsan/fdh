@@ -105,10 +105,9 @@ class SchemaMigrations {
       DetailedLogger.error('Self-healing migration failed', exception: e);
     }
   }
-  }
 
   /// Create performance indexes for better query performance
-  Future<void> createIndexes(Migrator m) async {
+  static Future<void> createIndexes(Migrator m) async {
     try {
       // Index on orders.updated_at for faster sorting in getAllOrders
       await m.issueCustomQuery(

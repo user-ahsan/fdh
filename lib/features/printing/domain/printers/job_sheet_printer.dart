@@ -140,23 +140,23 @@ class JobSheetPrinter {
       return core + (12 * sc);
     }
 
-    const pass1Scale = 1;
-    const pass1Gaps = 16 * pass1Scale + 16 * pass1Scale;
+    const pass1Scale = 1.0;
+    const pass1Gaps = 16.0 * pass1Scale + 16.0 * pass1Scale;
     final pass1Garments = _estimatePillsHeight(
       itemCount: order.garments.length,
       availableWidth: availableWrapWidth,
-      pillMinWidth: 120 * pass1Scale,
-      pillHeight: 24 * pass1Scale,
-      runSpacing: 6 * pass1Scale,
-      extraTop: 24 * pass1Scale,
+      pillMinWidth: 120.0 * pass1Scale,
+      pillHeight: 24.0 * pass1Scale,
+      runSpacing: 6.0 * pass1Scale,
+      extraTop: 24.0 * pass1Scale,
     );
     final pass1Measurements = _estimatePillsHeight(
       itemCount: allMeasurements.length,
       availableWidth: availableWrapWidth,
-      pillMinWidth: 120 * pass1Scale,
-      pillHeight: 24 * pass1Scale,
-      runSpacing: 6 * pass1Scale,
-      extraTop: 24 * pass1Scale,
+      pillMinWidth: 120.0 * pass1Scale,
+      pillHeight: 24.0 * pass1Scale,
+      runSpacing: 6.0 * pass1Scale,
+      extraTop: 24.0 * pass1Scale,
     );
     final pass1Top = estimateTopInfo(pass1Scale);
     final estimatedContent =

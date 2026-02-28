@@ -81,7 +81,7 @@ class OrderRepository implements BaseRepository<Order, String> {
     );
 
     // Pass entity garments so insertOrder can encode them
-    await _dao.insertOrder(companion, entity.garments);
+    await _dao.insertOrder(companion, _dao.decodeGarments(entity.garments).getData());
     return entity;
   }
 
@@ -99,9 +99,7 @@ class OrderRepository implements BaseRepository<Order, String> {
       total: Value(entity.total),
       paid: Value(entity.paid),
       remaining: Value(entity.remaining),
-      garments: Value(
-        _dao.encodeGarments(entity.garments).getData(),
-      ),
+      garments: Value<String?>(entity.garments),
       status: Value(entity.status),
       updatedAt: Value(DateTime.now().toUtc()),
     );
@@ -172,9 +170,7 @@ class OrderRepository implements BaseRepository<Order, String> {
         total: Value(order.total),
         paid: Value(order.paid),
         remaining: Value(order.remaining),
-        garments: Value(
-          _dao.encodeGarments(order.garments).getData(),
-        ),
+        garments: Value<String?>(order.garments),
         status: Value(order.status),
         updatedAt: Value(DateTime.now().toUtc()),
       );
@@ -202,7 +198,7 @@ class OrderRepository implements BaseRepository<Order, String> {
         updatedAt: Value(order.updatedAt),
       );
       // Pass entity garments so insertOrder can encode them
-      await _dao.insertOrder(companion, order.garments);
+      await _dao.insertOrder(companion, _dao.decodeGarments(order.garments).getData());
     }
   }
 }

@@ -6,7 +6,7 @@ import '../../models/network_operation.dart';
 import '../../models/network_quality.dart';
 import '../core/connectivity_service.dart';
 import '../core/error_handling_service.dart';
-import '../../media/image_attachment_service.dart';
+import '../media/image_attachment_service.dart';
 import 'network_operation_queue_service.dart';
 import 'network_quality_detector.dart';
 import 'network_retry_strategy.dart';

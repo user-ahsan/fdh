@@ -95,7 +95,7 @@ class SyncService { // Shorter max delay
       () async {
         try {
           // IMPORTANT: Delegation to the unified SyncEngine
-          final engine = SyncEngine(database: _ordersDao.database, client: _supabase);
+          final engine = SyncEngine(database: AppDatabase.instance, client: _supabase);
           await engine.syncAll();
           return SyncResult(success: true);
         } catch (e) {

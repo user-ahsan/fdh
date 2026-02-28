@@ -9,6 +9,7 @@ import 'package:workmanager/workmanager.dart';
 
 import '../../../../shared/config/supabase_config.dart';
 import '../../../../shared/services/core/error_handling_service.dart';
+import '../../../../shared/services/core/sync_engine.dart';
 import '../../orders/data/db/app_database.dart';
 import 'sync_service.dart';
 
@@ -284,7 +285,7 @@ class BackgroundSyncService {
   }
 
   // Perform sync in background
-  static Future<void> performBackgroundSync() async {
+  static Future<void> performBackgroundSync({bool heavy = false}) async {
     // Check if we're still in startup phase
     if (_isStartupPhase) {
       print('[BackgroundSyncService] Startup phase active, skipping sync');

@@ -140,7 +140,7 @@ class SyncEngine {
             }),
       ]);
 
-      await _setCursor(_cursorLastBatch, batchStart);
+      await _setCursor(_cursorOrders, batchStart);
       await _log(
         status: 'sync_completed',
         message: 'Global sync completed successfully',

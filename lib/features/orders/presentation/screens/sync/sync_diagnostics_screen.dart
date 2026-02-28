@@ -46,8 +46,8 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
               index: selectedTab.value,
               children: [
                 _buildStatusTab(context, ref, isLoading),
-                const _LogsTabWidget(),
-                const _FailedTabWidget(),
+                _LogsTabWidget(),
+                _FailedTabWidget(),
               ],
             ),
           ),
@@ -256,177 +256,6 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
     );
   }
 
-  }
-}
-
-class _LogsTabWidget extends HookConsumerWidget {
-  const _LogsTabWidget();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Memoize the future so we only fetch once per mount/refresh
-    final logsFuture = useMemoized(
-      () => ref.read(ordersDaoProvider).getSyncLogs(),
-    );
-    final snapshot = useFuture(logsFuture);
-
-    if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (snapshot.hasError) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.error, size: 64, color: Colors.red),
-                const SizedBox(height: 16),
-                Text('Error loading logs: ${snapshot.error}'),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () {
-                    // Refresh
-                  },
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          );
-        }
-
-        final logs = snapshot.data ?? [];
-
-        if (logs.isEmpty) {
-          return const Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.history, size: 64, color: Colors.grey),
-                SizedBox(height: 16),
-                Text('No sync logs found'),
-              ],
-            ),
-          );
-        }
-
-        return ListView.builder(
-          itemCount: logs.length,
-          itemBuilder: (context, index) {
-            final log = logs[index];
-            return Card(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: ListTile(
-                leading: _buildLogStatusIcon(log.status),
-                title: Text(log.status.toUpperCase()),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Order: ${log.orderId}'),
-                    Text('Time: ${_formatDateTime(log.createdAt)}'),
-                    if (log.errorMessage != null)
-                      Text(
-                        _getLogMessage(log.status, log.errorMessage!),
-                        style: _getLogMessageStyle(log.status),
-                      ),
-                  ],
-                ),
-                trailing: Text(
-                  '${log.attemptCount} retries',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            );
-          },
-        );
-              ),
-            )
-          },
-        );
-  }
-}
-
-class _FailedTabWidget extends HookConsumerWidget {
-  const _FailedTabWidget();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Memoize to prevent infinite re-renders or queries
-    final failedLogsFuture = useMemoized(
-      () => ref.read(ordersDaoProvider).getFailedSyncLogs(),
-    );
-    final snapshot = useFuture(failedLogsFuture);
-
-    if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (snapshot.hasError) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.error, size: 64, color: Colors.red),
-                const SizedBox(height: 16),
-                Text('Error loading failed syncs: ${snapshot.error}'),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () {
-                    // Refresh
-                  },
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          );
-        }
-
-        final failedLogs = snapshot.data ?? [];
-
-        if (failedLogs.isEmpty) {
-          return const Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.check_circle, size: 64, color: Colors.green),
-                SizedBox(height: 16),
-                Text('No failed syncs'),
-                SizedBox(height: 8),
-                Text('All syncs are working properly'),
-              ],
-            ),
-          );
-        }
-
-        return ListView.builder(
-          itemCount: failedLogs.length,
-          itemBuilder: (context, index) {
-            final log = failedLogs[index];
-            return Card(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: ListTile(
-                leading: const Icon(Icons.error, color: Colors.red),
-                title: Text('Failed Sync - ${log.orderId}'),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Time: ${_formatDateTime(log.createdAt)}'),
-                    Text(
-                      'Error: ${log.errorMessage ?? 'Unknown error'}',
-                      style: const TextStyle(color: Colors.red),
-                    ),
-                    Text('Retries: ${log.attemptCount}'),
-                  ],
-                ),
-                trailing: ElevatedButton(
-                  onPressed: () => _retrySync(context, ref, log),
-                  child: const Text('Retry'),
-                ),
-              ),
-            );
-          },
-        );
-  }
-
   Widget _buildSyncStatusIcon(String status) {
     switch (status) {
       case 'syncing':
@@ -559,28 +388,6 @@ class _FailedTabWidget extends HookConsumerWidget {
     }
   }
 
-  Future<void> _retrySync(
-    BuildContext context,
-    WidgetRef ref,
-    SyncLog log,
-  ) async {
-    try {
-      await ref.read(syncServiceProvider).retryOrderSync(log.orderId);
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Retry initiated successfully')),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Retry failed: $e')));
-      }
-    }
-  }
-
   Future<void> _clearSyncLogs(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -617,6 +424,193 @@ class _FailedTabWidget extends HookConsumerWidget {
             context,
           ).showSnackBar(SnackBar(content: Text('Failed to clear logs: $e')));
         }
+      }
+    }
+  }
+}
+
+class _LogsTabWidget extends HookConsumerWidget {
+  const _LogsTabWidget();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Memoize the future so we only fetch once per mount/refresh
+    final logsFuture = useMemoized(
+      () => ref.read(ordersDaoProvider).getSyncLogs(),
+    );
+    final snapshot = useFuture(logsFuture);
+
+    if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error, size: 64, color: Colors.red),
+                const SizedBox(height: 16),
+                Text('Error loading logs: ${snapshot.error}'),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    // Refresh
+                  },
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final logs = snapshot.data ?? [];
+
+        if (logs.isEmpty) {
+          return const Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.history, size: 64, color: Colors.grey),
+                SizedBox(height: 16),
+                Text('No sync logs found'),
+              ],
+            ),
+          );
+        }
+
+        return ListView.builder(
+          itemCount: logs.length,
+          itemBuilder: (context, index) {
+            final log = logs[index];
+            return Card(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: ListTile(
+                leading: SyncDiagnosticsScreen._buildLogStatusIcon(log.status),
+                title: Text(log.status.toUpperCase()),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Order: ${log.orderId}'),
+                    Text('Time: ${SyncDiagnosticsScreen._formatDateTime(log.createdAt)}'),
+                    if (log.errorMessage != null)
+                      Text(
+                        SyncDiagnosticsScreen._getLogMessage(log.status, log.errorMessage!),
+                        style: SyncDiagnosticsScreen._getLogMessageStyle(log.status),
+                      ),
+                  ],
+                ),
+                trailing: Text(
+                  '${log.attemptCount} retries',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            );
+          },
+        );
+  }
+}
+
+class _FailedTabWidget extends HookConsumerWidget {
+  const _FailedTabWidget();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Memoize to prevent infinite re-renders or queries
+    final failedLogsFuture = useMemoized(
+      () => ref.read(ordersDaoProvider).getFailedSyncLogs(),
+    );
+    final snapshot = useFuture(failedLogsFuture);
+
+    if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error, size: 64, color: Colors.red),
+                const SizedBox(height: 16),
+                Text('Error loading failed syncs: ${snapshot.error}'),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    // Refresh
+                  },
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final failedLogs = snapshot.data ?? [];
+
+        if (failedLogs.isEmpty) {
+          return const Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.check_circle, size: 64, color: Colors.green),
+                SizedBox(height: 16),
+                Text('No failed syncs'),
+                SizedBox(height: 8),
+                Text('All syncs are working properly'),
+              ],
+            ),
+          );
+        }
+
+        return ListView.builder(
+          itemCount: failedLogs.length,
+          itemBuilder: (context, index) {
+            final log = failedLogs[index];
+            return Card(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: ListTile(
+                leading: const Icon(Icons.error, color: Colors.red),
+                title: Text('Failed Sync - ${log.orderId}'),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Time: ${SyncDiagnosticsScreen._formatDateTime(log.createdAt)}'),
+                    Text(
+                      'Error: ${log.errorMessage ?? 'Unknown error'}',
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                    Text('Retries: ${log.attemptCount}'),
+                  ],
+                ),
+                trailing: ElevatedButton(
+                  onPressed: () => _retrySync(context, ref, log),
+                  child: const Text('Retry'),
+                ),
+              ),
+            );
+          },
+        );
+  }
+
+  Future<void> _retrySync(
+    BuildContext context,
+    WidgetRef ref,
+    SyncLog log,
+  ) async {
+    try {
+      await ref.read(syncServiceProvider).retryOrderSync(log.orderId);
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Retry initiated successfully')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Retry failed: $e')));
       }
     }
   }

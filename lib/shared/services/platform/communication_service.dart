@@ -1,5 +1,5 @@
 import 'package:url_launcher/url_launcher.dart';
-import '../../validation/validation_service.dart';
+import '../validation/validation_service.dart';
 
 class CommunicationService {
   static Future<bool> makePhoneCall(String phone) async {

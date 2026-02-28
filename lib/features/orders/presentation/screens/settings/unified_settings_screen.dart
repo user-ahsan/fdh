@@ -940,7 +940,7 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
     if (settings.containsKey('customGarmentTypes')) {
       final typesJson = settings['customGarmentTypes'] as List<dynamic>;
       final types = typesJson
-          .map(GarmentType.fromJson)
+          .map((e) => GarmentType.fromJson(e as Map<String, dynamic>))
           .toList();
       await SettingsService.setCustomGarmentTypes(types);
     }

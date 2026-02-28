@@ -1197,7 +1197,7 @@ The policies ensure:
     if (jsonString == null) return [];
     try {
       final List<dynamic> jsonList = jsonDecode(jsonString);
-      return jsonList.map(GarmentType.fromJson).toList();
+      return jsonList.map((e) => GarmentType.fromJson(e as Map<String, dynamic>)).toList();
     } catch (_) {
       return [];
     }
@@ -1222,7 +1222,7 @@ The policies ensure:
 
     try {
       final List<dynamic> jsonList = jsonDecode(jsonString);
-      return jsonList.map(GarmentType.fromJson).toList();
+      return jsonList.map((e) => GarmentType.fromJson(e as Map<String, dynamic>)).toList();
     } catch (e) {
       return [];
     }
@@ -1762,7 +1762,7 @@ The policies ensure:
     // Garment settings
     if (settings.containsKey('customGarmentTypes')) {
       final types = (settings['customGarmentTypes'] as List)
-          .map(GarmentType.fromJson)
+          .map((e) => GarmentType.fromJson(e as Map<String, dynamic>))
           .toList();
       await setCustomGarmentTypes(types);
     }

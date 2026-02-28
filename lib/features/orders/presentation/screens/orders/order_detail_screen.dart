@@ -909,40 +909,13 @@ class OrderDetailScreen extends HookConsumerWidget {
                 ],
               ),
               const SizedBox(height: UIConstants.spacingSm),
-              _AttachmentsLoaderWidget(orderId: order.id),
+              AttachmentsLoaderWidget(orderId: order.id),
             ],
           ),
         ),
       ),
     );
 
-class _AttachmentsLoaderWidget extends HookConsumerWidget {
-  final String orderId;
-
-  const _AttachmentsLoaderWidget({required this.orderId});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Cache the future so we don't re-fetch from SQLite every rebuild
-    final attachmentsFuture = useMemoized(
-      () => ref.read(ordersDaoProvider).getAttachmentsForOrder(orderId),
-      // We don't watch state here; we depend on standard refreshing behavior.
-      // If we invalidate orderByIdProvider, we'll probably rebuild this widget.
-      [orderId],
-    );
-    
-    final snapshot = useFuture(attachmentsFuture);
-
-    final attachments = snapshot.data ?? [];
-    return ImageAttachmentWidget(
-      orderId: orderId,
-      attachments: attachments,
-      onAttachmentsChanged: () {
-        ref.invalidate(orderByIdProvider(orderId));
-      },
-    );
-  }
-}
 
   Widget _buildStatusChip(String status) {
     Color color;
@@ -1859,4 +1832,29 @@ class _AttachmentsLoaderWidget extends HookConsumerWidget {
         ),
       ),
     );
+}
+
+class AttachmentsLoaderWidget extends HookConsumerWidget {
+  final String orderId;
+
+  const AttachmentsLoaderWidget({required this.orderId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final attachmentsFuture = useMemoized(
+      () => ref.read(ordersDaoProvider).getAttachmentsForOrder(orderId),
+      [orderId],
+    );
+    
+    final snapshot = useFuture(attachmentsFuture);
+
+    final attachments = snapshot.data ?? [];
+    return ImageAttachmentWidget(
+      orderId: orderId,
+      attachments: attachments,
+      onAttachmentsChanged: () {
+        ref.invalidate(orderByIdProvider(orderId));
+      },
+    );
+  }
 }

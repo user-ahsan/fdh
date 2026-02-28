@@ -36,7 +36,7 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
-      await _createIndexes(m);
+      await SchemaMigrations.createIndexes(m);
     },
     onUpgrade: (m, from, to) async {
       // Handle schema migrations here

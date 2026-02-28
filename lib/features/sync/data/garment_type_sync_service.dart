@@ -112,7 +112,7 @@ class GarmentTypeSyncService {
           // Handle unique slug conflicts by generating an available slug, then retry once
           if (e.code == '23505' &&
               (e.message.contains('slug') ||
-                  e.details?.toString().contains('slug') ?? false)) {
+                  (e.details != null && e.details.toString().contains('slug')))) {
             final uniqueSlug = await _generateAvailableSlug(
               slug,
               session.user.id,

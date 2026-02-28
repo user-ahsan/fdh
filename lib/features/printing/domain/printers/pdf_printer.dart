@@ -728,7 +728,7 @@ class PdfPrinter implements PrinterInterface {
   /// Build garments summary (for customer receipt - no measurements)
   pw.Widget _buildGarmentsSummary(OrderDetail order, {double scale = 1.0}) {
     // Calculate totals
-    var total = 0;
+    var total = 0.0;
     for (final garment in order.garments) {
       total += garment.quantity * garment.rate;
     }

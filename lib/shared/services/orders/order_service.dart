@@ -101,7 +101,7 @@ class OrderService {
 
       // Ensure schema up-to-date, then save to database
       PerformanceLogger.startTiming('ensureSchemaUpToDate');
-      await AppDatabase.instance.ensureSchemaUpToDate();
+      await AppDatabase.ensureInitialized();
       PerformanceLogger.endTiming('ensureSchemaUpToDate');
 
       DetailedLogger.db(
@@ -660,6 +660,7 @@ class OrderService {
   /// Permanently delete orders older than the specified date (cleanup)
   Future<int> cleanupOldDeletedOrders({
     Duration olderThan = const Duration(days: 30),
+    int limit = 50,
   }) async {
     DetailedLogger.methodEntry(
       'cleanupOldDeletedOrders',

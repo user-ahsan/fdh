@@ -124,7 +124,7 @@ class ImageAttachmentWidget extends HookConsumerWidget {
     ImageAttachmentService imageAttachmentService,
     Attachment attachment,
     ValueNotifier<bool> isLoading,
-  ) => _AttachmentThumbnailWidget(
+  ) => AttachmentThumbnailWidget(
       attachment: attachment,
       isLoading: isLoading,
       onDelete: () => _deleteAttachment(
@@ -141,193 +141,6 @@ class ImageAttachmentWidget extends HookConsumerWidget {
         attachment,
       ),
     );
-class _AttachmentThumbnailWidget extends HookConsumerWidget {
-  final Attachment attachment;
-  final ValueNotifier<bool> isLoading;
-  final VoidCallback onDelete;
-  final VoidCallback onPreview;
-
-  const _AttachmentThumbnailWidget({
-    required this.attachment,
-    required this.isLoading,
-    required this.onDelete,
-    required this.onPreview,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final imageAttachmentService = ref.read(imageAttachmentServiceProvider);
-
-    // Cache the futures so they don't re-run on every parent widget rebuild.
-    final thumbnailFuture = useMemoized(
-      () => imageAttachmentService.getAttachmentThumbnail(attachment),
-      [attachment.id, attachment.updatedAt],
-    );
-    final mainFileFuture = useMemoized(
-      () => imageAttachmentService.getAttachmentFile(attachment),
-      [attachment.id, attachment.updatedAt],
-    );
-
-    // Wrap in useFuture for reactivity
-    final thumbnailSnapshot = useFuture(thumbnailFuture);
-
-    return GestureDetector(
-      onTap: onPreview,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey.shade300),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Stack(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Builder(
-                builder: (context) {
-                  if (thumbnailSnapshot.connectionState == ConnectionState.waiting) {
-                    return ColoredBox(
-                      color: Colors.grey.shade200,
-                      child: const Center(
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.grey),
-                          ),
-                        ),
-                      ),
-                    );
-                  } else if (thumbnailSnapshot.hasData && thumbnailSnapshot.data != null) {
-                    return Image.file(
-                      thumbnailSnapshot.data!,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      height: double.infinity,
-                      cacheWidth: 300, // Downsample image for memory optimization
-                      errorBuilder: (context, error, stackTrace) => FutureBuilder<File?>(
-                          future: mainFileFuture,
-                          builder: (context, mainSnapshot) {
-                            if (mainSnapshot.connectionState == ConnectionState.waiting) {
-                              return ColoredBox(
-                                color: Colors.grey.shade200,
-                                child: const Center(
-                                  child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(Colors.grey),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            } else if (mainSnapshot.hasData && mainSnapshot.data != null) {
-                              return Image.file(
-                                mainSnapshot.data!,
-                                fit: BoxFit.cover,
-                                width: double.infinity,
-                                height: double.infinity,
-                                cacheWidth: 300, // Downsample image
-                              );
-                            } else {
-                              return ColoredBox(
-                                color: Colors.grey.shade200,
-                                child: const Icon(
-                                  Icons.image,
-                                  color: Colors.grey,
-                                  size: 32,
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                    );
-                  } else {
-                    return ColoredBox(
-                      color: Colors.grey.shade200,
-                      child: const Icon(
-                        Icons.image,
-                        color: Colors.grey,
-                        size: 32,
-                      ),
-                    );
-                  }
-                },
-              ),
-            ),
-            Positioned(
-              top: 4,
-              right: 4,
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: Colors.black54,
-                  shape: BoxShape.circle,
-                ),
-                child: IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white, size: 16),
-                  onPressed: isLoading.value ? null : onDelete,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 24,
-                    minHeight: 24,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                decoration: const BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(8),
-                    bottomRight: Radius.circular(8),
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      formatFileSize(attachment.fileSize),
-                      style: const TextStyle(color: Colors.white, fontSize: 10),
-                      textAlign: TextAlign.center,
-                    ),
-                    if (attachment.syncStatus == 'uploading')
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2),
-                        child: SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String formatFileSize(int bytes) {
-    if (bytes < 1024) {
-      return '${bytes}B';
-    } else if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(1)}KB';
-    } else {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)}MB';
-    }
-  }
-}
 
   Future<void> _addImageFromCamera(
     BuildContext context,
@@ -586,4 +399,192 @@ class _AttachmentThumbnailWidget extends HookConsumerWidget {
   }
 
   // Removed status badge text/color; using spinner instead when processing
+}
+
+class AttachmentThumbnailWidget extends HookConsumerWidget {
+  final Attachment attachment;
+  final ValueNotifier<bool> isLoading;
+  final VoidCallback onDelete;
+  final VoidCallback onPreview;
+
+  const AttachmentThumbnailWidget({
+    required this.attachment,
+    required this.isLoading,
+    required this.onDelete,
+    required this.onPreview,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final imageAttachmentService = ref.read(imageAttachmentServiceProvider);
+
+    // Cache the futures so they don't re-run on every parent widget rebuild.
+    final thumbnailFuture = useMemoized(
+      () => imageAttachmentService.getAttachmentThumbnail(attachment),
+      [attachment.id, attachment.updatedAt],
+    );
+    final mainFileFuture = useMemoized(
+      () => imageAttachmentService.getAttachmentFile(attachment),
+      [attachment.id, attachment.updatedAt],
+    );
+
+    // Wrap in useFuture for reactivity
+    final thumbnailSnapshot = useFuture(thumbnailFuture);
+
+    return GestureDetector(
+      onTap: onPreview,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.grey.shade300),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Stack(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Builder(
+                builder: (context) {
+                  if (thumbnailSnapshot.connectionState == ConnectionState.waiting) {
+                    return ColoredBox(
+                      color: Colors.grey.shade200,
+                      child: const Center(
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.grey),
+                          ),
+                        ),
+                      ),
+                    );
+                  } else if (thumbnailSnapshot.hasData && thumbnailSnapshot.data != null) {
+                    return Image.file(
+                      thumbnailSnapshot.data!,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                      cacheWidth: 300, // Downsample image for memory optimization
+                      errorBuilder: (context, error, stackTrace) => FutureBuilder<File?>(
+                          future: mainFileFuture,
+                          builder: (context, mainSnapshot) {
+                            if (mainSnapshot.connectionState == ConnectionState.waiting) {
+                              return ColoredBox(
+                                color: Colors.grey.shade200,
+                                child: const Center(
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(Colors.grey),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            } else if (mainSnapshot.hasData && mainSnapshot.data != null) {
+                              return Image.file(
+                                mainSnapshot.data!,
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: double.infinity,
+                                cacheWidth: 300, // Downsample image
+                              );
+                            } else {
+                              return ColoredBox(
+                                color: Colors.grey.shade200,
+                                child: const Icon(
+                                  Icons.image,
+                                  color: Colors.grey,
+                                  size: 32,
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                    );
+                  } else {
+                    return ColoredBox(
+                      color: Colors.grey.shade200,
+                      child: const Icon(
+                        Icons.image,
+                        color: Colors.grey,
+                        size: 32,
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: Colors.black54,
+                  shape: BoxShape.circle,
+                ),
+                child: IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white, size: 16),
+                  onPressed: isLoading.value ? null : onDelete,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                decoration: const BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(8),
+                    bottomRight: Radius.circular(8),
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      formatFileSize(attachment.fileSize),
+                      style: const TextStyle(color: Colors.white, fontSize: 10),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (attachment.syncStatus == 'uploading')
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String formatFileSize(int bytes) {
+    if (bytes < 1024) {
+      return '${bytes}B';
+    } else if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)}KB';
+    } else {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)}MB';
+    }
+  }
 }

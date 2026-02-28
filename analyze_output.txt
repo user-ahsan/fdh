@@ -1,0 +1,554 @@
+Resolving dependencies...
+Downloading packages...
+  _fe_analyzer_shared 85.0.0 (97.0.0 available)
+  analyzer 7.7.1 (11.0.0 available)
+  app_links 6.4.1 (7.0.0 available)
+  archive 4.0.7 (4.0.9 available)
+  build 3.1.0 (4.0.4 available)
+  build_config 1.2.0 (1.3.0 available)
+  build_daemon 4.0.4 (4.1.1 available)
+  build_resolvers 3.0.3 (3.0.4 available)
+  build_runner 2.7.1 (2.11.1 available)
+  build_runner_core 9.3.1 (9.3.2 available)
+  built_value 8.12.0 (8.12.4 available)
+  characters 1.4.0 (1.4.1 available)
+  code_builder 4.11.0 (4.11.1 available)
+  cross_file 0.3.4+2 (0.3.5+2 available)
+  crypto 3.0.6 (3.0.7 available)
+  dart_style 3.1.1 (3.1.6 available)
+  dbus 0.7.11 (0.7.12 available)
+  drift 2.28.2 (2.31.0 available)
+  drift_dev 2.28.3 (2.31.0 available)
+  equatable 2.0.7 (2.0.8 available)
+  ffi 2.1.4 (2.2.0 available)
+  file_picker 10.3.3 (10.3.10 available)
+  file_selector_linux 0.9.3+2 (0.9.4 available)
+  file_selector_macos 0.9.4+4 (0.9.5 available)
+  file_selector_platform_interface 2.6.2 (2.7.0 available)
+  file_selector_windows 0.9.3+4 (0.9.3+5 available)
+  fl_chart 0.70.2 (1.1.1 available)
+  flutter_local_notifications 19.4.2 (20.1.0 available)
+  flutter_local_notifications_linux 6.0.0 (7.0.0 available)
+  flutter_local_notifications_platform_interface 9.1.0 (10.0.0 available)
+  flutter_local_notifications_windows 1.0.3 (2.0.1 available)
+  flutter_plugin_android_lifecycle 2.0.31 (2.0.33 available)
+  flutter_riverpod 2.6.1 (3.2.1 available)
+  flutter_svg 2.2.1 (2.2.3 available)
+  gotrue 2.16.0 (2.18.0 available)
+  hooks_riverpod 2.6.1 (3.2.1 available)
+  http 1.5.0 (1.6.0 available)
+  image 4.5.4 (4.8.0 available)
+  image_picker 1.2.0 (1.2.1 available)
+  image_picker_android 0.8.13+4 (0.8.13+14 available)
+  image_picker_for_web 3.1.0 (3.1.1 available)
+  image_picker_ios 0.8.13 (0.8.13+6 available)
+  image_picker_macos 0.2.2 (0.2.2+1 available)
+  image_picker_platform_interface 2.11.0 (2.11.1 available)
+  injector 3.0.0 (4.0.0 available)
+  jni 0.14.2 (0.15.2 available)
+  json_annotation 4.9.0 (4.11.0 available)
+  json_serializable 6.11.1 (6.13.0 available)
+  lints 6.0.0 (6.1.0 available)
+  matcher 0.12.17 (0.12.19 available)
+  material_color_utilities 0.11.1 (0.13.0 available)
+  meta 1.16.0 (1.18.1 available)
+  path_provider_android 2.2.19 (2.2.22 available)
+  path_provider_foundation 2.4.2 (2.6.0 available)
+  petitparser 7.0.1 (7.0.2 available)
+  posix 6.0.3 (6.5.0 available)
+  postgrest 2.5.0 (2.6.0 available)
+  realtime_client 2.6.0 (2.7.0 available)
+  riverpod 2.6.1 (3.2.1 available)
+  share_plus 12.0.0 (12.0.1 available)
+  shared_preferences 2.5.3 (2.5.4 available)
+  shared_preferences_android 2.4.15 (2.4.21 available)
+  shared_preferences_foundation 2.5.4 (2.5.6 available)
+  source_gen 4.0.0 (4.2.0 available)
+  source_helper 1.3.8 (1.3.10 available)
+  source_span 1.10.1 (1.10.2 available)
+  sqlite3 2.9.3 (3.1.6 available)
+  sqlite3_flutter_libs 0.5.40 (0.6.0+eol available)
+  sqlparser 0.41.2 (0.43.1 available)
+  supabase 2.10.0 (2.10.2 available)
+  supabase_flutter 2.10.3 (2.12.0 available)
+  test_api 0.7.6 (0.7.10 available)
+  timezone 0.10.1 (0.11.0 available)
+  url_launcher_android 6.3.24 (6.3.28 available)
+  url_launcher_ios 6.3.4 (6.4.1 available)
+  url_launcher_linux 3.2.1 (3.2.2 available)
+  url_launcher_macos 3.2.3 (3.2.5 available)
+  url_launcher_web 2.4.1 (2.4.2 available)
+  url_launcher_windows 3.1.4 (3.1.5 available)
+  uuid 4.5.1 (4.5.3 available)
+  vector_graphics_compiler 1.1.19 (1.2.0 available)
+  watcher 1.1.4 (1.2.1 available)
+  win32 5.15.0 (6.0.0 available)
+Got dependencies!
+83 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing fdh...                                                
+
+   info - Classes should define instance members - lib\core\utils\validation.dart:3:1 - avoid_classes_with_only_static_members
+   info - Unnecessary use of multiple underscores - lib\features\analytics\presentation\screens\analytics_dashboard_screen.dart:93:24 - unnecessary_underscores
+   info - The method is used to change a property - lib\features\analytics\providers\analytics_providers.dart:18:8 - use_setters_to_change_properties
+   info - Unnecessary duplication of receiver - lib\features\analytics\providers\analytics_providers.dart:135:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\providers\analytics_providers.dart:136:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\providers\analytics_providers.dart:140:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\providers\analytics_providers.dart:141:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:131:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:132:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:133:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:136:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:137:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:140:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:141:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:144:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:147:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:150:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:151:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:152:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:153:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:154:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:155:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:158:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:161:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:162:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:175:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\analytics\services\analytics_service.dart:176:7 - cascade_invocations
+  error - The method '_createIndexes' isn't defined for the type 'AppDatabase' - lib\features\orders\data\db\app_database.dart:39:13 - undefined_method
+  error - The method 'createIndexes' isn't defined for the type 'SchemaMigrations' - lib\features\orders\data\db\app_database.dart:154:32 - undefined_method
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\data\db\app_database.dart:162:7 - unawaited_futures
+   info - Use of an async 'dart:io' method - lib\features\orders\data\db\open_connection_io.dart:13:18 - avoid_slow_async_io
+   info - Unnecessary duplication of receiver - lib\features\orders\data\db\open_connection_io.dart:25:11 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\orders\data\db\open_connection_io.dart:28:11 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\orders\data\db\open_connection_io.dart:31:11 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\orders\data\db\open_connection_io.dart:34:11 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\orders\data\db\open_connection_io.dart:37:11 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\orders\data\db\open_connection_io.dart:40:11 - cascade_invocations
+   info - Classes should define instance members - lib\features\orders\data\db\schema_migrations.dart:6:1 - avoid_classes_with_only_static_members
+  error - Expected a method, getter, setter or operator declaration - lib\features\orders\data\db\schema_migrations.dart:205:1 - expected_executable
+   info - Unnecessary duplication of receiver - lib\features\orders\data\export\export_import_service.dart:66:9 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\orders\data\export\export_import_service.dart:147:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\orders\data\export\export_import_service.dart:148:7 - cascade_invocations
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\data\export\export_import_service.dart:148:15 - unawaited_futures
+   info - Unnecessary duplication of receiver - lib\features\orders\data\export\export_import_service.dart:149:7 - cascade_invocations
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\data\export\export_import_service.dart:149:15 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\data\export\export_import_service.dart:199:7 - unawaited_futures
+   info - Use of an async 'dart:io' method - lib\features\orders\data\export\export_import_service.dart:483:18 - avoid_slow_async_io
+  error - The method '_buildPerformanceMetrics' isn't defined for the type 'AnalyticsDashboardScreen' - lib\features\orders\presentation\screens\analytics\analytics_dashboard_screen.dart:77:13 - undefined_method
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\analytics\analytics_dashboard_screen.dart:102:24 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\analytics\analytics_dashboard_screen.dart:112:24 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\analytics\analytics_dashboard_screen.dart:122:24 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\analytics\analytics_dashboard_screen.dart:132:24 - unnecessary_underscores
+warning - The declaration '_buildPerformanceMetrics' isn't referenced - lib\features\orders\presentation\screens\analytics\analytics_dashboard_screen.dart:298:10 - unused_element
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\analytics\analytics_dashboard_screen.dart:316:32 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\analytics\analytics_dashboard_screen.dart:324:34 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\analytics\analytics_dashboard_screen.dart:343:32 - unnecessary_underscores
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:19:7 - unawaited_futures
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:39:22 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:40:30 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:96:20 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:98:28 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:109:20 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:110:28 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:129:28 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:139:7 - use_build_context_synchronously
+warning - Dead code - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:158:28 - dead_code
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:163:28 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:449:30 - use_build_context_synchronously
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:464:23 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\notifications\notifications_screen.dart:491:21 - unawaited_futures
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\orders\create_order_screen.dart:622:9 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\orders\create_order_screen.dart:762:30 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\orders\create_order_screen.dart:806:30 - use_build_context_synchronously
+  error - The method '_AttachmentsLoaderWidget' isn't defined for the type 'OrderDetailScreen' - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:912:15 - undefined_method
+  error - Classes can't be declared inside other classes - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:919:1 - class_in_class
+  error - Expected a class member - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:919:32 - expected_class_member
+   info - Missing type annotation - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:919:40 - strict_top_level_inference
+   info - The method 'HookConsumerWidget' should have a return type but doesn't - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:919:40 - always_declare_return_types
+   info - The variable name 'HookConsumerWidget' isn't a lowerCamelCase identifier - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:919:40 - non_constant_identifier_names
+  error - Methods must have an explicit list of parameters - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:919:40 - missing_method_parameters
+  error - The name '_AttachmentsLoaderWidget' isn't a class - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:922:9 - creation_with_non_type
+  error - Expected to find ',' - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:922:44 - expected_token
+warning - The declaration 'build' isn't referenced - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:925:10 - unused_element
+  error - The final variable 'orderId' can't be read because it's potentially unassigned at this point - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:928:64 - read_potentially_unassigned_final
+  error - The final variable 'orderId' can't be read because it's potentially unassigned at this point - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:931:8 - read_potentially_unassigned_final
+  error - The final variable 'orderId' can't be read because it's potentially unassigned at this point - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:938:16 - read_potentially_unassigned_final
+  error - The final variable 'orderId' can't be read because it's potentially unassigned at this point - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:941:42 - read_potentially_unassigned_final
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:1437:5 - unawaited_futures
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:1437:23 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:1577:7 - use_build_context_synchronously
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\orders\order_detail_screen.dart:1781:33 - unawaited_futures
+   info - Unnecessary duplication of receiver - lib\features\orders\presentation\screens\orders\order_history_screen.dart:195:17 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\orders\presentation\screens\orders\tabbed_home_screen.dart:309:5 - cascade_invocations
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\orders\tabbed_home_screen.dart:379:7 - unawaited_futures
+   info - Unnecessary duplication of receiver - lib\features\orders\presentation\screens\orders\tabbed_home_screen.dart:1099:5 - cascade_invocations
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:266:128 - unnecessary_underscores
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:478:30 - use_build_context_synchronously
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:481:41 - unawaited_futures
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:496:30 - use_build_context_synchronously
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:499:41 - unawaited_futures
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:514:30 - use_build_context_synchronously
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:517:41 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:872:9 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:875:9 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:878:9 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:886:7 - unawaited_futures
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:952:9 - use_build_context_synchronously
+  error - The argument type 'GarmentType Function(Map<String, dynamic>)' can't be assigned to the parameter type 'dynamic Function(dynamic)'.  - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:1054:16 - argument_type_not_assignable
+  error - The argument type 'List<dynamic>' can't be assigned to the parameter type 'List<GarmentType>'.  - lib\features\orders\presentation\screens\settings\comprehensive_settings_screen.dart:1056:51 - argument_type_not_assignable
+   info - The imported package 'flutter_riverpod' isn't a dependency of the importing package - lib\features\orders\presentation\screens\settings\header_editor_screen.dart:2:8 - depend_on_referenced_packages
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\settings\profile_screen.dart:288:30 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\settings\profile_screen.dart:295:30 - use_build_context_synchronously
+   info - Missing a deprecation message - lib\features\orders\presentation\screens\settings\unified_settings_screen.dart:21:1 - provide_deprecation_message
+   info - Constructors in a deprecated class should be deprecated - lib\features\orders\presentation\screens\settings\unified_settings_screen.dart:23:9 - deprecated_consistency
+   info - To-do comment doesn't follow the Flutter style - lib\features\orders\presentation\screens\settings\unified_settings_screen.dart:548:9 - flutter_style_todos
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\unified_settings_screen.dart:667:7 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\unified_settings_screen.dart:772:7 - unawaited_futures
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\settings\unified_settings_screen.dart:838:9 - use_build_context_synchronously
+  error - The argument type 'GarmentType Function(Map<String, dynamic>)' can't be assigned to the parameter type 'dynamic Function(dynamic)'.  - lib\features\orders\presentation\screens\settings\unified_settings_screen.dart:943:16 - argument_type_not_assignable
+  error - The argument type 'List<dynamic>' can't be assigned to the parameter type 'List<GarmentType>'.  - lib\features\orders\presentation\screens\settings\unified_settings_screen.dart:945:51 - argument_type_not_assignable
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\unified_settings_screen.dart:996:7 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\unified_settings_screen.dart:1071:9 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\settings\unified_settings_screen.dart:1120:31 - unawaited_futures
+  error - The method '_performSync' isn't defined for the type 'SyncDiagnosticsScreen' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:23:25 - undefined_method
+  error - The method '_buildSyncStatusIcon' isn't defined for the type 'SyncDiagnosticsScreen' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:109:23 - undefined_method
+  error - The method '_getSyncStatusText' isn't defined for the type 'SyncDiagnosticsScreen' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:119:21 - undefined_method
+  error - The method '_formatDateTime' isn't defined for the type 'SyncDiagnosticsScreen' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:125:46 - undefined_method
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:167:38 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:206:42 - unnecessary_underscores
+  error - The method '_performSync' isn't defined for the type 'SyncDiagnosticsScreen' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:235:39 - undefined_method
+  error - The method '_clearSyncLogs' isn't defined for the type 'SyncDiagnosticsScreen' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:243:44 - undefined_method
+  error - Expected a method, getter, setter or operator declaration - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:260:1 - expected_executable
+  error - The method '_buildLogStatusIcon' isn't defined for the type '_LogsTabWidget' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:319:26 - undefined_method
+  error - The method '_formatDateTime' isn't defined for the type '_LogsTabWidget' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:325:35 - undefined_method
+  error - The method '_getLogMessage' isn't defined for the type '_LogsTabWidget' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:328:25 - undefined_method
+  error - The method '_getLogMessageStyle' isn't defined for the type '_LogsTabWidget' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:329:32 - undefined_method
+  error - Expected to find ';' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:340:10 - expected_token
+warning - Dead code - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:341:15 - dead_code
+  error - Expected an identifier - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:341:15 - missing_identifier
+  error - Expected to find ';' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:341:15 - expected_token
+  error - Unexpected text ';' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:341:15 - unexpected_token
+  error - Expected an identifier - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:341:16 - missing_identifier
+  error - Expected to find ';' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:341:16 - expected_token
+  error - Unexpected text ';' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:341:16 - unexpected_token
+  error - Expected an identifier - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:342:13 - missing_identifier
+  error - Unexpected text ';' - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:342:13 - unexpected_token
+  error - Expected a class member - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:343:12 - expected_class_member
+  error - Expected a class member - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:344:9 - expected_class_member
+  error - Expected a class member - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:344:10 - expected_class_member
+  error - Expected a method, getter, setter or operator declaration - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:346:1 - expected_executable
+warning - The declaration '_buildSyncStatusIcon' isn't referenced - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:430:10 - unused_element
+warning - The declaration '_buildLogStatusIcon' isn't referenced - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:453:17 - unused_element
+warning - The declaration '_getSyncStatusText' isn't referenced - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:473:17 - unused_element
+warning - The declaration '_getLogMessage' isn't referenced - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:497:17 - unused_element
+warning - The declaration '_getLogMessageStyle' isn't referenced - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:507:20 - unused_element
+warning - The declaration '_performSync' isn't referenced - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:521:16 - unused_element
+warning - The declaration '_clearSyncLogs' isn't referenced - lib\features\orders\presentation\screens\sync\sync_diagnostics_screen.dart:584:16 - unused_element
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\tools\tools_screen.dart:304:47 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\features\orders\presentation\screens\tools\tools_screen.dart:304:51 - unnecessary_underscores
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\tools\tools_screen.dart:495:35 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\screens\tools\tools_screen.dart:622:19 - unawaited_futures
+   info - Don't use 'BuildContext's across async gaps - lib\features\orders\presentation\screens\tools\tools_screen.dart:622:66 - use_build_context_synchronously
+   info - Unnecessary duplication of receiver - lib\features\orders\presentation\widgets\garment_selection_section.dart:287:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\orders\presentation\widgets\garment_selection_section.dart:316:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\orders\presentation\widgets\garment_selection_section.dart:319:5 - cascade_invocations
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\widgets\order_card_widget.dart:651:7 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\orders\presentation\widgets\order_card_widget.dart:733:33 - unawaited_futures
+   info - The imported package 'flutter_riverpod' isn't a dependency of the importing package - lib\features\printing\domain\print_data_provider.dart:1:8 - depend_on_referenced_packages
+   info - 'bool' parameters should be named parameters - lib\features\printing\domain\print_data_provider.dart:135:19 - avoid_positional_boolean_parameters
+   info - Sort directive sections alphabetically - lib\features\printing\domain\printers\job_sheet_printer.dart:2:1 - directives_ordering
+   info - Sort directive sections alphabetically - lib\features\printing\domain\printers\job_sheet_printer.dart:8:1 - directives_ordering
+   info - Sort directive sections alphabetically - lib\features\printing\domain\printers\job_sheet_printer.dart:10:1 - directives_ordering
+   info - Sort directive sections alphabetically - lib\features\printing\domain\printers\job_sheet_printer.dart:11:1 - directives_ordering
+  error - The argument type 'int' can't be assigned to the parameter type 'double'.  - lib\features\printing\domain\printers\job_sheet_printer.dart:148:21 - argument_type_not_assignable
+  error - The argument type 'int' can't be assigned to the parameter type 'double'.  - lib\features\printing\domain\printers\job_sheet_printer.dart:149:19 - argument_type_not_assignable
+  error - The argument type 'int' can't be assigned to the parameter type 'double'.  - lib\features\printing\domain\printers\job_sheet_printer.dart:150:19 - argument_type_not_assignable
+  error - The argument type 'int' can't be assigned to the parameter type 'double'.  - lib\features\printing\domain\printers\job_sheet_printer.dart:151:17 - argument_type_not_assignable
+  error - The argument type 'int' can't be assigned to the parameter type 'double'.  - lib\features\printing\domain\printers\job_sheet_printer.dart:156:21 - argument_type_not_assignable
+  error - The argument type 'int' can't be assigned to the parameter type 'double'.  - lib\features\printing\domain\printers\job_sheet_printer.dart:157:19 - argument_type_not_assignable
+  error - The argument type 'int' can't be assigned to the parameter type 'double'.  - lib\features\printing\domain\printers\job_sheet_printer.dart:158:19 - argument_type_not_assignable
+  error - The argument type 'int' can't be assigned to the parameter type 'double'.  - lib\features\printing\domain\printers\job_sheet_printer.dart:159:17 - argument_type_not_assignable
+  error - The argument type 'int' can't be assigned to the parameter type 'double'.  - lib\features\printing\domain\printers\job_sheet_printer.dart:161:38 - argument_type_not_assignable
+   info - Multiple variables declared on a single line - lib\features\printing\domain\printers\pdf_printer.dart:137:29 - avoid_multiple_declarations_per_line
+  error - A value of type 'double' can't be assigned to a variable of type 'int' - lib\features\printing\domain\printers\pdf_printer.dart:733:16 - invalid_assignment
+   info - Unnecessary duplication of receiver - lib\features\printing\presentation\editable_print_preview_screen.dart:51:9 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\printing\presentation\editable_print_preview_screen.dart:96:11 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\printing\presentation\editable_print_preview_screen.dart:97:11 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\printing\presentation\editable_print_preview_screen.dart:128:15 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\printing\presentation\editable_print_preview_screen.dart:129:15 - cascade_invocations
+   info - Unnecessary use of a block function body - lib\features\printing\presentation\editable_print_preview_screen.dart:411:5 - prefer_expression_function_bodies
+   info - Unnecessary use of a block function body - lib\features\printing\presentation\editable_print_preview_screen.dart:629:27 - prefer_expression_function_bodies
+   info - Unnecessary duplication of receiver - lib\features\printing\presentation\editable_print_preview_screen.dart:995:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\features\printing\presentation\editable_print_preview_screen.dart:1087:7 - cascade_invocations
+   info - Classes should define instance members - lib\features\sync\data\background_sync_service.dart:15:1 - avoid_classes_with_only_static_members
+   info - Use 'late' for private members with a non-nullable type - lib\features\sync\data\background_sync_service.dart:21:20 - use_late_for_private_fields_and_variables
+warning - The value of the field '_lastSyncAttempt' isn't used - lib\features\sync\data\background_sync_service.dart:21:20 - unused_field
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\features\sync\data\background_sync_service.dart:151:7 - unawaited_futures
+   info - 'bool' parameters should be named parameters - lib\features\sync\data\background_sync_service.dart:243:48 - avoid_positional_boolean_parameters
+  error - The method 'SyncEngine' isn't defined for the type 'BackgroundSyncService' - lib\features\sync\data\background_sync_service.dart:337:22 - undefined_method
+  error - Undefined name 'heavy' - lib\features\sync\data\background_sync_service.dart:339:45 - undefined_identifier
+  error - Undefined name 'heavy' - lib\features\sync\data\background_sync_service.dart:340:11 - undefined_identifier
+  error - The named parameter 'heavy' isn't defined - lib\features\sync\data\background_sync_service.dart:404:61 - undefined_named_parameter
+  error - The named parameter 'heavy' isn't defined - lib\features\sync\data\background_sync_service.dart:408:61 - undefined_named_parameter
+   info - Classes should define instance members - lib\features\sync\data\background_sync_service.dart:435:1 - avoid_classes_with_only_static_members
+   info - Classes should define instance members - lib\features\sync\data\background_sync_service.dart:458:1 - avoid_classes_with_only_static_members
+  error - A nullable expression can't be used as a condition - lib\features\sync\data\garment_type_sync_service.dart:115:19 - unchecked_use_of_nullable_value
+warning - The left operand can't be null, so the right operand is never executed - lib\features\sync\data\garment_type_sync_service.dart:115:61 - dead_null_aware_expression
+warning - The value of the field '_isSyncing' isn't used - lib\features\sync\data\sync_service.dart:22:14 - unused_field
+  error - The getter 'database' isn't defined for the type 'OrdersDao' - lib\features\sync\data\sync_service.dart:98:58 - undefined_getter
+warning - The declaration '_syncDeletedOrder' isn't referenced - lib\features\sync\data\sync_service.dart:748:16 - unused_element
+   info - Unnecessary duplication of receiver - lib\main.dart:48:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\main.dart:51:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\main.dart:122:7 - cascade_invocations
+  error - The method 'useState' isn't defined for the type 'AuthWrapper' - lib\main.dart:162:28 - undefined_method
+  error - The method 'useState' isn't defined for the type 'AuthWrapper' - lib\main.dart:163:27 - undefined_method
+  error - The method 'useState' isn't defined for the type 'AuthWrapper' - lib\main.dart:164:28 - undefined_method
+  error - The method 'useState' isn't defined for the type 'AuthWrapper' - lib\main.dart:165:33 - undefined_method
+  error - The method 'useState' isn't defined for the type 'AuthWrapper' - lib\main.dart:166:27 - undefined_method
+  error - The method 'useState' isn't defined for the type 'AuthWrapper' - lib\main.dart:167:33 - undefined_method
+  error - The method 'useState' isn't defined for the type 'AuthWrapper' - lib\main.dart:168:24 - undefined_method
+  error - The method 'useEffect' isn't defined for the type 'AuthWrapper' - lib\main.dart:174:5 - undefined_method
+   info - Unnecessary duplication of receiver - lib\main.dart:333:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\main.dart:349:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\main.dart:353:9 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\main.dart:441:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\main.dart:459:7 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\main.dart:494:11 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\main.dart:524:7 - cascade_invocations
+   info - Classes should define instance members - lib\shared\constants\ui_constants.dart:3:1 - avoid_classes_with_only_static_members
+   info - Classes should define instance members - lib\shared\constants\ui_constants.dart:180:1 - avoid_classes_with_only_static_members
+   info - Missing a newline at the end of the file - lib\shared\models\order_status.dart:50:2 - eol_at_end_of_file
+   info - Missing a newline at the end of the file - lib\shared\models\sync_log.dart:85:2 - eol_at_end_of_file
+   info - The imported package 'flutter_riverpod' isn't a dependency of the importing package - lib\shared\providers\analytics_provider.dart:2:8 - depend_on_referenced_packages
+   info - Unnecessary duplication of receiver - lib\shared\providers\analytics_provider.dart:142:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\providers\analytics_provider.dart:143:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\providers\analytics_provider.dart:146:5 - cascade_invocations
+   info - The imported package 'flutter_riverpod' isn't a dependency of the importing package - lib\shared\providers\cached_providers.dart:1:8 - depend_on_referenced_packages
+   info - The imported package 'flutter_riverpod' isn't a dependency of the importing package - lib\shared\providers\corruption_notifier.dart:1:8 - depend_on_referenced_packages
+   info - Missing a newline at the end of the file - lib\shared\providers\corruption_notifier.dart:49:7 - eol_at_end_of_file
+   info - The imported package 'flutter_riverpod' isn't a dependency of the importing package - lib\shared\providers\error_state_provider.dart:1:8 - depend_on_referenced_packages
+  error - Too many positional arguments: 0 expected, but 1 found - lib\shared\providers\error_state_provider.dart:133:20 - extra_positional_arguments
+   info - The imported package 'flutter_riverpod' isn't a dependency of the importing package - lib\shared\providers\header_providers.dart:1:8 - depend_on_referenced_packages
+   info - Sort directive sections alphabetically - lib\shared\providers\network_operations_provider.dart:9:1 - directives_ordering
+   info - The imported package 'flutter_riverpod' isn't a dependency of the importing package - lib\shared\providers\paginated_providers.dart:1:8 - depend_on_referenced_packages
+   info - Unnecessary use of a block function body - lib\shared\providers\providers.dart:210:63 - prefer_expression_function_bodies
+   info - Unnecessary use of multiple underscores - lib\shared\providers\providers.dart:244:16 - unnecessary_underscores
+  error - The argument type 'String?' can't be assigned to the parameter type 'List<Garment>'.  - lib\shared\repositories\order_repository.dart:84:39 - argument_type_not_assignable
+  error - The argument type 'String?' can't be assigned to the parameter type 'List<Garment>'.  - lib\shared\repositories\order_repository.dart:103:29 - argument_type_not_assignable
+  error - The argument type 'String?' can't be assigned to the parameter type 'List<Garment>'.  - lib\shared\repositories\order_repository.dart:176:31 - argument_type_not_assignable
+  error - The argument type 'String?' can't be assigned to the parameter type 'List<Garment>'.  - lib\shared\repositories\order_repository.dart:205:41 - argument_type_not_assignable
+   info - Unnecessary duplication of receiver - lib\shared\services\auth\auth_service.dart:23:7 - cascade_invocations
+   info - To-do comment doesn't follow the Flutter style - lib\shared\services\core\app_initialization_service.dart:147:7 - flutter_style_todos
+   info - To-do comment doesn't follow the Flutter style - lib\shared\services\core\app_initialization_service.dart:167:7 - flutter_style_todos
+   info - Unnecessary duplication of receiver - lib\shared\services\core\app_initialization_service.dart:176:7 - cascade_invocations
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\core\app_initialization_service.dart:177:23 - unawaited_futures
+   info - Classes should define instance members - lib\shared\services\core\connectivity_service.dart:21:1 - avoid_classes_with_only_static_members
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\core\connectivity_service.dart:89:9 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\core\connectivity_service.dart:243:40 - unawaited_futures
+   info - Empty catch block - lib\shared\services\core\connectivity_service.dart:498:19 - empty_catches
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\core\connectivity_service.dart:529:27 - unawaited_futures
+   info - Classes should define instance members - lib\shared\services\core\detailed_logger.dart:9:1 - avoid_classes_with_only_static_members
+   info - Classes should define instance members - lib\shared\services\core\error_handling_service.dart:8:1 - avoid_classes_with_only_static_members
+   info - Unnecessary duplication of receiver - lib\shared\services\core\error_handling_service.dart:397:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\error_handling_service.dart:408:5 - cascade_invocations
+   info - Classes should define instance members - lib\shared\services\core\memory_manager.dart:4:1 - avoid_classes_with_only_static_members
+   info - Unnecessary duplication of receiver - lib\shared\services\core\memory_manager.dart:156:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\memory_manager.dart:157:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\memory_manager.dart:160:5 - cascade_invocations
+   info - Classes should define instance members - lib\shared\services\core\performance_logger.dart:6:1 - avoid_classes_with_only_static_members
+   info - Classes should define instance members - lib\shared\services\core\performance_monitor.dart:46:1 - avoid_classes_with_only_static_members
+   info - Unnecessary duplication of receiver - lib\shared\services\core\performance_monitor.dart:208:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\performance_monitor.dart:209:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\performance_monitor.dart:210:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\performance_monitor.dart:214:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\performance_monitor.dart:215:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\performance_monitor.dart:216:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\performance_monitor.dart:217:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\performance_monitor.dart:218:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\performance_monitor.dart:219:5 - cascade_invocations
+   info - Classes should define instance members - lib\shared\services\core\permission_manager.dart:5:1 - avoid_classes_with_only_static_members
+   info - Classes should define instance members - lib\shared\services\core\settings_service.dart:17:1 - avoid_classes_with_only_static_members
+   info - The method is used to change a property - lib\shared\services\core\settings_service.dart:171:15 - use_setters_to_change_properties
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:171:34 - avoid_positional_boolean_parameters
+   info - Use of an async 'dart:io' method - lib\shared\services\core\settings_service.dart:692:18 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\core\settings_service.dart:764:17 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\core\settings_service.dart:856:17 - avoid_slow_async_io
+   info - Unnecessary duplication of receiver - lib\shared\services\core\settings_service.dart:1038:9 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\core\settings_service.dart:1039:9 - cascade_invocations
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1148:41 - avoid_positional_boolean_parameters
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1184:37 - avoid_positional_boolean_parameters
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1191:42 - avoid_positional_boolean_parameters
+  error - A value of type 'List<dynamic>' can't be returned from the function 'cachedRemoteGarmentTypes' because it has a return type of 'List<GarmentType>' - lib\shared\services\core\settings_service.dart:1200:14 - return_of_invalid_type
+  error - The argument type 'GarmentType Function(Map<String, dynamic>)' can't be assigned to the parameter type 'dynamic Function(dynamic)'.  - lib\shared\services\core\settings_service.dart:1200:27 - argument_type_not_assignable
+  error - A value of type 'List<dynamic>' can't be returned from the function 'customGarmentTypes' because it has a return type of 'List<GarmentType>' - lib\shared\services\core\settings_service.dart:1225:14 - return_of_invalid_type
+  error - The argument type 'GarmentType Function(Map<String, dynamic>)' can't be assigned to the parameter type 'dynamic Function(dynamic)'.  - lib\shared\services\core\settings_service.dart:1225:27 - argument_type_not_assignable
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1286:42 - avoid_positional_boolean_parameters
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1306:40 - avoid_positional_boolean_parameters
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1377:36 - avoid_positional_boolean_parameters
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1384:39 - avoid_positional_boolean_parameters
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1426:50 - avoid_positional_boolean_parameters
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1454:51 - avoid_positional_boolean_parameters
+   info - Use of an async 'dart:io' method - lib\shared\services\core\settings_service.dart:1515:18 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\core\settings_service.dart:1517:26 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\core\settings_service.dart:1585:18 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\core\settings_service.dart:1594:26 - avoid_slow_async_io
+  error - The argument type 'GarmentType Function(Map<String, dynamic>)' can't be assigned to the parameter type 'dynamic Function(dynamic)'.  - lib\shared\services\core\settings_service.dart:1765:16 - argument_type_not_assignable
+  error - The argument type 'List<dynamic>' can't be assigned to the parameter type 'List<GarmentType>'.  - lib\shared\services\core\settings_service.dart:1767:35 - argument_type_not_assignable
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1846:47 - avoid_positional_boolean_parameters
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1852:39 - avoid_positional_boolean_parameters
+   info - 'bool' parameters should be named parameters - lib\shared\services\core\settings_service.dart:1858:43 - avoid_positional_boolean_parameters
+   info - Sort directive sections alphabetically - lib\shared\services\core\sync_engine.dart:12:1 - directives_ordering
+  error - Undefined name '_cursorLastBatch' - lib\shared\services\core\sync_engine.dart:143:24 - undefined_identifier
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\core\sync_engine.dart:150:7 - unawaited_futures
+   info - To-do comment doesn't follow the Flutter style - lib\shared\services\core\sync_engine.dart:172:5 - flutter_style_todos
+   info - Unnecessary type annotation on a local variable - lib\shared\services\core\sync_engine.dart:270:7 - omit_local_variable_types
+   info - The variable 'a' should be final - lib\shared\services\core\sync_engine.dart:469:14 - prefer_final_in_for_each
+   info - Empty catch block - lib\shared\services\core\sync_engine.dart:718:21 - empty_catches
+   info - Empty catch block - lib\shared\services\core\sync_engine.dart:723:23 - empty_catches
+   info - Empty catch block - lib\shared\services\core\sync_engine.dart:727:23 - empty_catches
+   info - Classes should define instance members - lib\shared\services\core\user_action_logger.dart:6:1 - avoid_classes_with_only_static_members
+   info - The imported package 'flutter_riverpod' isn't a dependency of the importing package - lib\shared\services\corruption\corruption_monitoring_service.dart:3:8 - depend_on_referenced_packages
+   info - Unnecessary duplication of receiver - lib\shared\services\corruption\corruption_monitoring_service.dart:108:7 - cascade_invocations
+   info - The imported package 'flutter_riverpod' isn't a dependency of the importing package - lib\shared\services\corruption\corruption_recovery_service.dart:1:8 - depend_on_referenced_packages
+   info - Unnecessary duplication of receiver - lib\shared\services\corruption\corruption_recovery_service.dart:66:11 - cascade_invocations
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\header\header_service.dart:82:7 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\header\header_service.dart:106:7 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\header\header_service.dart:123:7 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\header\header_service.dart:140:7 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\header\header_service.dart:188:7 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\header\header_service.dart:469:5 - unawaited_futures
+   info - Classes should define instance members - lib\shared\services\media\adaptive_quality_service.dart:5:1 - avoid_classes_with_only_static_members
+   info - Classes should define instance members - lib\shared\services\media\file_picker_service.dart:5:1 - avoid_classes_with_only_static_members
+   info - Unnecessary use of a block function body - lib\shared\services\media\file_picker_service.dart:56:31 - prefer_expression_function_bodies
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:143:18 - avoid_slow_async_io
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\media\image_attachment_service.dart:214:9 - unawaited_futures
+   info - Unnecessary duplication of receiver - lib\shared\services\media\image_attachment_service.dart:228:9 - cascade_invocations
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:273:18 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:305:19 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:412:17 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:421:22 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:452:17 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:460:17 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:530:17 - avoid_slow_async_io
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\media\image_attachment_service.dart:637:11 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\media\image_attachment_service.dart:663:7 - unawaited_futures
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:777:16 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:889:17 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:894:17 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:936:24 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:943:26 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:948:26 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:968:24 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:972:28 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\image_attachment_service.dart:985:32 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\media\resumable_upload_service.dart:31:16 - avoid_slow_async_io
+   info - Classes should define instance members - lib\shared\services\network\bandwidth_estimator.dart:8:1 - avoid_classes_with_only_static_members
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\network\bandwidth_estimator.dart:63:7 - unawaited_futures
+   info - Sort directive sections alphabetically - lib\shared\services\network\network_operation_processor.dart:9:1 - directives_ordering
+  error - Target of URI doesn't exist: '../../media/image_attachment_service.dart' - lib\shared\services\network\network_operation_processor.dart:9:8 - uri_does_not_exist
+  error - Undefined class 'ImageAttachmentService' - lib\shared\services\network\network_operation_processor.dart:20:9 - undefined_class
+   info - Unnecessary duplication of receiver - lib\shared\services\network\network_operation_queue_service.dart:205:7 - cascade_invocations
+   info - Classes should define instance members - lib\shared\services\network\network_quality_detector.dart:7:1 - avoid_classes_with_only_static_members
+   info - Classes should define instance members - lib\shared\services\network\network_retry_strategy.dart:13:1 - avoid_classes_with_only_static_members
+   info - Unnecessary use of multiple underscores - lib\shared\services\notifications\notification_providers.dart:24:16 - unnecessary_underscores
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\notifications\reminder_notification_service.dart:44:33 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\notifications\reminder_notification_service.dart:73:27 - unawaited_futures
+   info - Invalid assignment to the parameter 'notificationId' - lib\shared\services\notifications\reminder_notification_service.dart:238:7 - parameter_assignments
+   info - Classes should define instance members - lib\shared\services\notifications\timezone_helper.dart:4:1 - avoid_classes_with_only_static_members
+   info - Classes should define instance members - lib\shared\services\orders\order_number_generator.dart:3:1 - avoid_classes_with_only_static_members
+   info - Missing a newline at the end of the file - lib\shared\services\orders\order_number_generator.dart:102:2 - eol_at_end_of_file
+  error - The method 'ensureSchemaUpToDate' isn't defined for the type 'AppDatabase' - lib\shared\services\orders\order_service.dart:104:34 - undefined_method
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\orders\order_service.dart:160:45 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\orders\order_service.dart:234:10 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\orders\order_service.dart:346:12 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\services\orders\order_service.dart:408:10 - unawaited_futures
+  error - Undefined name 'limit' - lib\shared\services\orders\order_service.dart:672:16 - undefined_identifier
+  error - Target of URI doesn't exist: '../../validation/validation_service.dart' - lib\shared\services\platform\communication_service.dart:2:8 - uri_does_not_exist
+   info - Classes should define instance members - lib\shared\services\platform\communication_service.dart:4:1 - avoid_classes_with_only_static_members
+  error - Undefined name 'ValidationService' - lib\shared\services\platform\communication_service.dart:6:28 - undefined_identifier
+   info - Unnecessary type annotation on a local variable - lib\shared\services\platform\communication_service.dart:7:11 - omit_local_variable_types
+   info - Unnecessary 'await' - lib\shared\services\platform\communication_service.dart:10:14 - unnecessary_await_in_return
+   info - Unnecessary 'await' - lib\shared\services\platform\communication_service.dart:25:14 - unnecessary_await_in_return
+   info - Unnecessary 'await' - lib\shared\services\platform\communication_service.dart:29:14 - unnecessary_await_in_return
+   info - Unnecessary 'await' - lib\shared\services\platform\communication_service.dart:35:12 - unnecessary_await_in_return
+   info - The value of the argument is redundant because it matches the default value - lib\shared\services\platform\communication_service.dart:35:50 - avoid_redundant_argument_values
+   info - Classes should define instance members - lib\shared\services\platform\platform_service_factory.dart:5:1 - avoid_classes_with_only_static_members
+   info - Missing a newline at the end of the file - lib\shared\services\platform\platform_service_factory.dart:88:2 - eol_at_end_of_file
+   info - Classes should define instance members - lib\shared\services\printing\header_integrity_service.dart:8:1 - avoid_classes_with_only_static_members
+   info - Use of an async 'dart:io' method - lib\shared\services\printing\header_integrity_service.dart:19:18 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\printing\header_integrity_service.dart:28:26 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\printing\header_integrity_service.dart:45:17 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\printing\header_integrity_service.dart:107:18 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\printing\header_integrity_service.dart:113:18 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\printing\header_integrity_service.dart:159:18 - avoid_slow_async_io
+   info - Use of an async 'dart:io' method - lib\shared\services\printing\header_integrity_service.dart:384:19 - avoid_slow_async_io
+   info - Classes should define instance members - lib\shared\services\printing\image_header_analyzer.dart:6:1 - avoid_classes_with_only_static_members
+   info - Use of an async 'dart:io' method - lib\shared\services\printing\image_header_analyzer.dart:20:18 - avoid_slow_async_io
+   info - Unnecessary duplication of receiver - lib\shared\services\printing\image_header_analyzer.dart:195:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\printing\image_header_analyzer.dart:198:5 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\services\printing\image_header_analyzer.dart:201:5 - cascade_invocations
+   info - Classes should define instance members - lib\shared\services\security\pii_sanitizer.dart:1:1 - avoid_classes_with_only_static_members
+   info - Assignment could be inlined in 'return' statement - lib\shared\services\security\pii_sanitizer.dart:121:5 - join_return_with_assignment
+   info - Classes should define instance members - lib\shared\services\validation\input_validation_service.dart:3:1 - avoid_classes_with_only_static_members
+   info - Assignment could be inlined in 'return' statement - lib\shared\services\validation\input_validation_service.dart:360:5 - join_return_with_assignment
+   info - Classes should define instance members - lib\shared\services\validation\validation_service.dart:4:1 - avoid_classes_with_only_static_members
+   info - Unnecessary use of an abstract class - lib\shared\use_cases\base_use_case.dart:9:16 - one_member_abstracts
+   info - Unnecessary use of an abstract class - lib\shared\use_cases\base_use_case.dart:18:16 - one_member_abstracts
+   info - Unnecessary use of an abstract class - lib\shared\use_cases\base_use_case.dart:23:16 - one_member_abstracts
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\use_cases\create_order_use_case.dart:131:10 - unawaited_futures
+   info - Unnecessary duplication of receiver - lib\shared\widgets\app_drawer.dart:59:11 - cascade_invocations
+   info - Unnecessary duplication of receiver - lib\shared\widgets\app_drawer.dart:60:11 - cascade_invocations
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\widgets\app_drawer.dart:323:7 - unawaited_futures
+   info - Don't use 'BuildContext's across async gaps - lib\shared\widgets\app_drawer.dart:348:31 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\shared\widgets\app_drawer.dart:349:22 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\shared\widgets\app_drawer.dart:356:31 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\shared\widgets\app_drawer.dart:357:22 - use_build_context_synchronously
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\widgets\app_drawer.dart:365:5 - unawaited_futures
+   info - Missing an 'await' for the 'Future' computed by this expression - lib\shared\widgets\app_drawer.dart:399:7 - unawaited_futures
+   info - Unnecessary use of multiple underscores - lib\shared\widgets\app_logo_widget.dart:100:27 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\shared\widgets\app_logo_widget.dart:100:31 - unnecessary_underscores
+   info - The imported package 'flutter_riverpod' isn't a dependency of the importing package - lib\shared\widgets\corruption_alert_widget.dart:2:8 - depend_on_referenced_packages
+  error - The method '_AttachmentThumbnailWidget' isn't defined for the type 'ImageAttachmentWidget' - lib\shared\widgets\image_attachment_widget.dart:127:8 - undefined_method
+  error - Classes can't be declared inside other classes - lib\shared\widgets\image_attachment_widget.dart:144:1 - class_in_class
+  error - Expected a class member - lib\shared\widgets\image_attachment_widget.dart:144:34 - expected_class_member
+   info - Missing type annotation - lib\shared\widgets\image_attachment_widget.dart:144:42 - strict_top_level_inference
+   info - The method 'HookConsumerWidget' should have a return type but doesn't - lib\shared\widgets\image_attachment_widget.dart:144:42 - always_declare_return_types
+   info - The variable name 'HookConsumerWidget' isn't a lowerCamelCase identifier - lib\shared\widgets\image_attachment_widget.dart:144:42 - non_constant_identifier_names
+  error - Methods must have an explicit list of parameters - lib\shared\widgets\image_attachment_widget.dart:144:42 - missing_method_parameters
+  error - The name '_AttachmentThumbnailWidget' isn't a class - lib\shared\widgets\image_attachment_widget.dart:150:9 - creation_with_non_type
+  error - Expected to find ',' - lib\shared\widgets\image_attachment_widget.dart:151:14 - expected_token
+  error - The getter 'attachment' isn't defined for the type 'ImageAttachmentWidget' - lib\shared\widgets\image_attachment_widget.dart:151:19 - undefined_getter
+  error - Expected to find ',' - lib\shared\widgets\image_attachment_widget.dart:152:14 - expected_token
+  error - The getter 'isLoading' isn't defined for the type 'ImageAttachmentWidget' - lib\shared\widgets\image_attachment_widget.dart:152:19 - undefined_getter
+  error - Expected to find ',' - lib\shared\widgets\image_attachment_widget.dart:153:14 - expected_token
+  error - The getter 'onDelete' isn't defined for the type 'ImageAttachmentWidget' - lib\shared\widgets\image_attachment_widget.dart:153:19 - undefined_getter
+  error - Expected to find ',' - lib\shared\widgets\image_attachment_widget.dart:154:14 - expected_token
+  error - The getter 'onPreview' isn't defined for the type 'ImageAttachmentWidget' - lib\shared\widgets\image_attachment_widget.dart:154:19 - undefined_getter
+warning - The declaration 'build' isn't referenced - lib\shared\widgets\image_attachment_widget.dart:158:10 - unused_element
+  error - The final variable 'attachment' can't be read because it's potentially unassigned at this point - lib\shared\widgets\image_attachment_widget.dart:163:59 - read_potentially_unassigned_final
+  error - The final variable 'attachment' can't be read because it's potentially unassigned at this point - lib\shared\widgets\image_attachment_widget.dart:164:8 - read_potentially_unassigned_final
+  error - The final variable 'attachment' can't be read because it's potentially unassigned at this point - lib\shared\widgets\image_attachment_widget.dart:164:23 - read_potentially_unassigned_final
+  error - The final variable 'attachment' can't be read because it's potentially unassigned at this point - lib\shared\widgets\image_attachment_widget.dart:167:54 - read_potentially_unassigned_final
+  error - The final variable 'attachment' can't be read because it's potentially unassigned at this point - lib\shared\widgets\image_attachment_widget.dart:168:8 - read_potentially_unassigned_final
+  error - The final variable 'attachment' can't be read because it's potentially unassigned at this point - lib\shared\widgets\image_attachment_widget.dart:168:23 - read_potentially_unassigned_final
+  error - The final variable 'onPreview' can't be read because it's potentially unassigned at this point - lib\shared\widgets\image_attachment_widget.dart:175:14 - read_potentially_unassigned_final
+  error - The final variable 'isLoading' can't be read because it's potentially unassigned at this point - lib\shared\widgets\image_attachment_widget.dart:269:30 - read_potentially_unassigned_final
+  error - The final variable 'onDelete' can't be read because it's potentially unassigned at this point - lib\shared\widgets\image_attachment_widget.dart:269:55 - read_potentially_unassigned_final
+  error - Local variable 'formatFileSize' can't be referenced before it is declared - lib\shared\widgets\image_attachment_widget.dart:295:23 - referenced_before_declaration
+  error - The final variable 'attachment' can't be read because it's potentially unassigned at this point - lib\shared\widgets\image_attachment_widget.dart:295:38 - read_potentially_unassigned_final
+  error - The final variable 'attachment' can't be read because it's potentially unassigned at this point - lib\shared\widgets\image_attachment_widget.dart:299:25 - read_potentially_unassigned_final
+   info - Don't use 'BuildContext's across async gaps - lib\shared\widgets\image_attachment_widget.dart:351:9 - use_build_context_synchronously
+   info - Don't use 'BuildContext's across async gaps - lib\shared\widgets\image_attachment_widget.dart:387:9 - use_build_context_synchronously
+   info - Unnecessary use of multiple underscores - lib\shared\widgets\network_operations_status_widget.dart:67:18 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\shared\widgets\network_operations_status_widget.dart:187:34 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\shared\widgets\network_operations_status_widget.dart:217:28 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\shared\widgets\network_operations_status_widget.dart:235:34 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\shared\widgets\network_operations_status_widget.dart:246:34 - unnecessary_underscores
+   info - Unnecessary use of multiple underscores - lib\shared\widgets\network_operations_status_widget.dart:258:34 - unnecessary_underscores
+   info - 'bool' parameters should be named parameters - lib\shared\widgets\order_reminder_widget.dart:10:18 - avoid_positional_boolean_parameters
+   info - Dependencies not sorted alphabetically - pubspec.yaml:32:3 - sort_pub_dependencies
+   info - Dependencies not sorted alphabetically - pubspec.yaml:101:3 - sort_pub_dependencies
+   info - Missing a newline at the end of the file - test\garment_persistence_test.dart:162:2 - eol_at_end_of_file
+
+462 issues found. (ran in 3.1s)

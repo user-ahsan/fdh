@@ -3429,7 +3429,7 @@ class $HeaderCellsTable extends HeaderCells
     false,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(14.0),
+    defaultValue: const Constant(14),
   );
   static const VerificationMeta _boldMeta = const VerificationMeta('bold');
   @override
@@ -3500,7 +3500,7 @@ class $HeaderCellsTable extends HeaderCells
     false,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(0.0),
+    defaultValue: const Constant(0),
   );
   static const VerificationMeta _borderTopMeta = const VerificationMeta(
     'borderTop',
@@ -3572,7 +3572,7 @@ class $HeaderCellsTable extends HeaderCells
     false,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(2.0),
+    defaultValue: const Constant(2),
   );
   static const VerificationMeta _paddingRightMeta = const VerificationMeta(
     'paddingRight',
@@ -3584,7 +3584,7 @@ class $HeaderCellsTable extends HeaderCells
     false,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(4.0),
+    defaultValue: const Constant(4),
   );
   static const VerificationMeta _paddingBottomMeta = const VerificationMeta(
     'paddingBottom',
@@ -3596,7 +3596,7 @@ class $HeaderCellsTable extends HeaderCells
     false,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(2.0),
+    defaultValue: const Constant(2),
   );
   static const VerificationMeta _paddingLeftMeta = const VerificationMeta(
     'paddingLeft',
@@ -3608,7 +3608,7 @@ class $HeaderCellsTable extends HeaderCells
     false,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(4.0),
+    defaultValue: const Constant(4),
   );
   static const VerificationMeta _opacityMeta = const VerificationMeta(
     'opacity',
@@ -3620,7 +3620,7 @@ class $HeaderCellsTable extends HeaderCells
     false,
     type: DriftSqlType.double,
     requiredDuringInsert: false,
-    defaultValue: const Constant(1.0),
+    defaultValue: const Constant(1),
   );
   static const VerificationMeta _zIndexMeta = const VerificationMeta('zIndex');
   @override

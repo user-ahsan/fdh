@@ -128,9 +128,9 @@ class ErrorNotifier extends StateNotifier<ErrorState> {
 }
 
 /// Global error state provider
-final errorStateProvider = StateNotifierProvider<ErrorNotifier, ErrorState>((
-  ref,
-) => ErrorNotifier(ref));
+final errorStateProvider = StateNotifierProvider<ErrorNotifier, ErrorState>(
+  (ref) => ErrorNotifier(),
+);
 
 /// Provider for checking if there's an active error
 final hasErrorProvider = Provider<bool>((ref) => ref.watch(errorStateProvider).hasError);

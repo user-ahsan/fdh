@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import '../../../../shared/models/header_template.dart';
 
 class HeaderCanvasWidget extends StatefulWidget {
+
+  const HeaderCanvasWidget({
+    required this.cells, required this.paperWidthMm, required this.headerHeightMm, required this.showGrid, required this.snapToGrid, required this.selectedCell, required this.onCellSelected, required this.onCellUpdated, required this.onCellDeleted, super.key,
+  });
   final List<HeaderCell> cells;
   final double paperWidthMm;
   final double headerHeightMm;
@@ -12,33 +16,19 @@ class HeaderCanvasWidget extends StatefulWidget {
   final Function(HeaderCell) onCellUpdated;
   final Function(HeaderCell) onCellDeleted;
 
-  const HeaderCanvasWidget({
-    super.key,
-    required this.cells,
-    required this.paperWidthMm,
-    required this.headerHeightMm,
-    required this.showGrid,
-    required this.snapToGrid,
-    required this.selectedCell,
-    required this.onCellSelected,
-    required this.onCellUpdated,
-    required this.onCellDeleted,
-  });
-
   @override
   State<HeaderCanvasWidget> createState() => _HeaderCanvasWidgetState();
 }
 
 class _HeaderCanvasWidgetState extends State<HeaderCanvasWidget> {
-  static const double _mmToPixelRatio = 3.0;
-  static const double _gridSizeMm = 5.0;
+  static const double _mmToPixelRatio = 3;
+  static const double _gridSizeMm = 5;
 
   double get _canvasWidthPx => widget.paperWidthMm * _mmToPixelRatio;
   double get _canvasHeightPx => widget.headerHeightMm * _mmToPixelRatio;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
+  Widget build(BuildContext context) => Container(
       width: _canvasWidthPx,
       height: _canvasHeightPx,
       decoration: BoxDecoration(
@@ -48,21 +38,18 @@ class _HeaderCanvasWidgetState extends State<HeaderCanvasWidget> {
       child: Stack(
         children: [
           if (widget.showGrid) _buildGrid(),
-          ...widget.cells.map((cell) => _buildCell(cell)),
+          ...widget.cells.map(_buildCell),
         ],
       ),
     );
-  }
 
-  Widget _buildGrid() {
-    return CustomPaint(
+  Widget _buildGrid() => CustomPaint(
       size: Size(_canvasWidthPx, _canvasHeightPx),
       painter: GridPainter(
         gridSizePx: _gridSizeMm * _mmToPixelRatio,
         color: Colors.grey.shade300,
       ),
     );
-  }
 
   Widget _buildCell(HeaderCell cell) {
     final isSelected = widget.selectedCell?.id == cell.id;
@@ -79,7 +66,7 @@ class _HeaderCanvasWidgetState extends State<HeaderCanvasWidget> {
       child: GestureDetector(
         onTap: () => widget.onCellSelected(cell),
         onPanUpdate: (details) => _handlePan(cell, details),
-        child: Container(
+        child: DecoratedBox(
           decoration: BoxDecoration(
             color: _getCellColor(cell).withOpacity(0.1),
             border: Border.all(
@@ -156,17 +143,14 @@ class _HeaderCanvasWidgetState extends State<HeaderCanvasWidget> {
     );
   }
 
-  List<Widget> _buildResizeHandles(HeaderCell cell) {
-    return [
+  List<Widget> _buildResizeHandles(HeaderCell cell) => [
       _buildResizeHandle(cell, Alignment.topLeft),
       _buildResizeHandle(cell, Alignment.topRight),
       _buildResizeHandle(cell, Alignment.bottomLeft),
       _buildResizeHandle(cell, Alignment.bottomRight),
     ];
-  }
 
-  Widget _buildResizeHandle(HeaderCell cell, Alignment alignment) {
-    return Align(
+  Widget _buildResizeHandle(HeaderCell cell, Alignment alignment) => Align(
       alignment: alignment,
       child: GestureDetector(
         onPanUpdate: (details) => _handleResize(cell, details, alignment),
@@ -175,13 +159,12 @@ class _HeaderCanvasWidgetState extends State<HeaderCanvasWidget> {
           height: 12,
           decoration: BoxDecoration(
             color: Colors.blue,
-            border: Border.all(color: Colors.white, width: 1),
+            border: Border.all(color: Colors.white),
             shape: BoxShape.circle,
           ),
         ),
       ),
     );
-  }
 
   void _handlePan(HeaderCell cell, DragUpdateDetails details) {
     final dxMm = details.delta.dx / _mmToPixelRatio;
@@ -286,10 +269,10 @@ class _HeaderCanvasWidgetState extends State<HeaderCanvasWidget> {
 }
 
 class GridPainter extends CustomPainter {
-  final double gridSizePx;
-  final Color color;
 
   GridPainter({required this.gridSizePx, required this.color});
+  final double gridSizePx;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {

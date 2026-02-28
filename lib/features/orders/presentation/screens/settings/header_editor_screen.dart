@@ -27,21 +27,21 @@ extension PaperSizeExtension on PaperSize {
   double get widthMm {
     switch (this) {
       case PaperSize.a4:
-        return 210.0;
+        return 210;
       case PaperSize.a5:
-        return 148.0;
+        return 148;
       case PaperSize.thermal80mm:
-        return 80.0;
+        return 80;
       case PaperSize.custom:
-        return 210.0;
+        return 210;
     }
   }
 }
 
 class HeaderEditorScreen extends ConsumerStatefulWidget {
-  final HeaderTemplate? template;
 
   const HeaderEditorScreen({super.key, this.template});
+  final HeaderTemplate? template;
 
   @override
   ConsumerState<HeaderEditorScreen> createState() => _HeaderEditorScreenState();
@@ -54,7 +54,7 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
   late double _headerHeightMm;
   late PaperSize _selectedPaperSize;
   HeaderCell? _selectedCell;
-  double _zoom = 1.0;
+  double _zoom = 1;
   bool _showGrid = true;
   bool _snapToGrid = true;
   bool _showPreview = true;
@@ -105,8 +105,7 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
     );
   }
 
-  List<Widget> _buildDesktopActions() {
-    return [
+  List<Widget> _buildDesktopActions() => [
       IconButton(
         icon: Icon(_showPreview ? Icons.visibility : Icons.visibility_off),
         onPressed: () => setState(() => _showPreview = !_showPreview),
@@ -120,10 +119,8 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
       ),
       const SizedBox(width: 16),
     ];
-  }
 
-  Widget _buildDesktopLayout() {
-    return Column(
+  Widget _buildDesktopLayout() => Column(
       children: [
         _buildToolbar(),
         const Divider(height: 1),
@@ -142,10 +139,8 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
         _buildPropertiesPanel(),
       ],
     );
-  }
 
-  Widget _buildMobileLayout() {
-    return Column(
+  Widget _buildMobileLayout() => Column(
       children: [
         _buildToolbar(),
         const Divider(height: 1),
@@ -166,10 +161,8 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
         ],
       ],
     );
-  }
 
-  Widget _buildToolbar() {
-    return Container(
+  Widget _buildToolbar() => Container(
       padding: const EdgeInsets.all(8),
       color: Theme.of(context).colorScheme.surfaceVariant,
       child: Wrap(
@@ -231,10 +224,8 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
         ],
       ),
     );
-  }
 
-  Widget _buildCanvasArea() {
-    return Container(
+  Widget _buildCanvasArea() => ColoredBox(
       color: Colors.grey.shade200,
       child: Center(
         child: SingleChildScrollView(
@@ -272,10 +263,8 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
         ),
       ),
     );
-  }
 
-  Widget _buildPreviewArea() {
-    return Container(
+  Widget _buildPreviewArea() => Container(
       color: Colors.white,
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -293,7 +282,6 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
         ],
       ),
     );
-  }
 
   Widget _buildPropertiesPanel() {
     if (_selectedCell == null) {
@@ -387,8 +375,7 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
     );
   }
 
-  Widget _buildTextProperties() {
-    return Column(
+  Widget _buildTextProperties() => Column(
       children: [
         Row(
           children: [
@@ -437,14 +424,12 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
         ),
       ],
     );
-  }
 
   Widget _buildTextField(
     String label,
     String initialValue,
     Function(String) onChanged,
-  ) {
-    return TextField(
+  ) => TextField(
       decoration: InputDecoration(
         labelText: label,
         border: const OutlineInputBorder(),
@@ -454,7 +439,6 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
       keyboardType: TextInputType.number,
       onSubmitted: onChanged,
     );
-  }
 
   void _addCell(HeaderCellType type) {
     final now = DateTime.now().toUtc();
@@ -462,8 +446,8 @@ class _HeaderEditorScreenState extends ConsumerState<HeaderEditorScreen> {
       id: _uuid.v4(),
       templateId: _templateId,
       type: type,
-      x: 10.0,
-      y: 10.0,
+      x: 10,
+      y: 10,
       width: type == HeaderCellType.logo ? 30.0 : 80.0,
       height: type == HeaderCellType.logo ? 30.0 : 15.0,
       content: type == HeaderCellType.text ? 'Text' : null,

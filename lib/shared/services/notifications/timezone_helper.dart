@@ -34,7 +34,6 @@ class TimezoneHelper {
       reminderDate.month,
       reminderDate.day,
       defaultReminderHour,
-      defaultReminderMinute,
     );
 
     return scheduledDateTime;
@@ -46,15 +45,9 @@ class TimezoneHelper {
     return scheduledDateTime.isAfter(now);
   }
 
-  static String formatTime() {
-    return '2:00 PM';
-  }
+  static String formatTime() => '2:00 PM';
 
-  static String getTimeString() {
-    return '${defaultReminderHour.toString().padLeft(2, '0')}:${defaultReminderMinute.toString().padLeft(2, '0')}';
-  }
+  static String getTimeString() => '${defaultReminderHour.toString().padLeft(2, '0')}:${defaultReminderMinute.toString().padLeft(2, '0')}';
 
-  static int getDaysBeforeDelivery() {
-    return defaultDaysBeforeDelivery;
-  }
+  static int getDaysBeforeDelivery() => defaultDaysBeforeDelivery;
 }

@@ -11,7 +11,7 @@ class UserActionLogger {
     _initialized = true;
 
     // Global pointer/tap logger (position + kind)
-    GestureBinding.instance.pointerRouter.addGlobalRoute((PointerEvent event) {
+    GestureBinding.instance.pointerRouter.addGlobalRoute((event) {
       if (event is PointerDownEvent) {
         // ignore: avoid_print
         print('[USER] Tap down at ${event.position} (${event.kind.name})');

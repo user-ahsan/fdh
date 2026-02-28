@@ -44,7 +44,7 @@ class PerformanceLogger {
     final contextStr = context != null ? ' ($context)' : '';
     if (kDebugMode) {
       developer.log(
-        '⏱️ [PERF] Completed: $operation${contextStr} - ${duration.inMilliseconds}ms',
+        '⏱️ [PERF] Completed: $operation$contextStr - ${duration.inMilliseconds}ms',
         name: 'Performance',
       );
     }
@@ -54,7 +54,6 @@ class PerformanceLogger {
     if (duration.inMilliseconds > 500 && operation.startsWith('Services.')) {
       ErrorHandlingService.handleError(
         'Slow service initialization: $operation took ${duration.inMilliseconds}ms',
-        type: ErrorType.application,
         context: 'Performance',
         metadata: {
           'operation': operation,
@@ -66,7 +65,6 @@ class PerformanceLogger {
     } else if (duration.inMilliseconds > 1000) {
       ErrorHandlingService.handleError(
         'Slow operation detected: $operation took ${duration.inMilliseconds}ms',
-        type: ErrorType.application,
         context: 'Performance',
         metadata: {
           'operation': operation,
@@ -171,7 +169,6 @@ class PerformanceLogger {
         // 100MB
         ErrorHandlingService.handleError(
           'High memory usage detected: ${memoryInfo}KB',
-          type: ErrorType.application,
           context: 'Memory',
           metadata: {'memory_kb': memoryInfo, 'memory_mb': memoryInfo ~/ 1024},
         );
@@ -199,7 +196,7 @@ class PerformanceLogger {
 
   /// Estimate memory usage based on active operations and cached data
   static int _estimateMemoryUsage() {
-    int estimatedKB = 0;
+    var estimatedKB = 0;
 
     // Estimate based on cached operations
     for (final durations in _operationDurations.values) {
@@ -269,7 +266,7 @@ class PerformanceLogger {
     if (kDebugMode) {
       // This is a rough approximation - Flutter doesn't provide exact memory stats
       final contextStr = context != null ? ' ($context)' : '';
-      developer.log('🧠 [MEM] Memory check${contextStr}', name: 'Performance');
+      developer.log('🧠 [MEM] Memory check$contextStr', name: 'Performance');
     }
   }
 
@@ -285,7 +282,7 @@ class PerformanceLogger {
 
     if (kDebugMode) {
       developer.log(
-        '🗄️ [DB] $operation${tableStr}${rowStr} - ${duration.inMilliseconds}ms',
+        '🗄️ [DB] $operation$tableStr$rowStr - ${duration.inMilliseconds}ms',
         name: 'Database',
       );
     }
@@ -294,7 +291,6 @@ class PerformanceLogger {
     if (duration.inMilliseconds > 500) {
       ErrorHandlingService.handleError(
         'Slow database operation: $operation took ${duration.inMilliseconds}ms',
-        type: ErrorType.application,
         context: 'Database',
         metadata: {
           'operation': operation,
@@ -318,7 +314,7 @@ class PerformanceLogger {
 
     if (kDebugMode) {
       developer.log(
-        '🌐 [NET] $operation${endpointStr}${bytesStr} - ${duration.inMilliseconds}ms',
+        '🌐 [NET] $operation$endpointStr$bytesStr - ${duration.inMilliseconds}ms',
         name: 'Network',
       );
     }
@@ -327,7 +323,6 @@ class PerformanceLogger {
     if (duration.inMilliseconds > 2000) {
       ErrorHandlingService.handleError(
         'Slow network operation: $operation took ${duration.inMilliseconds}ms',
-        type: ErrorType.application,
         context: 'Network',
         metadata: {
           'operation': operation,

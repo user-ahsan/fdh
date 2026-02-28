@@ -1,28 +1,28 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
+
 import '../../../shared/models/order_detail.dart';
 import '../../../shared/services/core/settings_service.dart';
+import '../domain/printers/job_sheet_printer.dart';
 import '../domain/printers/pdf_printer.dart';
 import '../domain/printers/printer_interface.dart';
-import '../domain/printers/job_sheet_printer.dart';
 
-class PrintPreviewScreen extends HookConsumerWidget {
-  final OrderDetail order;
-  final String printType; // 'customer_receipt' or 'tailor_sheet'
+class PrintPreviewScreen extends HookConsumerWidget { // 'customer_receipt' or 'tailor_sheet'
 
   const PrintPreviewScreen({
-    super.key,
-    required this.order,
-    required this.printType,
+    required this.order, required this.printType, super.key,
   });
+  final OrderDetail order;
+  final String printType;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final printer = useMemoized(() => PdfPrinter(), []);
+    final printer = useMemoized(PdfPrinter.new, []);
     final pdfBytes = useState<Uint8List?>(null);
     final isLoading = useState(true);
     final error = useState<String?>(null);
@@ -153,8 +153,6 @@ class PrintPreviewScreen extends HookConsumerWidget {
         Expanded(
           child: PdfPreview(
             build: (format) => pdfBytes,
-            allowPrinting: true,
-            allowSharing: true,
             canChangePageFormat: false,
             canChangeOrientation: false,
             canDebug: false,
@@ -287,11 +285,11 @@ class PrintPreviewScreen extends HookConsumerWidget {
 
     switch (printType) {
       case 'customer_receipt':
-        return '${sanitizedCustomerName}-${order.orderNumber}-receipt.pdf';
+        return '$sanitizedCustomerName-${order.orderNumber}-receipt.pdf';
       case 'tailor_sheet':
-        return '${sanitizedCustomerName}-${order.orderNumber}-jobsheet.pdf';
+        return '$sanitizedCustomerName-${order.orderNumber}-jobsheet.pdf';
       default:
-        return '${sanitizedCustomerName}-${order.orderNumber}.pdf';
+        return '$sanitizedCustomerName-${order.orderNumber}.pdf';
     }
   }
 }

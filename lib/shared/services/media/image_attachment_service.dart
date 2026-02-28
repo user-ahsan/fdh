@@ -1,19 +1,22 @@
-import 'dart:io';
 import 'dart:developer' as developer;
-import 'dart:typed_data';
+import 'dart:io';
+
+import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:drift/drift.dart';
-import 'package:image/image.dart' as img;
-import 'package:path/path.dart' as path;
+
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
 import '../core/error_handling_service.dart';
 
 class ImageAttachmentService {
+
+  ImageAttachmentService(this._ordersDao);
   final OrdersDao _ordersDao;
   final ImagePicker _imagePicker = ImagePicker();
   final SupabaseClient _supabase = Supabase.instance.client;
@@ -30,18 +33,15 @@ class ImageAttachmentService {
   static const int _thumbnailWidth = 300;
   static const int _thumbnailHeight = 300;
 
-  ImageAttachmentService(this._ordersDao);
-
   // Pick image from camera
   Future<File?> pickImageFromCamera() async {
     try {
       developer.log('Opening camera to capture image', name: 'ImageAttach');
-      final XFile? image = await _imagePicker.pickImage(
+      final image = await _imagePicker.pickImage(
         source: ImageSource.camera,
         imageQuality: 85,
         maxWidth: 1920,
         maxHeight: 1080,
-        preferredCameraDevice: CameraDevice.rear,
       );
 
       if (image != null) {
@@ -63,7 +63,7 @@ class ImageAttachmentService {
   Future<File?> pickImageFromGallery() async {
     try {
       developer.log('Opening gallery to pick image', name: 'ImageAttach');
-      final XFile? image = await _imagePicker.pickImage(
+      final image = await _imagePicker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 85,
         maxWidth: 1920,
@@ -92,13 +92,13 @@ class ImageAttachmentService {
         'Opening gallery to pick multiple images',
         name: 'ImageAttach',
       );
-      final List<XFile> images = await _imagePicker.pickMultiImage(
+      final images = await _imagePicker.pickMultiImage(
         imageQuality: 85,
         maxWidth: 1920,
         maxHeight: 1080,
       );
 
-      final List<File> validatedFiles = [];
+      final validatedFiles = <File>[];
       for (final image in images) {
         final file = File(image.path);
         await _validateImageFile(file);
@@ -180,8 +180,6 @@ class ImageAttachmentService {
         updatedAt: DateTime.now().toUtc(),
         uploaded: false,
         thumbnailUploaded: false,
-        remoteUrl: null,
-        thumbnailRemoteUrl: null,
         syncStatus: isTemporary ? 'local' : 'pending',
         retryCount: 0,
       );
@@ -252,19 +250,19 @@ class ImageAttachmentService {
       if (_uploadingAttachmentIds.contains(attachment.id)) {
         // Return existing URL if set, or throw to skip duplicate
         if (attachment.remoteUrl != null) return attachment.remoteUrl!;
-        throw ImageAttachmentException('Upload already in progress');
+        throw const ImageAttachmentException('Upload already in progress');
       }
       _uploadingAttachmentIds.add(attachment.id);
 
       // Validate user session and ownership
       final session = _supabase.auth.currentSession;
       if (session == null) {
-        throw ImageAttachmentException('User not authenticated');
+        throw const ImageAttachmentException('User not authenticated');
       }
 
       final order = await _ordersDao.getOrderById(attachment.orderId);
       if (order == null) {
-        throw ImageAttachmentException('Order not found');
+        throw const ImageAttachmentException('Order not found');
       }
 
       developer.log(
@@ -273,7 +271,7 @@ class ImageAttachmentService {
       );
       final file = File(attachment.filePath);
       if (!await file.exists()) {
-        throw ImageAttachmentException('Attachment file not found');
+        throw const ImageAttachmentException('Attachment file not found');
       }
 
       final fileBytes = await file.readAsBytes();
@@ -288,7 +286,6 @@ class ImageAttachmentService {
             fileBytes,
             fileOptions: const FileOptions(
               upsert: true,
-              cacheControl: '3600',
               contentType: 'image/jpeg',
             ),
           );
@@ -319,7 +316,6 @@ class ImageAttachmentService {
                 thumbnailBytes,
                 fileOptions: const FileOptions(
                   upsert: true,
-                  cacheControl: '3600',
                   contentType: 'image/jpeg',
                 ),
               );
@@ -458,7 +454,7 @@ class ImageAttachmentService {
       }
 
       // Delete thumbnail if exists
-      final String thumbPath =
+      final thumbPath =
           attachment.thumbnailPath ?? _getThumbnailPath(attachment.filePath);
       final thumbnailFile = File(path.normalize(thumbPath));
       if (await thumbnailFile.exists()) {
@@ -499,11 +495,11 @@ class ImageAttachmentService {
       final image = img.decodeImage(bytes);
 
       if (image == null) {
-        throw ImageAttachmentException('Failed to decode image');
+        throw const ImageAttachmentException('Failed to decode image');
       }
 
       // Resize if too large
-      img.Image resizedImage = image;
+      var resizedImage = image;
       if (image.width > 1920 || image.height > 1080) {
         resizedImage = img.copyResize(
           image,
@@ -633,10 +629,7 @@ class ImageAttachmentService {
             thumbnailSize: attachment.thumbnailSize,
             uploaded: false,
             thumbnailUploaded: false,
-            remoteUrl: null,
-            thumbnailRemoteUrl: null,
             syncStatus: 'pending',
-            errorMessage: null,
             retryCount: 0,
             createdAt: attachment.createdAt,
             updatedAt: DateTime.now().toUtc(),
@@ -689,16 +682,12 @@ class ImageAttachmentService {
   }
 
   // Get temporary attachments (stored in memory or temp storage)
-  Future<List<Attachment>> _getTemporaryAttachments(String tempOrderId) async {
-    return List<Attachment>.unmodifiable(
+  Future<List<Attachment>> _getTemporaryAttachments(String tempOrderId) async => List<Attachment>.unmodifiable(
       _temporaryStore[tempOrderId] ?? const <Attachment>[],
     );
-  }
 
   // Public method to get temporary attachments
-  Future<List<Attachment>> getTemporaryAttachments(String tempOrderId) async {
-    return _getTemporaryAttachments(tempOrderId);
-  }
+  Future<List<Attachment>> getTemporaryAttachments(String tempOrderId) async => _getTemporaryAttachments(tempOrderId);
 
   // Push updated attachments JSON to server for an order
   Future<void> _pushUpdatedAttachmentsJson(String localOrderId) async {
@@ -723,7 +712,7 @@ class ImageAttachmentService {
       final session = Supabase.instance.client.auth.currentSession;
       // Prefer updating by remote server id if available
       final order = await _ordersDao.getOrderById(localOrderId);
-      final String? remoteId = order?.remoteId;
+      final remoteId = order?.remoteId;
       final uuidRe = RegExp(
         r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
         caseSensitive: false,
@@ -786,18 +775,18 @@ class ImageAttachmentService {
   // Validate image file
   Future<void> _validateImageFile(File file) async {
     if (!await file.exists()) {
-      throw ImageAttachmentException('Image file does not exist');
+      throw const ImageAttachmentException('Image file does not exist');
     }
 
     final fileSize = await file.length();
     if (fileSize > _maxFileSize) {
-      throw ImageAttachmentException(
+      throw const ImageAttachmentException(
         'Image file is too large. Maximum size is ${_maxFileSize ~/ (1024 * 1024)}MB',
       );
     }
 
     if (fileSize == 0) {
-      throw ImageAttachmentException('Image file is empty');
+      throw const ImageAttachmentException('Image file is empty');
     }
 
     // Try to decode the image to validate it's a valid image
@@ -805,7 +794,7 @@ class ImageAttachmentService {
       final bytes = await file.readAsBytes();
       final image = img.decodeImage(bytes);
       if (image == null) {
-        throw ImageAttachmentException('Invalid image file');
+        throw const ImageAttachmentException('Invalid image file');
       }
     } catch (e) {
       throw ImageAttachmentException('Invalid image file: $e');
@@ -893,15 +882,15 @@ class ImageAttachmentService {
   Future<File?> getAttachmentThumbnail(Attachment attachment) async {
     try {
       // Prefer stored thumbnailPath when available
-      final String expectedThumbPath =
+      final expectedThumbPath =
           attachment.thumbnailPath ?? _getThumbnailPath(attachment.filePath);
-      final File thumbFile = File(path.normalize(expectedThumbPath));
+      final thumbFile = File(path.normalize(expectedThumbPath));
 
       if (await thumbFile.exists()) {
         return thumbFile;
       }
       // Only generate thumbnail from local original if available
-      final File imageFile = File(attachment.filePath);
+      final imageFile = File(attachment.filePath);
       if (await imageFile.exists()) {
         final generated = await _generateThumbnail(
           imageFile,
@@ -933,8 +922,8 @@ class ImageAttachmentService {
   Future<void> refreshAttachmentsForOrder(String orderId) async {
     final attachments = await _ordersDao.getAttachmentsForOrder(orderId);
     // Process in small batches to keep UI responsive
-    const int batchSize = 2;
-    for (int i = 0; i < attachments.length; i += batchSize) {
+    const batchSize = 2;
+    for (var i = 0; i < attachments.length; i += batchSize) {
       final batch = attachments.sublist(
         i,
         i + batchSize > attachments.length ? attachments.length : i + batchSize,
@@ -943,7 +932,7 @@ class ImageAttachmentService {
         batch.map((a) async {
           try {
             // Ensure original file exists locally
-            File file = File(a.filePath);
+            var file = File(a.filePath);
             if (!await file.exists() &&
                 a.remoteUrl != null &&
                 a.remoteUrl!.isNotEmpty) {
@@ -1060,10 +1049,10 @@ class ImageAttachmentService {
 
 // Custom exception class for image attachment errors
 class ImageAttachmentException implements Exception {
-  final String message;
-  final String? code;
 
   const ImageAttachmentException(this.message, [this.code]);
+  final String message;
+  final String? code;
 
   @override
   String toString() => 'ImageAttachmentException: $message';
@@ -1077,9 +1066,9 @@ Future<String> _compressImageIsolate(Map<String, String> args) async {
   final bytes = await File(imagePath).readAsBytes();
   final decoded = img.decodeImage(bytes);
   if (decoded == null) {
-    throw ImageAttachmentException('Failed to decode image');
+    throw const ImageAttachmentException('Failed to decode image');
   }
-  img.Image resized = decoded;
+  var resized = decoded;
   if (decoded.width > 1920 || decoded.height > 1080) {
     resized = img.copyResize(
       decoded,
@@ -1102,7 +1091,7 @@ Future<String> _generateThumbnailIsolate(Map<String, String> args) async {
   final bytes = await File(imagePath).readAsBytes();
   final decoded = img.decodeImage(bytes);
   if (decoded == null) {
-    throw ImageAttachmentException('Failed to decode image for thumbnail');
+    throw const ImageAttachmentException('Failed to decode image for thumbnail');
   }
   final thumb = img.copyResize(
     decoded,

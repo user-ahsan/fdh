@@ -1,16 +1,17 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../orders/data/db/orders_dao.dart';
+
 import '../../../shared/services/core/cache_service.dart';
+import '../../orders/data/db/orders_dao.dart';
 
 /// Service for checking actual sync status by querying Supabase
 /// Optimized to reduce RLS policy overhead and implement caching
 class SyncStatusService {
-  final OrdersDao _ordersDao;
-  final SupabaseClient _supabase;
 
   // Use centralized cache service for better memory management
 
   SyncStatusService(this._ordersDao, this._supabase);
+  final OrdersDao _ordersDao;
+  final SupabaseClient _supabase;
 
   /// Check if we can connect to Supabase and get actual sync status
   /// Uses centralized caching to reduce database calls and RLS policy overhead
@@ -30,8 +31,6 @@ class SyncStatusService {
         final result = SyncStatusResult(
           status: 'not_authenticated',
           message: 'User not signed in',
-          lastSyncTime: null,
-          error: null,
         );
         // Cache for shorter duration since auth status can change
         CacheService.instance.set(
@@ -84,9 +83,9 @@ class SyncStatusService {
       }
 
       // Check if we have pending local orders
-      int pendingCount = 0;
-      int localOrdersCount = 0;
-      bool localDbError = false;
+      var pendingCount = 0;
+      var localOrdersCount = 0;
+      var localDbError = false;
       String? localDbErrorMsg;
 
       try {
@@ -115,20 +114,17 @@ class SyncStatusService {
               status: 'connected',
               message: 'Connected to database (no local data)',
               lastSyncTime: lastSyncTime,
-              error: null,
             )
           : pendingCount > 0
           ? SyncStatusResult(
               status: 'pending',
               message: '$pendingCount orders pending sync',
               lastSyncTime: lastSyncTime,
-              error: null,
             )
           : SyncStatusResult(
               status: 'synced',
               message: 'All data synced ($localOrdersCount orders)',
               lastSyncTime: lastSyncTime,
-              error: null,
             );
 
       // Cache successful results to reduce future database calls
@@ -142,8 +138,7 @@ class SyncStatusService {
     } catch (e) {
       return SyncStatusResult(
         status: 'error',
-        message: 'Connection failed: ${e.toString()}',
-        lastSyncTime: null,
+        message: 'Connection failed: $e',
         error: e.toString(),
       );
     }
@@ -256,18 +251,11 @@ class SyncStatusService {
   }
 
   /// Force refresh sync status
-  Future<SyncStatusResult> refreshSyncStatus() async {
-    return await checkSyncStatus();
-  }
+  Future<SyncStatusResult> refreshSyncStatus() async => checkSyncStatus();
 }
 
 /// Result of sync status check
 class SyncStatusResult {
-  final String
-  status; // 'synced', 'pending', 'error', 'not_authenticated', 'connected'
-  final String message;
-  final DateTime? lastSyncTime;
-  final String? error;
 
   SyncStatusResult({
     required this.status,
@@ -275,6 +263,11 @@ class SyncStatusResult {
     this.lastSyncTime,
     this.error,
   });
+  final String
+  status; // 'synced', 'pending', 'error', 'not_authenticated', 'connected'
+  final String message;
+  final DateTime? lastSyncTime;
+  final String? error;
 
   bool get isConnected =>
       status == 'connected' || status == 'synced' || status == 'pending';

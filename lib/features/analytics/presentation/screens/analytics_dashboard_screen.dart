@@ -1,16 +1,17 @@
-import 'package:flutter/material.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
-import '../../../../shared/models/analytics_data.dart';
+
 import '../../../../shared/constants/ui_constants.dart';
+import '../../../../shared/models/analytics_data.dart';
 import '../../../../shared/services/core/performance_logger.dart';
 import '../../providers/analytics_providers.dart';
 
 class AnalyticsDashboardScreen extends HookConsumerWidget {
-  const AnalyticsDashboardScreen({Key? key}) : super(key: key);
+  const AnalyticsDashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -158,8 +159,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
     AnalyticsData analytics,
     NumberFormat currencyFormat,
     AnalyticsDateRange selectedRange,
-  ) {
-    return SingleChildScrollView(
+  ) => SingleChildScrollView(
       padding: const EdgeInsets.all(UIConstants.spacing),
       physics: const BouncingScrollPhysics(), // Smooth scrolling
       child: Column(
@@ -199,13 +199,11 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
   Widget _buildDateRangeIndicator(
     BuildContext context,
     AnalyticsDateRange range,
-  ) {
-    return Card(
+  ) => Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
@@ -226,14 +224,12 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
   Widget _buildFinancialSummary(
     BuildContext context,
     AnalyticsData analytics,
     NumberFormat currencyFormat,
-  ) {
-    return Column(
+  ) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -321,10 +317,8 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
       ],
     );
-  }
 
-  Widget _buildOrderStatistics(BuildContext context, AnalyticsData analytics) {
-    return Column(
+  Widget _buildOrderStatistics(BuildContext context, AnalyticsData analytics) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -425,7 +419,6 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
       ],
     );
-  }
 
   Widget _buildMetricCard(
     BuildContext context, {
@@ -433,8 +426,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
     required String value,
     required IconData icon,
     required Color color,
-  }) {
-    return Card(
+  }) => Card(
       elevation: 2,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -468,14 +460,12 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
   Widget _buildSmallMetricCard(
     BuildContext context, {
     required String title,
     required String value,
-  }) {
-    return Card(
+  }) => Card(
       elevation: 1,
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -501,13 +491,11 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
   Widget _buildCollectionRateCard(
     BuildContext context,
     AnalyticsData analytics,
-  ) {
-    return Column(
+  ) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -584,15 +572,13 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
       ],
     );
-  }
 
   Widget _buildPaymentStat(
     BuildContext context,
     String label,
     String value,
     Color color,
-  ) {
-    return Column(
+  ) => Column(
       children: [
         Text(
           value,
@@ -610,7 +596,6 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
       ],
     );
-  }
 
   Widget _buildTopCustomers(
     BuildContext context,
@@ -781,9 +766,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
     }
   }
 
-  String _getStatusLabel(String status) {
-    return status[0].toUpperCase() + status.substring(1);
-  }
+  String _getStatusLabel(String status) => status[0].toUpperCase() + status.substring(1);
 
   Future<void> _exportReport(
     BuildContext context,
@@ -820,13 +803,13 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
 }
 
 class _PieChartWidget extends HookWidget {
-  final double totalPaid;
-  final double totalRemaining;
 
   const _PieChartWidget({
     required this.totalPaid,
     required this.totalRemaining,
   });
+  final double totalPaid;
+  final double totalRemaining;
 
   @override
   Widget build(BuildContext context) {

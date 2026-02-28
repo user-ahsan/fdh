@@ -43,19 +43,13 @@ class PiiSanitizer {
   }
 
   /// Sanitize order number (keep as-is, it's not PII)
-  static String sanitizeOrderNumber(String orderNumber) {
-    return orderNumber;
-  }
+  static String sanitizeOrderNumber(String orderNumber) => orderNumber;
 
   /// Sanitize order ID (keep as-is, it's a UUID)
-  static String sanitizeOrderId(String orderId) {
-    return orderId;
-  }
+  static String sanitizeOrderId(String orderId) => orderId;
 
   /// Sanitize payment amount (keep as-is for debugging, but mark as sensitive)
-  static String sanitizePaymentAmount(num amount) {
-    return '[Amount: ${amount.toStringAsFixed(2)}]';
-  }
+  static String sanitizePaymentAmount(num amount) => '[Amount: ${amount.toStringAsFixed(2)}]';
 
   /// Sanitize a map of metadata, removing or redacting sensitive fields
   static Map<String, dynamic> sanitizeMetadata(Map<String, dynamic>? metadata) {
@@ -113,7 +107,7 @@ class PiiSanitizer {
   static String sanitizeString(String text) {
     if (!containsPii(text)) return text;
 
-    String sanitized = text;
+    var sanitized = text;
 
     final emailPattern = RegExp(
       r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}',

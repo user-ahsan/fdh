@@ -1,14 +1,13 @@
 import 'package:drift/drift.dart';
-import 'open_connection.dart';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../shared/services/core/performance_logger.dart';
 import 'drift_tables.dart';
-import 'orders_dao.dart';
 import 'header_dao.dart';
 import 'notification_logs_dao.dart';
+import 'open_connection.dart';
+import 'orders_dao.dart';
 import 'schema_migrations.dart';
-import '../../../../shared/services/core/performance_logger.dart';
 
 part 'app_database.g.dart';
 
@@ -35,22 +34,22 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (Migrator m) async {
+    onCreate: (m) async {
       await m.createAll();
       await _createIndexes(m);
     },
-    onUpgrade: (Migrator m, int from, int to) async {
+    onUpgrade: (m, from, to) async {
       // Handle schema migrations here
       if (from < 2) {
         // Add missing timestamps to garments table (SQLite: default must be constant)
         await m.issueCustomQuery(
-          "ALTER TABLE garments ADD COLUMN created_at INTEGER",
+          'ALTER TABLE garments ADD COLUMN created_at INTEGER',
         );
         await m.issueCustomQuery(
           "UPDATE garments SET created_at = (strftime('%s','now') * 1000) WHERE created_at IS NULL",
         );
         await m.issueCustomQuery(
-          "ALTER TABLE garments ADD COLUMN updated_at INTEGER",
+          'ALTER TABLE garments ADD COLUMN updated_at INTEGER',
         );
         await m.issueCustomQuery(
           "UPDATE garments SET updated_at = (strftime('%s','now') * 1000) WHERE updated_at IS NULL",
@@ -59,31 +58,31 @@ class AppDatabase extends _$AppDatabase {
       if (from < 3) {
         // Add missing columns to attachments table for image support
         await m.issueCustomQuery(
-          "ALTER TABLE attachments ADD COLUMN thumbnail_path TEXT",
+          'ALTER TABLE attachments ADD COLUMN thumbnail_path TEXT',
         );
         await m.issueCustomQuery(
-          "ALTER TABLE attachments ADD COLUMN thumbnail_size INTEGER",
+          'ALTER TABLE attachments ADD COLUMN thumbnail_size INTEGER',
         );
         await m.issueCustomQuery(
-          "ALTER TABLE attachments ADD COLUMN thumbnail_uploaded INTEGER DEFAULT 0",
+          'ALTER TABLE attachments ADD COLUMN thumbnail_uploaded INTEGER DEFAULT 0',
         );
         await m.issueCustomQuery(
-          "ALTER TABLE attachments ADD COLUMN thumbnail_remote_url TEXT",
+          'ALTER TABLE attachments ADD COLUMN thumbnail_remote_url TEXT',
         );
         await m.issueCustomQuery(
           "ALTER TABLE attachments ADD COLUMN sync_status TEXT DEFAULT 'pending'",
         );
         await m.issueCustomQuery(
-          "ALTER TABLE attachments ADD COLUMN error_message TEXT",
+          'ALTER TABLE attachments ADD COLUMN error_message TEXT',
         );
         await m.issueCustomQuery(
-          "ALTER TABLE attachments ADD COLUMN retry_count INTEGER DEFAULT 0",
+          'ALTER TABLE attachments ADD COLUMN retry_count INTEGER DEFAULT 0',
         );
       }
       if (from < 4) {
         // Move measurements from garments to orders table
         await m.issueCustomQuery(
-          "ALTER TABLE orders ADD COLUMN measurements TEXT",
+          'ALTER TABLE orders ADD COLUMN measurements TEXT',
         );
         // Note: Existing orders will have null measurements, which is fine
         // Existing garment measurements are not migrated as they're now order-level
@@ -91,16 +90,16 @@ class AppDatabase extends _$AppDatabase {
       if (from < 5) {
         // Add reminder columns to orders table
         await m.issueCustomQuery(
-          "ALTER TABLE orders ADD COLUMN reminder_enabled INTEGER DEFAULT 0",
+          'ALTER TABLE orders ADD COLUMN reminder_enabled INTEGER DEFAULT 0',
         );
         await m.issueCustomQuery(
-          "ALTER TABLE orders ADD COLUMN reminder_days_before_delivery INTEGER DEFAULT 1",
+          'ALTER TABLE orders ADD COLUMN reminder_days_before_delivery INTEGER DEFAULT 1',
         );
         await m.issueCustomQuery(
           "ALTER TABLE orders ADD COLUMN reminder_time TEXT DEFAULT '12:00'",
         );
         await m.issueCustomQuery(
-          "ALTER TABLE orders ADD COLUMN notification_id INTEGER",
+          'ALTER TABLE orders ADD COLUMN notification_id INTEGER',
         );
       }
       if (from < 6) {
@@ -111,7 +110,7 @@ class AppDatabase extends _$AppDatabase {
       if (from < 7) {
         // Add rate column to garments table
         await m.issueCustomQuery(
-          "ALTER TABLE garments ADD COLUMN rate REAL DEFAULT 0",
+          'ALTER TABLE garments ADD COLUMN rate REAL DEFAULT 0',
         );
       }
       if (from < 8) {
@@ -135,7 +134,7 @@ class AppDatabase extends _$AppDatabase {
         // Ensure all required fields exist for sync compatibility
         if (!ordersColumns.contains('measurements')) {
           await m.issueCustomQuery(
-            "ALTER TABLE orders ADD COLUMN measurements TEXT",
+            'ALTER TABLE orders ADD COLUMN measurements TEXT',
           );
         }
 
@@ -212,6 +211,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   // Clear all data from all tables
+  // Clear all data from all tables
   Future<void> clearAllData() async {
     await transaction(() async {
       await delete(orders).go();
@@ -219,6 +219,9 @@ class AppDatabase extends _$AppDatabase {
       await delete(syncLogs).go();
       await delete(headerCells).go();
       await delete(headerTemplates).go();
+      await delete(networkOperationsQueue).go();
+      await delete(notificationLogs).go();
+      await delete(auditLogs).go();
     });
   }
 }

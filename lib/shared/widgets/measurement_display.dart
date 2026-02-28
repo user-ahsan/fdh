@@ -10,12 +10,11 @@ import '../services/core/detailed_logger.dart';
 /// - Clean formatting: "Label: Value"
 /// - Grouped by Shirt/Pant sections
 class MeasurementDisplay extends StatelessWidget {
-  final Map<String, String> measurements;
 
   const MeasurementDisplay({
-    Key? key,
-    required this.measurements,
-  }) : super(key: key);
+    required this.measurements, super.key,
+  });
+  final Map<String, String> measurements;
 
   @override
   Widget build(BuildContext context) {
@@ -54,8 +53,7 @@ class MeasurementDisplay extends StatelessWidget {
     );
   }
 
-  Widget _buildNarrowLayout(BuildContext context) {
-    return Column(
+  Widget _buildNarrowLayout(BuildContext context) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildMeasurementGroup(
@@ -73,10 +71,8 @@ class MeasurementDisplay extends StatelessWidget {
         ),
       ],
     );
-  }
 
-  Widget _buildWideLayout(BuildContext context) {
-    return IntrinsicHeight(
+  Widget _buildWideLayout(BuildContext context) => IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -105,7 +101,6 @@ class MeasurementDisplay extends StatelessWidget {
         ],
       ),
     );
-  }
 
   Widget _buildMeasurementGroup(
     BuildContext context,

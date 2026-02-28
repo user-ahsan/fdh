@@ -2,55 +2,55 @@ import 'package:flutter/material.dart';
 
 class UIConstants {
   // Spacing Scale (based on 8dp/16dp grid)
-  static const double spacing2xs = 2.0;
-  static const double spacingXs = 4.0;
-  static const double spacingSm = 8.0;
-  static const double spacingMd = 12.0;
-  static const double spacing = 16.0;
-  static const double spacingLg = 24.0;
-  static const double spacingXl = 32.0;
-  static const double spacing2xl = 48.0;
-  static const double spacing3xl = 64.0;
+  static const double spacing2xs = 2;
+  static const double spacingXs = 4;
+  static const double spacingSm = 8;
+  static const double spacingMd = 12;
+  static const double spacing = 16;
+  static const double spacingLg = 24;
+  static const double spacingXl = 32;
+  static const double spacing2xl = 48;
+  static const double spacing3xl = 64;
 
   // Border Radius
-  static const double radiusSm = 4.0;
-  static const double radius = 8.0;
-  static const double radiusMd = 12.0;
-  static const double radiusLg = 16.0;
-  static const double radiusXl = 20.0;
-  static const double radiusFull = 9999.0;
+  static const double radiusSm = 4;
+  static const double radius = 8;
+  static const double radiusMd = 12;
+  static const double radiusLg = 16;
+  static const double radiusXl = 20;
+  static const double radiusFull = 9999;
 
   // Elevation (Material 3 style - subtle)
-  static const double elevationNone = 0.0;
-  static const double elevationXs = 1.0;
-  static const double elevationSm = 1.0;
-  static const double elevation = 2.0;
-  static const double elevationMd = 3.0;
-  static const double elevationLg = 4.0;
-  static const double elevationXl = 6.0;
+  static const double elevationNone = 0;
+  static const double elevationXs = 1;
+  static const double elevationSm = 1;
+  static const double elevation = 2;
+  static const double elevationMd = 3;
+  static const double elevationLg = 4;
+  static const double elevationXl = 6;
 
   // Icon Sizes
-  static const double iconSizeXs = 16.0;
-  static const double iconSizeSm = 20.0;
-  static const double iconSize = 24.0;
-  static const double iconSizeLg = 32.0;
-  static const double iconSizeXl = 48.0;
+  static const double iconSizeXs = 16;
+  static const double iconSizeSm = 20;
+  static const double iconSize = 24;
+  static const double iconSizeLg = 32;
+  static const double iconSizeXl = 48;
 
   // Touch Targets
-  static const double minTouchTarget = 48.0;
-  static const double touchTargetSm = 40.0;
+  static const double minTouchTarget = 48;
+  static const double touchTargetSm = 40;
 
   // Typography Sizes
-  static const double fontSizeXs = 10.0;
-  static const double fontSizeSm = 12.0;
-  static const double fontSize = 14.0;
-  static const double fontSizeMd = 16.0;
-  static const double fontSizeLg = 18.0;
-  static const double fontSizeXl = 20.0;
-  static const double fontSize2xl = 22.0;
-  static const double fontSize3xl = 24.0;
-  static const double fontSize4xl = 28.0;
-  static const double fontSize5xl = 32.0;
+  static const double fontSizeXs = 10;
+  static const double fontSizeSm = 12;
+  static const double fontSize = 14;
+  static const double fontSizeMd = 16;
+  static const double fontSizeLg = 18;
+  static const double fontSizeXl = 20;
+  static const double fontSize2xl = 22;
+  static const double fontSize3xl = 24;
+  static const double fontSize4xl = 28;
+  static const double fontSize5xl = 32;
 
   // Font Weights
   static const FontWeight fontWeightLight = FontWeight.w300;
@@ -95,18 +95,18 @@ class UIConstants {
   static const double opacityDisabled = 0.38;
   static const double opacityMedium = 0.60;
   static const double opacityHigh = 0.87;
-  static const double opacityFull = 1.0;
+  static const double opacityFull = 1;
 
   // Constraints
-  static const double maxContentWidth = 800.0;
-  static const double maxDialogWidth = 600.0;
-  static const double cardMinHeight = 72.0;
+  static const double maxContentWidth = 800;
+  static const double maxDialogWidth = 600;
+  static const double cardMinHeight = 72;
 
   // Border Widths
   static const double borderWidthThin = 0.5;
-  static const double borderWidth = 1.0;
-  static const double borderWidthThick = 2.0;
-  static const double borderWidthBold = 3.0;
+  static const double borderWidth = 1;
+  static const double borderWidthThick = 2;
+  static const double borderWidthBold = 3;
 
   // Padding Presets
   static const EdgeInsets paddingZero = EdgeInsets.zero;

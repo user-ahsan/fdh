@@ -1,19 +1,11 @@
 class SyncLog {
-  final String id;
-  final String orderId;
-  final String status;
-  final String? errorMessage;
-  final int attemptCount;
-  final DateTime createdAt;
-  final DateTime? lastAttemptAt;
 
   const SyncLog({
     required this.id,
     required this.orderId,
     required this.status,
-    this.errorMessage,
+    required this.createdAt, this.errorMessage,
     this.attemptCount = 0,
-    required this.createdAt,
     this.lastAttemptAt,
   });
 
@@ -22,8 +14,7 @@ class SyncLog {
     required String status,
     String? errorMessage,
     int attemptCount = 0,
-  }) {
-    return SyncLog(
+  }) => SyncLog(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       orderId: orderId,
       status: status,
@@ -32,42 +23,8 @@ class SyncLog {
       createdAt: DateTime.now().toUtc(),
       lastAttemptAt: DateTime.now().toUtc(),
     );
-  }
 
-  SyncLog copyWith({
-    String? id,
-    String? orderId,
-    String? status,
-    String? errorMessage,
-    int? attemptCount,
-    DateTime? createdAt,
-    DateTime? lastAttemptAt,
-  }) {
-    return SyncLog(
-      id: id ?? this.id,
-      orderId: orderId ?? this.orderId,
-      status: status ?? this.status,
-      errorMessage: errorMessage ?? this.errorMessage,
-      attemptCount: attemptCount ?? this.attemptCount,
-      createdAt: createdAt ?? this.createdAt,
-      lastAttemptAt: lastAttemptAt ?? this.lastAttemptAt,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'order_id': orderId,
-      'status': status,
-      'error_message': errorMessage,
-      'attempt_count': attemptCount,
-      'created_at': createdAt.toIso8601String(),
-      'last_attempt_at': lastAttemptAt?.toIso8601String(),
-    };
-  }
-
-  factory SyncLog.fromJson(Map<String, dynamic> json) {
-    return SyncLog(
+  factory SyncLog.fromJson(Map<String, dynamic> json) => SyncLog(
       id: json['id'] as String,
       orderId: json['order_id'] as String,
       status: json['status'] as String,
@@ -78,7 +35,41 @@ class SyncLog {
           ? DateTime.parse(json['last_attempt_at'] as String)
           : null,
     );
-  }
+  final String id;
+  final String orderId;
+  final String status;
+  final String? errorMessage;
+  final int attemptCount;
+  final DateTime createdAt;
+  final DateTime? lastAttemptAt;
+
+  SyncLog copyWith({
+    String? id,
+    String? orderId,
+    String? status,
+    String? errorMessage,
+    int? attemptCount,
+    DateTime? createdAt,
+    DateTime? lastAttemptAt,
+  }) => SyncLog(
+      id: id ?? this.id,
+      orderId: orderId ?? this.orderId,
+      status: status ?? this.status,
+      errorMessage: errorMessage ?? this.errorMessage,
+      attemptCount: attemptCount ?? this.attemptCount,
+      createdAt: createdAt ?? this.createdAt,
+      lastAttemptAt: lastAttemptAt ?? this.lastAttemptAt,
+    );
+
+  Map<String, dynamic> toJson() => {
+      'id': id,
+      'order_id': orderId,
+      'status': status,
+      'error_message': errorMessage,
+      'attempt_count': attemptCount,
+      'created_at': createdAt.toIso8601String(),
+      'last_attempt_at': lastAttemptAt?.toIso8601String(),
+    };
 
   @override
   bool operator ==(Object other) {
@@ -90,9 +81,7 @@ class SyncLog {
   int get hashCode => id.hashCode;
 
   @override
-  String toString() {
-    return 'SyncLog(id: $id, orderId: $orderId, status: $status, attemptCount: $attemptCount)';
-  }
+  String toString() => 'SyncLog(id: $id, orderId: $orderId, status: $status, attemptCount: $attemptCount)';
 }
 
 

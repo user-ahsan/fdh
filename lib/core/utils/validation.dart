@@ -11,14 +11,10 @@ class ValidationUtils {
   }
 
   // Format phone number for display
-  static String formatPakistaniPhone(String phone) {
-    return ValidationService.formatPhoneNumber(phone);
-  }
+  static String formatPakistaniPhone(String phone) => ValidationService.formatPhoneNumber(phone);
 
   // Clean phone number (remove formatting)
-  static String cleanPhoneNumber(String phone) {
-    return phone.replaceAll(RegExp(r'[^\d]'), '');
-  }
+  static String cleanPhoneNumber(String phone) => phone.replaceAll(RegExp(r'[^\d]'), '');
 
   // Validate customer name
   static String? validateCustomerName(String? value) {

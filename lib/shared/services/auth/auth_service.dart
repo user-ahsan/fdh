@@ -3,14 +3,14 @@ import '../core/detailed_logger.dart';
 import '../validation/input_validation_service.dart';
 
 class AuthService {
+
+  AuthService(this._supabase);
   final SupabaseClient _supabase;
 
   // Simple rate limiting - in production, this should be in Redis/database
   static final Map<String, _RateLimitEntry> _rateLimitCache = {};
   static const int _maxAttempts = 5;
   static const Duration _rateLimitWindow = Duration(minutes: 15);
-
-  AuthService(this._supabase);
 
   // Rate limiting helper class
   static void _recordFailedAttempt(String key) {
@@ -64,7 +64,7 @@ class AuthService {
 
       // Check rate limiting for this email
       if (_isRateLimited(validatedEmail)) {
-        throw AuthException(
+        throw const AuthException(
           'Too many failed attempts. Please wait 15 minutes before trying again.',
         );
       }
@@ -102,8 +102,8 @@ class AuthService {
       );
 
       // Check rate limiting for this email (same limits for sign up)
-      if (_isRateLimited('signup_${validatedEmail}')) {
-        throw AuthException(
+      if (_isRateLimited('signup_$validatedEmail')) {
+        throw const AuthException(
           'Too many signup attempts. Please wait 15 minutes before trying again.',
         );
       }
@@ -133,8 +133,8 @@ class AuthService {
       final validatedEmail = InputValidationService.validateEmail(email);
 
       // Check rate limiting for magic links (stricter limit)
-      if (_isRateLimited('magiclink_${validatedEmail}')) {
-        throw AuthException(
+      if (_isRateLimited('magiclink_$validatedEmail')) {
+        throw const AuthException(
           'Too many magic links sent. Please wait 15 minutes before trying again.',
         );
       }
@@ -168,7 +168,7 @@ class AuthService {
         await _supabase.auth.signOut();
       }
     } catch (e) {
-      throw AuthException('Failed to sign out');
+      throw const AuthException('Failed to sign out');
     }
   }
 
@@ -226,15 +226,15 @@ class AuthService {
 }
 
 class _RateLimitEntry {
-  int attempts;
-  DateTime firstAttempt;
 
   _RateLimitEntry(this.attempts, this.firstAttempt);
+  int attempts;
+  DateTime firstAttempt;
 }
 
 class AuthException implements Exception {
-  final String message;
   const AuthException(this.message);
+  final String message;
 
   @override
   String toString() => 'AuthException: $message';

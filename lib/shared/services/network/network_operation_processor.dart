@@ -1,16 +1,23 @@
 import 'dart:async';
+
 import '../../../features/orders/data/db/orders_dao.dart';
+import '../../../features/sync/data/sync_service.dart';
 import '../../models/network_operation.dart';
 import '../../models/network_quality.dart';
+import '../core/connectivity_service.dart';
+import '../core/error_handling_service.dart';
+import '../../media/image_attachment_service.dart';
 import 'network_operation_queue_service.dart';
 import 'network_quality_detector.dart';
 import 'network_retry_strategy.dart';
-import '../core/connectivity_service.dart';
-import '../core/error_handling_service.dart';
 
 class NetworkOperationProcessor {
+
+  NetworkOperationProcessor(this._queueService, this._dao, this._syncService, this._imageAttachmentService);
   final NetworkOperationQueueService _queueService;
   final OrdersDao _dao;
+  final SyncService _syncService;
+  final ImageAttachmentService _imageAttachmentService;
 
   static const int _maxConcurrentOperations = 2;
   static const Duration _processingInterval = Duration(seconds: 5);
@@ -22,8 +29,6 @@ class NetworkOperationProcessor {
   bool _isEnabled = true;
   NetworkQuality _currentQuality = NetworkQuality.good;
   int _activeOperations = 0;
-
-  NetworkOperationProcessor(this._queueService, this._dao);
 
   void start() {
     if (_processingTimer != null) return;
@@ -95,14 +100,12 @@ class NetworkOperationProcessor {
       final toProcess = pending.take(availableSlots).toList();
 
       await Future.wait(
-        toProcess.map((operation) => _processOperation(operation)),
-        eagerError: false,
+        toProcess.map(_processOperation),
       );
     } catch (e) {
       ErrorHandlingService.handleError(
         'Queue processing error: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationProcessor._processQueue',
       );
     } finally {
@@ -143,21 +146,21 @@ class NetworkOperationProcessor {
   }
 
   Future<void> _processOrderSync(NetworkOperation operation) async {
-    // This will be implemented when integrating with SyncService
-    // For now, just a placeholder
-    await Future.delayed(const Duration(milliseconds: 500));
+    await _syncService.retryOrderSync(operation.entityId);
   }
 
   Future<void> _processAttachmentUpload(NetworkOperation operation) async {
-    // This will be implemented when integrating with ImageAttachmentService
-    // For now, just a placeholder
-    await Future.delayed(const Duration(milliseconds: 500));
+    final attachment = await _dao.getAttachmentById(operation.entityId);
+    if (attachment != null && !attachment.uploaded) {
+       await _imageAttachmentService.uploadAttachmentToSupabase(attachment);
+    }
   }
 
   Future<void> _processBatchSync(NetworkOperation operation) async {
-    // This will be implemented when integrating with SyncEngine
-    // For now, just a placeholder
-    await Future.delayed(const Duration(milliseconds: 500));
+    final success = await _syncService.syncPendingOrdersWithResult();
+    if (!success) {
+      throw Exception('Batch sync failed');
+    }
   }
 
   Future<void> _handleOperationError(

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../../../../shared/constants/ui_constants.dart';
 import '../../../../shared/services/core/detailed_logger.dart';
 import '../../../../shared/services/core/settings_service.dart';
-import '../../../../shared/constants/ui_constants.dart';
 
 /// Payment information section with total, advance, and balance amount display
 ///
@@ -13,18 +14,14 @@ import '../../../../shared/constants/ui_constants.dart';
 /// - Comprehensive logging
 /// - Professional card design with payment status
 class PaymentInfoSection extends StatelessWidget {
+
+  const PaymentInfoSection({
+    required this.totalController, required this.paidController, required this.remainingAmount, required this.onChanged, super.key,
+  });
   final TextEditingController totalController;
   final TextEditingController paidController;
   final double remainingAmount;
   final ValueChanged<void> onChanged;
-
-  const PaymentInfoSection({
-    Key? key,
-    required this.totalController,
-    required this.paidController,
-    required this.remainingAmount,
-    required this.onChanged,
-  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -116,7 +113,6 @@ class PaymentInfoSection extends StatelessWidget {
         borderRadius: BorderRadius.circular(UIConstants.radiusFull),
         border: Border.all(
           color: statusColor.withOpacity(0.3),
-          width: UIConstants.borderWidth,
         ),
       ),
       child: Text(
@@ -129,18 +125,15 @@ class PaymentInfoSection extends StatelessWidget {
     );
   }
 
-  Widget _buildNarrowLayout(BuildContext context) {
-    return Column(
+  Widget _buildNarrowLayout(BuildContext context) => Column(
       children: [
         _buildTotalField(context),
         const SizedBox(height: 16),
         _buildPaidField(context),
       ],
     );
-  }
 
-  Widget _buildWideLayout(BuildContext context) {
-    return Row(
+  Widget _buildWideLayout(BuildContext context) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(child: _buildTotalField(context)),
@@ -155,10 +148,8 @@ class PaymentInfoSection extends StatelessWidget {
         Expanded(child: _buildPaidField(context)),
       ],
     );
-  }
 
-  Widget _buildTotalField(BuildContext context) {
-    return TextFormField(
+  Widget _buildTotalField(BuildContext context) => TextFormField(
       controller: totalController,
       keyboardType: TextInputType.number,
       style: UITextStyles.bodyMedium(
@@ -198,10 +189,8 @@ class PaymentInfoSection extends StatelessWidget {
         onChanged(null);
       },
     );
-  }
 
-  Widget _buildPaidField(BuildContext context) {
-    return TextFormField(
+  Widget _buildPaidField(BuildContext context) => TextFormField(
       controller: paidController,
       keyboardType: TextInputType.number,
       style: UITextStyles.bodyMedium(
@@ -241,7 +230,6 @@ class PaymentInfoSection extends StatelessWidget {
         onChanged(null);
       },
     );
-  }
 
   Widget _buildRemainingAmountDisplay(BuildContext context) {
     final total = double.tryParse(totalController.text) ?? 0.0;
@@ -257,7 +245,6 @@ class PaymentInfoSection extends StatelessWidget {
         color: color.withOpacity(0.05),
         border: Border.all(
           color: color.withOpacity(0.2),
-          width: UIConstants.borderWidth,
         ),
         borderRadius: BorderRadius.circular(UIConstants.radius),
       ),

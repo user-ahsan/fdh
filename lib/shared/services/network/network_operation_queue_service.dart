@@ -8,6 +8,8 @@ import '../../models/network_operation.dart';
 import '../core/error_handling_service.dart';
 
 class NetworkOperationQueueService {
+
+  NetworkOperationQueueService(this._dao);
   final OrdersDao _dao;
 
   static final StreamController<NetworkOperation> _operationUpdatesController =
@@ -15,8 +17,6 @@ class NetworkOperationQueueService {
 
   static Stream<NetworkOperation> get operationUpdates =>
       _operationUpdatesController.stream;
-
-  NetworkOperationQueueService(this._dao);
 
   Future<String> enqueue({
     required NetworkOperationType operationType,
@@ -47,12 +47,12 @@ class NetworkOperationQueueService {
           priority: Value(priority.value),
           retryCount: const Value(0),
           maxRetries: const Value(5),
-          progressBytes: Value(null),
+          progressBytes: const Value(null),
           totalBytes: Value(totalBytes),
-          errorMessage: Value(null),
+          errorMessage: const Value(null),
           createdAt: Value(now),
-          lastAttemptAt: Value(null),
-          completedAt: Value(null),
+          lastAttemptAt: const Value(null),
+          completedAt: const Value(null),
           metadata: Value(metadata != null ? jsonEncode(metadata) : null),
         ),
       );
@@ -67,7 +67,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to enqueue operation: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.enqueue',
       );
       rethrow;
@@ -105,7 +104,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to update operation status: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.updateStatus',
       );
     }
@@ -133,7 +131,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to update operation progress: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.updateProgress',
       );
     }
@@ -170,7 +167,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to increment retry count: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.incrementRetry',
       );
     }
@@ -183,7 +179,7 @@ class NetworkOperationQueueService {
           id: Value(operationId),
           retryCount: const Value(0),
           status: const Value('queued'),
-          errorMessage: Value(null),
+          errorMessage: const Value(null),
         ),
       );
 
@@ -195,7 +191,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to reset retries: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.resetRetries',
       );
     }
@@ -218,7 +213,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to get pending operations: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.getPendingOperations',
       );
       return [];
@@ -233,7 +227,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to get active operations: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.getActiveOperations',
       );
       return [];
@@ -248,7 +241,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to get failed operations: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.getFailedOperations',
       );
       return [];
@@ -270,7 +262,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to get statistics: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.getStatistics',
       );
       return const NetworkOperationStatistics(
@@ -301,7 +292,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to pause all active operations: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.pauseAllActive',
       );
     }
@@ -320,7 +310,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to resume paused operations: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.resumePausedOperations',
       );
     }
@@ -336,7 +325,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to retry failed operations: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.retryFailed',
       );
     }
@@ -349,7 +337,6 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to clear completed operations: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.clearCompleted',
       );
     }
@@ -362,14 +349,12 @@ class NetworkOperationQueueService {
       ErrorHandlingService.handleError(
         'Failed to clear failed operations: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'NetworkOperationQueueService.clearFailed',
       );
     }
   }
 
-  NetworkOperation _toNetworkOperation(NetworkOperationsQueueData data) {
-    return NetworkOperation(
+  NetworkOperation _toNetworkOperation(NetworkOperationsQueueData data) => NetworkOperation(
       id: data.id,
       operationType: NetworkOperationType.fromString(data.operationType),
       entityId: data.entityId,
@@ -385,7 +370,6 @@ class NetworkOperationQueueService {
       completedAt: data.completedAt,
       metadata: NetworkOperation.parseMetadata(data.metadata),
     );
-  }
 
   void _notifyOperationUpdate(NetworkOperation operation) {
     if (!_operationUpdatesController.isClosed) {

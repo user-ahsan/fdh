@@ -1,14 +1,14 @@
-import '../../../features/orders/data/db/orders_dao.dart';
 import '../../../features/orders/data/db/app_database.dart';
+import '../../../features/orders/data/db/orders_dao.dart';
 import '../../../features/sync/data/sync_service.dart';
 
 enum SyncPriority { critical, high, normal, low }
 
 class PrioritySyncService {
-  final OrdersDao _ordersDao;
-  final SyncService _syncService;
 
   PrioritySyncService(this._ordersDao, this._syncService);
+  final OrdersDao _ordersDao;
+  final SyncService _syncService;
 
   Future<void> syncByPriority({
     int maxOrders = 10,
@@ -29,7 +29,7 @@ class PrioritySyncService {
       prioritized[priority]!.add(order);
     }
 
-    int synced = 0;
+    var synced = 0;
     for (final priority in SyncPriority.values) {
       if (synced >= maxOrders) break;
       if (priority.index < minPriority.index) continue;

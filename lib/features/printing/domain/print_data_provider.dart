@@ -3,10 +3,6 @@ import '../../../../shared/models/order_detail.dart';
 
 /// State for editable print preview data
 class PrintDataState {
-  final List<EditableGarmentItem> garments;
-  final int advanced;
-  final bool isLoading;
-  final String? error;
 
   const PrintDataState({
     required this.garments,
@@ -14,40 +10,32 @@ class PrintDataState {
     this.isLoading = false,
     this.error,
   });
+  final List<EditableGarmentItem> garments;
+  final int advanced;
+  final bool isLoading;
+  final String? error;
 
   PrintDataState copyWith({
     List<EditableGarmentItem>? garments,
     int? advanced,
     bool? isLoading,
     String? error,
-  }) {
-    return PrintDataState(
+  }) => PrintDataState(
       garments: garments ?? this.garments,
       advanced: advanced ?? this.advanced,
       isLoading: isLoading ?? this.isLoading,
       error: error ?? this.error,
     );
-  }
 
   /// Calculate total amount from all garments
-  int get total {
-    return garments.fold(0, (sum, garment) => sum + garment.subTotal);
-  }
+  int get total => garments.fold(0, (sum, garment) => sum + garment.subTotal);
 
   /// Calculate balance (total - advanced)
-  int get balance {
-    return total - advanced;
-  }
+  int get balance => total - advanced;
 }
 
 /// Editable garment item for the print preview
 class EditableGarmentItem {
-  final String id;
-  final String type;
-  final String displayName;
-  int quantity;
-  int rate;
-  final String? notes;
 
   EditableGarmentItem({
     required this.id,
@@ -57,6 +45,12 @@ class EditableGarmentItem {
     this.rate = 0,
     this.notes,
   });
+  final String id;
+  final String type;
+  final String displayName;
+  int quantity;
+  int rate;
+  final String? notes;
 
   /// Calculate subtotal (quantity × rate)
   int get subTotal => quantity * rate;
@@ -68,8 +62,7 @@ class EditableGarmentItem {
     int? quantity,
     int? rate,
     String? notes,
-  }) {
-    return EditableGarmentItem(
+  }) => EditableGarmentItem(
       id: id ?? this.id,
       type: type ?? this.type,
       displayName: displayName ?? this.displayName,
@@ -77,14 +70,11 @@ class EditableGarmentItem {
       rate: rate ?? this.rate,
       notes: notes ?? this.notes,
     );
-  }
 }
 
 /// Provider for print data state
 final printDataProvider =
-    StateNotifierProvider<PrintDataNotifier, PrintDataState>((ref) {
-      return PrintDataNotifier();
-    });
+    StateNotifierProvider<PrintDataNotifier, PrintDataState>((ref) => PrintDataNotifier());
 
 /// Notifier for managing print data state
 class PrintDataNotifier extends StateNotifier<PrintDataState> {
@@ -109,7 +99,6 @@ class PrintDataNotifier extends StateNotifier<PrintDataState> {
       garments: garments,
       advanced: order.paid.toInt(), // Initialize from order.paid
       isLoading: false,
-      error: null,
     );
   }
 
@@ -154,7 +143,7 @@ class PrintDataNotifier extends StateNotifier<PrintDataState> {
 
   /// Clear error
   void clearError() {
-    state = state.copyWith(error: null);
+    state = state.copyWith();
   }
 
   /// Validate all inputs

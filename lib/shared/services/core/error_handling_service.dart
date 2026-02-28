@@ -18,9 +18,7 @@ class ErrorHandlingService {
     await _loadErrorLogs();
 
     // Set up global error handlers
-    FlutterError.onError = (FlutterErrorDetails details) {
-      _handleFlutterError(details);
-    };
+    FlutterError.onError = _handleFlutterError;
 
     // Set up platform error handler
     PlatformDispatcher.instance.onError = (error, stack) {
@@ -90,7 +88,6 @@ class ErrorHandlingService {
   }) {
     handleError(
       'Action: $action',
-      type: ErrorType.application,
       context: context,
       metadata: metadata,
     );
@@ -165,14 +162,10 @@ class ErrorHandlingService {
   static List<AppError> getErrorLogs() => List.unmodifiable(_errorLogs);
 
   // Get recent errors
-  static List<AppError> getRecentErrors({int limit = 10}) {
-    return _errorLogs.take(limit).toList();
-  }
+  static List<AppError> getRecentErrors({int limit = 10}) => _errorLogs.take(limit).toList();
 
   // Get errors by type
-  static List<AppError> getErrorsByType(ErrorType type) {
-    return _errorLogs.where((error) => error.type == type).toList();
-  }
+  static List<AppError> getErrorsByType(ErrorType type) => _errorLogs.where((error) => error.type == type).toList();
 
   // Clear error logs
   static Future<void> clearErrorLogs() async {
@@ -325,41 +318,16 @@ enum ErrorType {
 
 // App error model
 class AppError {
-  final String id;
-  final ErrorType type;
-  final String message;
-  final String? exception;
-  final String? stackTrace;
-  final DateTime timestamp;
-  final String? context;
-  final Map<String, dynamic>? metadata;
 
   AppError({
     required this.id,
     required this.type,
     required this.message,
-    this.exception,
+    required this.timestamp, this.exception,
     this.stackTrace,
-    required this.timestamp,
     this.context,
     this.metadata,
   });
-
-  // Convert to JSON
-  String toJson() {
-    return '''
-    {
-      "id": "$id",
-      "type": "${type.name}",
-      "message": "${message.replaceAll('"', '\\"')}",
-      "exception": ${exception != null ? '"${exception!.replaceAll('"', '\\"')}"' : 'null'},
-      "stackTrace": ${stackTrace != null ? '"${stackTrace!.replaceAll('"', '\\"')}"' : 'null'},
-      "timestamp": "${timestamp.toIso8601String()}",
-      "context": ${context != null ? '"${context!.replaceAll('"', '\\"')}"' : 'null'},
-      "metadata": ${metadata != null ? '${_mapToJson(metadata!)}' : 'null'}
-    }
-    ''';
-  }
 
   // Convert from JSON
   factory AppError.fromJson(String json) {
@@ -385,6 +353,28 @@ class AppError {
       context: context,
     );
   }
+  final String id;
+  final ErrorType type;
+  final String message;
+  final String? exception;
+  final String? stackTrace;
+  final DateTime timestamp;
+  final String? context;
+  final Map<String, dynamic>? metadata;
+
+  // Convert to JSON
+  String toJson() => '''
+    {
+      "id": "$id",
+      "type": "${type.name}",
+      "message": "${message.replaceAll('"', r'\"')}",
+      "exception": ${exception != null ? '"${exception!.replaceAll('"', r'\"')}"' : 'null'},
+      "stackTrace": ${stackTrace != null ? '"${stackTrace!.replaceAll('"', r'\"')}"' : 'null'},
+      "timestamp": "${timestamp.toIso8601String()}",
+      "context": ${context != null ? '"${context!.replaceAll('"', r'\"')}"' : 'null'},
+      "metadata": ${metadata != null ? _mapToJson(metadata!) : 'null'}
+    }
+    ''';
 
   // Helper method to extract string from JSON
   static String? _extractString(String json, String key) {
@@ -421,23 +411,20 @@ class AppError {
   }
 
   // Get short error message
-  String getShortMessage() {
-    return message.length > 100 ? '${message.substring(0, 100)}...' : message;
-  }
+  String getShortMessage() => message.length > 100 ? '${message.substring(0, 100)}...' : message;
 }
 
 // Error boundary widget
 class ErrorBoundary extends StatefulWidget {
+
+  const ErrorBoundary({
+    required this.child, super.key,
+    this.errorBuilder,
+    this.onError,
+  });
   final Widget child;
   final Widget Function(BuildContext context, AppError error)? errorBuilder;
   final VoidCallback? onError;
-
-  const ErrorBoundary({
-    Key? key,
-    required this.child,
-    this.errorBuilder,
-    this.onError,
-  }) : super(key: key);
 
   @override
   State<ErrorBoundary> createState() => _ErrorBoundaryState();

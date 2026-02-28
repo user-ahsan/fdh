@@ -3,16 +3,6 @@ import 'package:flutter/material.dart';
 enum HeaderCellType { text, businessField, logo }
 
 class HeaderTemplate {
-  final String id;
-  final String name;
-  final bool isDefault;
-  final List<HeaderCell> cells;
-  final double heightMm;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-  final String syncStatus;
-  final String? remoteId;
-  final bool deleted;
 
   const HeaderTemplate({
     required this.id,
@@ -27,49 +17,7 @@ class HeaderTemplate {
     this.deleted = false,
   });
 
-  HeaderTemplate copyWith({
-    String? id,
-    String? name,
-    bool? isDefault,
-    List<HeaderCell>? cells,
-    double? heightMm,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-    String? syncStatus,
-    String? remoteId,
-    bool? deleted,
-  }) {
-    return HeaderTemplate(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      isDefault: isDefault ?? this.isDefault,
-      cells: cells ?? this.cells,
-      heightMm: heightMm ?? this.heightMm,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-      syncStatus: syncStatus ?? this.syncStatus,
-      remoteId: remoteId ?? this.remoteId,
-      deleted: deleted ?? this.deleted,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'name': name,
-      'is_default': isDefault,
-      'cells': cells.map((c) => c.toJson()).toList(),
-      'height_mm': heightMm,
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
-      'sync_status': syncStatus,
-      'remote_id': remoteId,
-      'deleted': deleted,
-    };
-  }
-
-  factory HeaderTemplate.fromJson(Map<String, dynamic> json) {
-    return HeaderTemplate(
+  factory HeaderTemplate.fromJson(Map<String, dynamic> json) => HeaderTemplate(
       id: json['id'] as String,
       name: json['name'] as String,
       isDefault: json['is_default'] as bool? ?? false,
@@ -85,7 +33,53 @@ class HeaderTemplate {
       remoteId: json['remote_id'] as String?,
       deleted: json['deleted'] as bool? ?? false,
     );
-  }
+  final String id;
+  final String name;
+  final bool isDefault;
+  final List<HeaderCell> cells;
+  final double heightMm;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final String syncStatus;
+  final String? remoteId;
+  final bool deleted;
+
+  HeaderTemplate copyWith({
+    String? id,
+    String? name,
+    bool? isDefault,
+    List<HeaderCell>? cells,
+    double? heightMm,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? syncStatus,
+    String? remoteId,
+    bool? deleted,
+  }) => HeaderTemplate(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      isDefault: isDefault ?? this.isDefault,
+      cells: cells ?? this.cells,
+      heightMm: heightMm ?? this.heightMm,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      remoteId: remoteId ?? this.remoteId,
+      deleted: deleted ?? this.deleted,
+    );
+
+  Map<String, dynamic> toJson() => {
+      'id': id,
+      'name': name,
+      'is_default': isDefault,
+      'cells': cells.map((c) => c.toJson()).toList(),
+      'height_mm': heightMm,
+      'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt.toIso8601String(),
+      'sync_status': syncStatus,
+      'remote_id': remoteId,
+      'deleted': deleted,
+    };
 
   @override
   bool operator ==(Object other) {
@@ -98,36 +92,6 @@ class HeaderTemplate {
 }
 
 class HeaderCell {
-  final String id;
-  final String templateId;
-  final HeaderCellType type;
-  final double x;
-  final double y;
-  final double width;
-  final double height;
-  final String? content;
-  final String? businessFieldKey;
-  final String textAlign;
-  final double fontSize;
-  final bool bold;
-  final bool italic;
-  final String? backgroundColor;
-  final String? textColor;
-  final String? borderColor;
-  final double borderWidth;
-  final bool borderTop;
-  final bool borderRight;
-  final bool borderBottom;
-  final bool borderLeft;
-  final double paddingTop;
-  final double paddingRight;
-  final double paddingBottom;
-  final double paddingLeft;
-  final double opacity;
-  final int zIndex;
-  final VisibilityCondition? visibilityCondition;
-  final DateTime createdAt;
-  final DateTime updatedAt;
 
   const HeaderCell({
     required this.id,
@@ -137,7 +101,7 @@ class HeaderCell {
     required this.y,
     required this.width,
     required this.height,
-    this.content,
+    required this.createdAt, required this.updatedAt, this.content,
     this.businessFieldKey,
     this.textAlign = 'left',
     this.fontSize = 14.0,
@@ -158,127 +122,9 @@ class HeaderCell {
     this.opacity = 1.0,
     this.zIndex = 0,
     this.visibilityCondition,
-    required this.createdAt,
-    required this.updatedAt,
   });
 
-  HeaderCell copyWith({
-    String? id,
-    String? templateId,
-    HeaderCellType? type,
-    double? x,
-    double? y,
-    double? width,
-    double? height,
-    String? content,
-    String? businessFieldKey,
-    String? textAlign,
-    double? fontSize,
-    bool? bold,
-    bool? italic,
-    String? backgroundColor,
-    String? textColor,
-    String? borderColor,
-    double? borderWidth,
-    bool? borderTop,
-    bool? borderRight,
-    bool? borderBottom,
-    bool? borderLeft,
-    double? paddingTop,
-    double? paddingRight,
-    double? paddingBottom,
-    double? paddingLeft,
-    double? opacity,
-    int? zIndex,
-    VisibilityCondition? visibilityCondition,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  }) {
-    return HeaderCell(
-      id: id ?? this.id,
-      templateId: templateId ?? this.templateId,
-      type: type ?? this.type,
-      x: x ?? this.x,
-      y: y ?? this.y,
-      width: width ?? this.width,
-      height: height ?? this.height,
-      content: content ?? this.content,
-      businessFieldKey: businessFieldKey ?? this.businessFieldKey,
-      textAlign: textAlign ?? this.textAlign,
-      fontSize: fontSize ?? this.fontSize,
-      bold: bold ?? this.bold,
-      italic: italic ?? this.italic,
-      backgroundColor: backgroundColor ?? this.backgroundColor,
-      textColor: textColor ?? this.textColor,
-      borderColor: borderColor ?? this.borderColor,
-      borderWidth: borderWidth ?? this.borderWidth,
-      borderTop: borderTop ?? this.borderTop,
-      borderRight: borderRight ?? this.borderRight,
-      borderBottom: borderBottom ?? this.borderBottom,
-      borderLeft: borderLeft ?? this.borderLeft,
-      paddingTop: paddingTop ?? this.paddingTop,
-      paddingRight: paddingRight ?? this.paddingRight,
-      paddingBottom: paddingBottom ?? this.paddingBottom,
-      paddingLeft: paddingLeft ?? this.paddingLeft,
-      opacity: opacity ?? this.opacity,
-      zIndex: zIndex ?? this.zIndex,
-      visibilityCondition: visibilityCondition ?? this.visibilityCondition,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-    );
-  }
-
-  TextAlign get textAlignEnum {
-    switch (textAlign) {
-      case 'center':
-        return TextAlign.center;
-      case 'right':
-        return TextAlign.right;
-      case 'justify':
-        return TextAlign.justify;
-      case 'left':
-      default:
-        return TextAlign.left;
-    }
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'template_id': templateId,
-      'type': type.name,
-      'x': x,
-      'y': y,
-      'width': width,
-      'height': height,
-      'content': content,
-      'business_field_key': businessFieldKey,
-      'text_align': textAlign,
-      'font_size': fontSize,
-      'bold': bold,
-      'italic': italic,
-      'background_color': backgroundColor,
-      'text_color': textColor,
-      'border_color': borderColor,
-      'border_width': borderWidth,
-      'border_top': borderTop,
-      'border_right': borderRight,
-      'border_bottom': borderBottom,
-      'border_left': borderLeft,
-      'padding_top': paddingTop,
-      'padding_right': paddingRight,
-      'padding_bottom': paddingBottom,
-      'padding_left': paddingLeft,
-      'opacity': opacity,
-      'z_index': zIndex,
-      'visibility_condition': visibilityCondition?.toJson(),
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
-    };
-  }
-
-  factory HeaderCell.fromJson(Map<String, dynamic> json) {
-    return HeaderCell(
+  factory HeaderCell.fromJson(Map<String, dynamic> json) => HeaderCell(
       id: json['id'] as String,
       templateId: json['template_id'] as String,
       type: HeaderCellType.values.firstWhere(
@@ -317,7 +163,147 @@ class HeaderCell {
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
+  final String id;
+  final String templateId;
+  final HeaderCellType type;
+  final double x;
+  final double y;
+  final double width;
+  final double height;
+  final String? content;
+  final String? businessFieldKey;
+  final String textAlign;
+  final double fontSize;
+  final bool bold;
+  final bool italic;
+  final String? backgroundColor;
+  final String? textColor;
+  final String? borderColor;
+  final double borderWidth;
+  final bool borderTop;
+  final bool borderRight;
+  final bool borderBottom;
+  final bool borderLeft;
+  final double paddingTop;
+  final double paddingRight;
+  final double paddingBottom;
+  final double paddingLeft;
+  final double opacity;
+  final int zIndex;
+  final VisibilityCondition? visibilityCondition;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  HeaderCell copyWith({
+    String? id,
+    String? templateId,
+    HeaderCellType? type,
+    double? x,
+    double? y,
+    double? width,
+    double? height,
+    String? content,
+    String? businessFieldKey,
+    String? textAlign,
+    double? fontSize,
+    bool? bold,
+    bool? italic,
+    String? backgroundColor,
+    String? textColor,
+    String? borderColor,
+    double? borderWidth,
+    bool? borderTop,
+    bool? borderRight,
+    bool? borderBottom,
+    bool? borderLeft,
+    double? paddingTop,
+    double? paddingRight,
+    double? paddingBottom,
+    double? paddingLeft,
+    double? opacity,
+    int? zIndex,
+    VisibilityCondition? visibilityCondition,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => HeaderCell(
+      id: id ?? this.id,
+      templateId: templateId ?? this.templateId,
+      type: type ?? this.type,
+      x: x ?? this.x,
+      y: y ?? this.y,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      content: content ?? this.content,
+      businessFieldKey: businessFieldKey ?? this.businessFieldKey,
+      textAlign: textAlign ?? this.textAlign,
+      fontSize: fontSize ?? this.fontSize,
+      bold: bold ?? this.bold,
+      italic: italic ?? this.italic,
+      backgroundColor: backgroundColor ?? this.backgroundColor,
+      textColor: textColor ?? this.textColor,
+      borderColor: borderColor ?? this.borderColor,
+      borderWidth: borderWidth ?? this.borderWidth,
+      borderTop: borderTop ?? this.borderTop,
+      borderRight: borderRight ?? this.borderRight,
+      borderBottom: borderBottom ?? this.borderBottom,
+      borderLeft: borderLeft ?? this.borderLeft,
+      paddingTop: paddingTop ?? this.paddingTop,
+      paddingRight: paddingRight ?? this.paddingRight,
+      paddingBottom: paddingBottom ?? this.paddingBottom,
+      paddingLeft: paddingLeft ?? this.paddingLeft,
+      opacity: opacity ?? this.opacity,
+      zIndex: zIndex ?? this.zIndex,
+      visibilityCondition: visibilityCondition ?? this.visibilityCondition,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+
+  TextAlign get textAlignEnum {
+    switch (textAlign) {
+      case 'center':
+        return TextAlign.center;
+      case 'right':
+        return TextAlign.right;
+      case 'justify':
+        return TextAlign.justify;
+      case 'left':
+      default:
+        return TextAlign.left;
+    }
   }
+
+  Map<String, dynamic> toJson() => {
+      'id': id,
+      'template_id': templateId,
+      'type': type.name,
+      'x': x,
+      'y': y,
+      'width': width,
+      'height': height,
+      'content': content,
+      'business_field_key': businessFieldKey,
+      'text_align': textAlign,
+      'font_size': fontSize,
+      'bold': bold,
+      'italic': italic,
+      'background_color': backgroundColor,
+      'text_color': textColor,
+      'border_color': borderColor,
+      'border_width': borderWidth,
+      'border_top': borderTop,
+      'border_right': borderRight,
+      'border_bottom': borderBottom,
+      'border_left': borderLeft,
+      'padding_top': paddingTop,
+      'padding_right': paddingRight,
+      'padding_bottom': paddingBottom,
+      'padding_left': paddingLeft,
+      'opacity': opacity,
+      'z_index': zIndex,
+      'visibility_condition': visibilityCondition?.toJson(),
+      'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt.toIso8601String(),
+    };
 
   @override
   bool operator ==(Object other) {
@@ -330,9 +316,6 @@ class HeaderCell {
 }
 
 class VisibilityCondition {
-  final String type;
-  final String operator;
-  final String? value;
 
   const VisibilityCondition({
     required this.type,
@@ -340,15 +323,14 @@ class VisibilityCondition {
     this.value,
   });
 
-  Map<String, dynamic> toJson() {
-    return {'type': type, 'operator': operator, 'value': value};
-  }
-
-  factory VisibilityCondition.fromJson(Map<String, dynamic> json) {
-    return VisibilityCondition(
+  factory VisibilityCondition.fromJson(Map<String, dynamic> json) => VisibilityCondition(
       type: json['type'] as String,
       operator: json['operator'] as String,
       value: json['value'] as String?,
     );
-  }
+  final String type;
+  final String operator;
+  final String? value;
+
+  Map<String, dynamic> toJson() => {'type': type, 'operator': operator, 'value': value};
 }

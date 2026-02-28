@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import '../../../../shared/models/garment_type.dart';
-import '../../../../shared/services/core/settings_service.dart';
-import '../../../../shared/services/core/detailed_logger.dart';
+
 import '../../../../shared/constants/ui_constants.dart';
+import '../../../../shared/models/garment_type.dart';
+import '../../../../shared/services/core/detailed_logger.dart';
+import '../../../../shared/services/core/settings_service.dart';
 
 /// Professional garment selection with tap to increment
 ///
@@ -15,18 +16,14 @@ import '../../../../shared/constants/ui_constants.dart';
 /// - Sherwani accessories support
 /// - Smooth animations
 class GarmentSelectionSection extends HookWidget {
+
+  const GarmentSelectionSection({
+    required this.selectedGarmentIds, required this.onChanged, required this.quantities, required this.onQuantitiesChanged, super.key,
+  });
   final Set<String> selectedGarmentIds;
   final ValueChanged<Set<String>> onChanged;
   final Map<String, int> quantities;
   final ValueChanged<Map<String, int>> onQuantitiesChanged;
-
-  const GarmentSelectionSection({
-    Key? key,
-    required this.selectedGarmentIds,
-    required this.onChanged,
-    required this.quantities,
-    required this.onQuantitiesChanged,
-  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +36,7 @@ class GarmentSelectionSection extends HookWidget {
     );
 
     final allTypes = useMemoized(
-      () => SettingsService.getActiveGarmentTypes(),
+      SettingsService.getActiveGarmentTypes,
       const [],
     );
 
@@ -110,7 +107,7 @@ class GarmentSelectionSection extends HookWidget {
     List<GarmentType> allTypes,
     ValueNotifier<Set<String>> sherwaniAccessories,
   ) {
-    final List<Widget> chips = [];
+    final chips = <Widget>[];
 
     for (final type in allTypes) {
       final selected = selectedGarmentIds.contains(type.id);

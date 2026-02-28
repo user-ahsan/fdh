@@ -3,24 +3,24 @@ import '../../../features/orders/data/db/orders_dao.dart';
 
 /// Service for validating ownership of resources to prevent unauthorized access
 class OwnershipValidator {
-  final OrdersDao _ordersDao;
-  final SupabaseClient _supabase;
 
   OwnershipValidator(this._ordersDao, this._supabase);
+  final OrdersDao _ordersDao;
+  final SupabaseClient _supabase;
 
   /// Verify that the current user owns the specified order
   /// Throws UnauthorizedException if validation fails
   Future<void> assertOrderOwnership(String orderId) async {
     final session = _supabase.auth.currentSession;
     if (session == null) {
-      throw UnauthorizedException('User not authenticated');
+      throw const UnauthorizedException('User not authenticated');
     }
 
     final userId = session.user.id;
 
     final localOrder = await _ordersDao.getOrderById(orderId);
     if (localOrder == null) {
-      throw UnauthorizedException('Order not found');
+      throw const UnauthorizedException('Order not found');
     }
 
     try {
@@ -33,7 +33,7 @@ class OwnershipValidator {
           .timeout(const Duration(seconds: 5));
 
       if (remoteOrder == null) {
-        throw UnauthorizedException(
+        throw const UnauthorizedException(
           'Order not found or you do not have permission to access it',
         );
       }
@@ -47,12 +47,12 @@ class OwnershipValidator {
   Future<void> assertAttachmentOwnership(String attachmentId) async {
     final session = _supabase.auth.currentSession;
     if (session == null) {
-      throw UnauthorizedException('User not authenticated');
+      throw const UnauthorizedException('User not authenticated');
     }
 
     final attachment = await _ordersDao.getAttachmentById(attachmentId);
     if (attachment == null) {
-      throw UnauthorizedException('Attachment not found');
+      throw const UnauthorizedException('Attachment not found');
     }
 
     await assertOrderOwnership(attachment.orderId);
@@ -72,7 +72,7 @@ class OwnershipValidator {
   String requireAuthenticatedUser() {
     final session = _supabase.auth.currentSession;
     if (session == null) {
-      throw UnauthorizedException('User not authenticated');
+      throw const UnauthorizedException('User not authenticated');
     }
     return session.user.id;
   }
@@ -83,7 +83,7 @@ class OwnershipValidator {
 
     final session = _supabase.auth.currentSession;
     if (session == null) {
-      throw UnauthorizedException('User not authenticated');
+      throw const UnauthorizedException('User not authenticated');
     }
 
     final userId = session.user.id;
@@ -97,7 +97,7 @@ class OwnershipValidator {
           .timeout(const Duration(seconds: 10));
 
       if (orders.length != orderIds.length) {
-        throw UnauthorizedException(
+        throw const UnauthorizedException(
           'One or more orders not found or unauthorized',
         );
       }
@@ -110,8 +110,8 @@ class OwnershipValidator {
 
 /// Exception thrown when ownership validation fails
 class UnauthorizedException implements Exception {
-  final String message;
   const UnauthorizedException(this.message);
+  final String message;
 
   @override
   String toString() => 'UnauthorizedException: $message';

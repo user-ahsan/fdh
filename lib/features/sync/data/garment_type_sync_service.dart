@@ -4,10 +4,10 @@ import '../../../../shared/models/garment_type.dart';
 import '../../../../shared/services/core/settings_service.dart';
 
 class GarmentTypeSyncService {
-  static final GarmentTypeSyncService _instance =
-      GarmentTypeSyncService._internal();
   factory GarmentTypeSyncService() => _instance;
   GarmentTypeSyncService._internal();
+  static final GarmentTypeSyncService _instance =
+      GarmentTypeSyncService._internal();
 
   final SupabaseClient _supabase = Supabase.instance.client;
 
@@ -29,12 +29,12 @@ class GarmentTypeSyncService {
   }
 
   Future<String> _generateAvailableSlug(String base, String ownerId) async {
-    String candidate = base;
-    int i = 2;
+    var candidate = base;
+    var i = 2;
     while (true) {
       final exists = await _findServerTypeBySlug(candidate, ownerId);
       if (exists == null) return candidate;
-      candidate = '${base}-$i';
+      candidate = '$base-$i';
       i++;
     }
   }
@@ -68,13 +68,13 @@ class GarmentTypeSyncService {
       }
 
       // Prepare payload for Supabase
-      final bool idIsUuid = _looksLikeUuid(garmentType.id);
-      final String slug = _slugify(
+      final idIsUuid = _looksLikeUuid(garmentType.id);
+      final slug = _slugify(
         garmentType.name.isNotEmpty
             ? garmentType.name
             : garmentType.displayName,
       );
-      final Map<String, dynamic> payload = {
+      final payload = <String, dynamic>{
         'name': garmentType.name,
         'slug': slug,
         'display_name': garmentType.displayName,
@@ -112,7 +112,7 @@ class GarmentTypeSyncService {
           // Handle unique slug conflicts by generating an available slug, then retry once
           if (e.code == '23505' &&
               (e.message.contains('slug') ||
-                  e.details?.toString().contains('slug') == true)) {
+                  e.details?.toString().contains('slug') ?? false)) {
             final uniqueSlug = await _generateAvailableSlug(
               slug,
               session.user.id,
@@ -157,7 +157,7 @@ class GarmentTypeSyncService {
         syncedAt: DateTime.now(),
       );
     } catch (e) {
-      String errorMessage = e.toString();
+      final errorMessage = e.toString();
       String? errorCode;
       String? errorDetails;
 
@@ -207,7 +207,7 @@ class GarmentTypeSyncService {
           errorCode: 'NETWORK_ERROR',
         );
       }
-      final bool idIsUuid = _looksLikeUuid(garmentTypeId);
+      final idIsUuid = _looksLikeUuid(garmentTypeId);
       final query = _supabase.from('garment_types').delete();
       if (idIsUuid) {
         await query.eq('id', garmentTypeId).eq('owner', session.user.id);
@@ -255,7 +255,7 @@ class GarmentTypeSyncService {
         return GarmentTypeSyncStatus.error;
       }
 
-      final bool idIsUuid = _looksLikeUuid(garmentTypeId);
+      final idIsUuid = _looksLikeUuid(garmentTypeId);
       final sel = _supabase.from('garment_types').select('id, updated_at');
       Map<String, dynamic>? response;
       if (idIsUuid) {
@@ -302,13 +302,22 @@ String _slugify(String input) {
   final s = input
       .trim()
       .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-      .replaceAll(RegExp(r'-+'), '-')
+      .replaceAll(RegExp('[^a-z0-9]+'), '-')
+      .replaceAll(RegExp('-+'), '-')
       .replaceAll(RegExp(r'^-|-$'), '');
   return s.isEmpty ? 'garment-type' : s;
 }
 
 class GarmentTypeSyncResult {
+
+  GarmentTypeSyncResult({
+    required this.success,
+    required this.garmentType, this.error,
+    this.serverId,
+    this.syncedAt,
+    this.errorCode,
+    this.errorDetails,
+  });
   final bool success;
   final String? error;
   final GarmentType garmentType;
@@ -316,16 +325,6 @@ class GarmentTypeSyncResult {
   final DateTime? syncedAt;
   final String? errorCode;
   final String? errorDetails;
-
-  GarmentTypeSyncResult({
-    required this.success,
-    this.error,
-    required this.garmentType,
-    this.serverId,
-    this.syncedAt,
-    this.errorCode,
-    this.errorDetails,
-  });
 
   String get displayError {
     if (error == null) return '';

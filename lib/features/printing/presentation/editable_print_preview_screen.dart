@@ -1,27 +1,25 @@
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
-import '../../../../shared/models/order_detail.dart';
-import '../../../../shared/models/order.dart';
-import '../../../../shared/models/garment_type.dart';
-import '../../../../shared/services/orders/order_service.dart';
-import '../../../../shared/providers/providers.dart';
-import '../domain/printers/pdf_printer.dart';
-import '../domain/print_data_provider.dart';
 
-class EditablePrintPreviewScreen extends HookConsumerWidget {
-  final OrderDetail order;
-  final String printType; // 'customer_receipt' only
+import '../../../../shared/models/garment_type.dart';
+import '../../../../shared/models/order.dart';
+import '../../../../shared/models/order_detail.dart';
+import '../../../../shared/providers/providers.dart';
+import '../../../../shared/services/orders/order_service.dart';
+import '../domain/print_data_provider.dart';
+import '../domain/printers/pdf_printer.dart';
+
+class EditablePrintPreviewScreen extends HookConsumerWidget { // 'customer_receipt' only
 
   const EditablePrintPreviewScreen({
-    super.key,
-    required this.order,
-    required this.printType,
+    required this.order, required this.printType, super.key,
   });
+  final OrderDetail order;
+  final String printType;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,10 +36,10 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     final rateFocusNodes = useMemoized(() => <String, FocusNode>{}, []);
 
     // Create advanced controller
-    final advancedController = useMemoized(() => TextEditingController(), []);
+    final advancedController = useMemoized(TextEditingController.new, []);
 
     // Create notes controller for job sheet notes
-    final notesController = useMemoized(() => TextEditingController(), []);
+    final notesController = useMemoized(TextEditingController.new, []);
 
     // Create focus node for first rate field (kept for backward compatibility)
     final firstRateFocus = useFocusNode();
@@ -75,24 +73,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
             }
           }
 
-          // Auto-focus first rate field after initialization
-          Future.delayed(const Duration(milliseconds: 300), () {
-            firstRateFocus.requestFocus();
-            // Select all text after focus
-            Future.delayed(const Duration(milliseconds: 50), () {
-              final printData = ref.read(printDataProvider);
-              if (printData.garments.isNotEmpty) {
-                final controller =
-                    controllers[printData.garments.first.id]?['rate'];
-                if (controller != null) {
-                  controller.selection = TextSelection(
-                    baseOffset: 0,
-                    extentOffset: controller.text.length,
-                  );
-                }
-              }
-            });
-          });
+          // Rate fields are available for manual tap - no auto-focus
         });
       });
       return null;
@@ -108,8 +89,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     }, []);
 
     // Dispose controllers when widget is disposed
-    useEffect(() {
-      return () {
+    useEffect(() => () {
         // Clear provider state first
         try {
           final printDataNotifier = ref.read(printDataProvider.notifier);
@@ -134,8 +114,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
 
         advancedController.dispose();
         notesController.dispose();
-      };
-    }, []);
+      }, []);
 
     return Scaffold(
       appBar: AppBar(
@@ -199,7 +178,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton(
-                          onPressed: () => printDataNotifier.clearError(),
+                          onPressed: printDataNotifier.clearError,
                           child: const Text('Retry'),
                         ),
                       ],
@@ -261,11 +240,10 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     final TextEditingController notesController,
     String printType,
     Map<String, FocusNode> rateFocusNodes,
-  ) {
-    return Container(
+  ) => Container(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.black),
+        border: Border.all(),
         borderRadius: BorderRadius.circular(12),
         color: Colors.white,
         boxShadow: [
@@ -356,10 +334,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
-  Widget _buildScrollableHeader(ThemeData theme) {
-    return Container(
+  Widget _buildScrollableHeader(ThemeData theme) => Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
         color: Colors.grey[300],
@@ -368,9 +344,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
           topRight: Radius.circular(12),
         ),
       ),
-      child: Row(
+      child: const Row(
         children: [
-          const SizedBox(
+          SizedBox(
             width: 60,
             child: Text(
               'QTY',
@@ -382,8 +358,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
               textAlign: TextAlign.center,
             ),
           ),
-          const SizedBox(width: 8),
-          const SizedBox(
+          SizedBox(width: 8),
+          SizedBox(
             width: 180,
             child: Text(
               'ITEM NAME',
@@ -395,8 +371,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
               textAlign: TextAlign.center,
             ),
           ),
-          const SizedBox(width: 8),
-          const SizedBox(
+          SizedBox(width: 8),
+          SizedBox(
             width: 100,
             child: Text(
               'RATE',
@@ -408,8 +384,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
               textAlign: TextAlign.right,
             ),
           ),
-          const SizedBox(width: 8),
-          const SizedBox(
+          SizedBox(width: 8),
+          SizedBox(
             width: 90,
             child: Text(
               'SUBTOTAL',
@@ -424,7 +400,6 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
   Widget _buildOptimizedTableRows(
     PrintDataState printData,
@@ -578,7 +553,6 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               textAlign: TextAlign.right,
-              maxLines: 1,
               textInputAction: TextInputAction.next,
               style: const TextStyle(
                 fontSize: 14,
@@ -669,11 +643,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
   }
 
   // Loading skeleton for better UX
-  Widget _buildLoadingSkeleton(ThemeData theme) {
-    return ListView.builder(
+  Widget _buildLoadingSkeleton(ThemeData theme) => ListView.builder(
       itemCount: 3, // Show 3 skeleton rows
-      itemBuilder: (context, index) {
-        return Container(
+      itemBuilder: (context, index) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             border: Border(
@@ -727,10 +699,8 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
               ),
             ],
           ),
-        );
-      },
+        ),
     );
-  }
 
   Widget _buildSummarySection(
     PrintDataState printData,
@@ -738,8 +708,7 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     ThemeData theme,
     TextEditingController advancedController,
     TextEditingController notesController,
-  ) {
-    return Container(
+  ) => Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -849,7 +818,6 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
   Widget _buildActionButtons(
     BuildContext context,
@@ -905,9 +873,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              child: Row(
+              child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
+                children: [
                   Icon(Icons.share, size: 20),
                   SizedBox(width: 8),
                   Text('WhatsApp', style: TextStyle(fontSize: 14)),
@@ -1111,6 +1079,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
       }
 
       printDataNotifier.setLoading(false);
+
+      // Invalidate provider so order detail screen shows updated values
+      ref.invalidate(orderByIdProvider(order.id));
     } catch (e) {
       printDataNotifier.setLoading(false); // CRITICAL: Always clear loading
       printDataNotifier.setError('Error performing $action: $e');
@@ -1133,15 +1104,13 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
     PrintDataState printData,
   ) async {
     // Convert editable garments back to regular garments
-    final updatedGarments = printData.garments.map((editableGarment) {
-      return Garment.create(
+    final updatedGarments = printData.garments.map((editableGarment) => Garment.create(
         orderId: order.id,
         type: GarmentType.fromString(editableGarment.type),
         quantity: editableGarment.quantity,
         rate: editableGarment.rate.toDouble(),
         notes: editableGarment.notes,
-      );
-    }).toList();
+      )).toList();
 
     // Update the order
     await orderService.updateOrder(
@@ -1158,16 +1127,14 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
   }
 
   OrderDetail _createUpdatedOrderDetail(PrintDataState printData) {
-    final updatedGarments = printData.garments.map((editableGarment) {
-      return GarmentDetail(
+    final updatedGarments = printData.garments.map((editableGarment) => GarmentDetail(
         id: editableGarment.id,
         type: editableGarment.type,
         displayName: editableGarment.displayName,
         quantity: editableGarment.quantity,
         rate: editableGarment.rate.toDouble(),
         notes: editableGarment.notes,
-      );
-    }).toList();
+      )).toList();
 
     return OrderDetail(
       id: order.id,
@@ -1200,9 +1167,9 @@ class EditablePrintPreviewScreen extends HookConsumerWidget {
 
     switch (printType) {
       case 'customer_receipt':
-        return '${sanitizedCustomerName}-${order.orderNumber}-receipt.pdf';
+        return '$sanitizedCustomerName-${order.orderNumber}-receipt.pdf';
       default:
-        return '${sanitizedCustomerName}-${order.orderNumber}.pdf';
+        return '$sanitizedCustomerName-${order.orderNumber}.pdf';
     }
   }
 }

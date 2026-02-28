@@ -14,16 +14,12 @@ enum OrderStatus {
     }
   }
 
-  String get value {
-    return name;
-  }
+  String get value => name;
 
-  static OrderStatus fromString(String value) {
-    return OrderStatus.values.firstWhere(
+  static OrderStatus fromString(String value) => OrderStatus.values.firstWhere(
       (status) => status.name == value.toLowerCase(),
       orElse: () => OrderStatus.active,
     );
-  }
 }
 
 enum SyncStatus {
@@ -45,16 +41,12 @@ enum SyncStatus {
     }
   }
 
-  String get value {
-    return name;
-  }
+  String get value => name;
 
-  static SyncStatus fromString(String value) {
-    return SyncStatus.values.firstWhere(
+  static SyncStatus fromString(String value) => SyncStatus.values.firstWhere(
       (status) => status.name == value.toLowerCase(),
       orElse: () => SyncStatus.pending,
     );
-  }
 }
 
 

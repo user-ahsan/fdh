@@ -1,21 +1,21 @@
-import 'error_handling_service.dart';
-import 'performance_logger.dart';
-import 'detailed_logger.dart';
-
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
 import '../../models/garment_type.dart';
 import '../../providers/corruption_notifier.dart';
+import 'detailed_logger.dart';
+import 'error_handling_service.dart';
+import 'performance_logger.dart';
 import 'settings_service.dart';
 import 'sync_engine.dart';
 
 class AppInitializationService {
-  static final AppInitializationService _instance =
-      AppInitializationService._internal();
   factory AppInitializationService() => _instance;
   AppInitializationService._internal();
+  static final AppInitializationService _instance =
+      AppInitializationService._internal();
 
   late AppDatabase _database;
 
@@ -118,7 +118,6 @@ class AppInitializationService {
         ErrorHandlingService.handleError(
           'Integrity check failed: $e',
           exception: e,
-          type: ErrorType.application,
           context: 'AppInitializationService.initialize.integrityCheck',
         );
       }
@@ -131,7 +130,6 @@ class AppInitializationService {
       ErrorHandlingService.handleError(
         'App initialization error: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'AppInitializationService.initialize',
       );
     }
@@ -155,7 +153,6 @@ class AppInitializationService {
       ErrorHandlingService.handleError(
         'Error handling garment type change: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'AppInitializationService.handleGarmentTypeChange',
       );
     }
@@ -184,7 +181,6 @@ class AppInitializationService {
       ErrorHandlingService.handleError(
         'Error deleting garment type: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'AppInitializationService.deleteGarmentType',
       );
     }
@@ -196,16 +192,16 @@ class AppInitializationService {
       DetailedLogger.info('Starting comprehensive data integrity checks');
 
       final ordersDao = _database.ordersDao;
-      int totalCorruptionIncidents = 0;
-      int criticalCorruptionIncidents = 0;
+      var totalCorruptionIncidents = 0;
+      var criticalCorruptionIncidents = 0;
       final corruptedOrderIds = <String>[];
 
       // Check all orders for corruption
       final allOrders = await ordersDao.getAllOrders();
 
       for (final order in allOrders) {
-        bool hasCorruption = false;
-        bool hasCriticalCorruption = false;
+        var hasCorruption = false;
+        var hasCriticalCorruption = false;
 
         // Check garments corruption
         if (order.garments != null && order.garments!.isNotEmpty) {
@@ -270,9 +266,8 @@ class AppInitializationService {
             'corruptedOrderIds': corruptedOrderIds,
             'totalOrdersChecked': allOrders.length,
             'corruptionRate':
-                (totalCorruptionIncidents / allOrders.length * 100)
-                    .toStringAsFixed(2) +
-                '%',
+                '${(totalCorruptionIncidents / allOrders.length * 100)
+                    .toStringAsFixed(2)}%',
           },
         );
 

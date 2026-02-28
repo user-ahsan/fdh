@@ -1,22 +1,24 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../features/orders/data/db/orders_dao.dart';
 import '../core/detailed_logger.dart';
 import '../core/error_handling_service.dart';
 import '../core/performance_logger.dart';
 import 'corruption_recovery_service.dart';
-import '../../../features/orders/data/db/orders_dao.dart';
 
 /// Corruption monitoring and alerting system that continuously monitors
 /// data integrity and provides real-time alerts and notifications
 class CorruptionMonitoringService {
+
+  CorruptionMonitoringService(this._recoveryService);
   final CorruptionRecoveryService _recoveryService;
   Timer? _monitoringTimer;
   Timer? _alertTimer;
   bool _isMonitoring = false;
   final List<CorruptionAlert> _activeAlerts = [];
   final List<CorruptionMonitoringCallback> _callbacks = [];
-
-  CorruptionMonitoringService(this._recoveryService);
 
   /// Start continuous corruption monitoring
   Future<void> startMonitoring({
@@ -233,8 +235,6 @@ class CorruptionMonitoringService {
 
       final recoveryResult = await _recoveryService
           .performComprehensiveRecovery(
-            autoHeal: true,
-            createBackups: true,
             notifyUser: false,
           );
 
@@ -294,8 +294,7 @@ class CorruptionMonitoringService {
   }
 
   /// Get current monitoring status
-  CorruptionMonitoringStatus getMonitoringStatus() {
-    return CorruptionMonitoringStatus(
+  CorruptionMonitoringStatus getMonitoringStatus() => CorruptionMonitoringStatus(
       isActive: _isMonitoring,
       activeAlertsCount: _activeAlerts.length,
       criticalAlertsCount: _activeAlerts
@@ -303,17 +302,12 @@ class CorruptionMonitoringService {
           .length,
       lastMonitoringCycle: _isMonitoring ? DateTime.now() : null,
     );
-  }
 
   /// Get current active alerts
-  List<CorruptionAlert> getActiveAlerts() {
-    return List.unmodifiable(_activeAlerts);
-  }
+  List<CorruptionAlert> getActiveAlerts() => List.unmodifiable(_activeAlerts);
 
   /// Get alerts by severity
-  List<CorruptionAlert> getAlertsBySeverity(AlertSeverity severity) {
-    return _activeAlerts.where((alert) => alert.severity == severity).toList();
-  }
+  List<CorruptionAlert> getAlertsBySeverity(AlertSeverity severity) => _activeAlerts.where((alert) => alert.severity == severity).toList();
 
   /// Clear resolved alerts
   void clearResolvedAlerts() {
@@ -371,10 +365,6 @@ typedef CorruptionMonitoringCallback =
 
 // Status and statistics classes
 class CorruptionMonitoringStatus {
-  final bool isActive;
-  final int activeAlertsCount;
-  final int criticalAlertsCount;
-  final DateTime? lastMonitoringCycle;
 
   CorruptionMonitoringStatus({
     required this.isActive,
@@ -382,17 +372,13 @@ class CorruptionMonitoringStatus {
     required this.criticalAlertsCount,
     this.lastMonitoringCycle,
   });
+  final bool isActive;
+  final int activeAlertsCount;
+  final int criticalAlertsCount;
+  final DateTime? lastMonitoringCycle;
 }
 
 class CorruptionMonitoringStatistics {
-  final int totalMonitoringCycles;
-  final int activeAlertsCount;
-  final int criticalAlertsCount;
-  final int warningAlertsCount;
-  final int infoAlertsCount;
-  final CorruptionStatistics corruptionStatistics;
-  final bool isHealthy;
-  final DateTime? lastMonitoringCycle;
 
   CorruptionMonitoringStatistics({
     required this.totalMonitoringCycles,
@@ -405,8 +391,7 @@ class CorruptionMonitoringStatistics {
     this.lastMonitoringCycle,
   });
 
-  factory CorruptionMonitoringStatistics.empty() {
-    return CorruptionMonitoringStatistics(
+  factory CorruptionMonitoringStatistics.empty() => CorruptionMonitoringStatistics(
       totalMonitoringCycles: 0,
       activeAlertsCount: 0,
       criticalAlertsCount: 0,
@@ -414,12 +399,17 @@ class CorruptionMonitoringStatistics {
       infoAlertsCount: 0,
       corruptionStatistics: CorruptionStatistics.empty(),
       isHealthy: true,
-      lastMonitoringCycle: null,
     );
-  }
+  final int totalMonitoringCycles;
+  final int activeAlertsCount;
+  final int criticalAlertsCount;
+  final int warningAlertsCount;
+  final int infoAlertsCount;
+  final CorruptionStatistics corruptionStatistics;
+  final bool isHealthy;
+  final DateTime? lastMonitoringCycle;
 
-  Map<String, dynamic> toJson() {
-    return {
+  Map<String, dynamic> toJson() => {
       'totalMonitoringCycles': totalMonitoringCycles,
       'activeAlertsCount': activeAlertsCount,
       'criticalAlertsCount': criticalAlertsCount,
@@ -429,7 +419,6 @@ class CorruptionMonitoringStatistics {
       'isHealthy': isHealthy,
       'lastMonitoringCycle': lastMonitoringCycle?.toIso8601String(),
     };
-  }
 }
 
 // Provider for the corruption monitoring service

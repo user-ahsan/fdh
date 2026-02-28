@@ -1,13 +1,13 @@
-import '../core/connectivity_service.dart';
-import '../../models/network_quality.dart';
-import '../../../features/sync/data/sync_service.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
+import '../../../features/sync/data/sync_service.dart';
+import '../../models/network_quality.dart';
+import '../core/connectivity_service.dart';
 
 class AdaptiveSyncService {
-  final SyncService _syncService;
-  final OrdersDao _ordersDao;
 
   AdaptiveSyncService(this._syncService, this._ordersDao);
+  final SyncService _syncService;
+  final OrdersDao _ordersDao;
 
   Future<void> syncWithNetworkAwareness() async {
     final quality = await ConnectivityService.detectNetworkQuality(

@@ -24,9 +24,7 @@ class AnalyticsDateRangeNotifier extends StateNotifier<AnalyticsDateRange> {
 final analyticsDateRangeProvider =
     StateNotifierProvider<AnalyticsDateRangeNotifier, AnalyticsDateRange>((
       ref,
-    ) {
-      return AnalyticsDateRangeNotifier();
-    });
+    ) => AnalyticsDateRangeNotifier());
 
 /// Custom date range provider
 final customDateRangeProvider = StateProvider<DateTimeRange?>((ref) => null);
@@ -77,7 +75,7 @@ final currentAnalyticsDataProvider = FutureProvider.autoDispose<AnalyticsData>((
   final customRange = ref.watch(customDateRangeProvider);
 
   // Generate cache key based on date range
-  String cacheKey = 'analytics_${dateRange.name}';
+  var cacheKey = 'analytics_${dateRange.name}';
   if (dateRange == AnalyticsDateRange.custom && customRange != null) {
     cacheKey +=
         '_${customRange.start.millisecondsSinceEpoch}_${customRange.end.millisecondsSinceEpoch}';
@@ -126,14 +124,13 @@ final paymentCollectionStatsProvider =
 
 /// Provider to refresh analytics data manually
 /// Clears cache and forces fresh fetch
-final analyticsRefreshProvider = Provider<void Function()>((ref) {
-  return () {
+final analyticsRefreshProvider = Provider<void Function()>((ref) => () {
     // Clear all analytics cache
     final cache = CacheService.instance;
     final dateRange = ref.read(analyticsDateRangeProvider);
 
     // Clear current analytics cache
-    String cacheKey = 'analytics_${dateRange.name}';
+    final cacheKey = 'analytics_${dateRange.name}';
     cache.clear(cacheKey);
     cache.clear('monthly_revenue_${DateTime.now().year}');
     cache.clear('payment_collection_stats');
@@ -142,5 +139,4 @@ final analyticsRefreshProvider = Provider<void Function()>((ref) {
     ref.invalidate(currentAnalyticsDataProvider);
     ref.invalidate(monthlyRevenueProvider);
     ref.invalidate(paymentCollectionStatsProvider);
-  };
-});
+  });

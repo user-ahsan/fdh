@@ -4,16 +4,15 @@ import '../models/garment_type.dart';
 import '../services/core/settings_service.dart';
 
 class GarmentTypeSelector extends HookWidget {
+
+  const GarmentTypeSelector({
+    required this.onTypeChanged, super.key,
+    this.selectedType,
+    this.showBuiltInTypes = true,
+  });
   final GarmentType? selectedType;
   final ValueChanged<GarmentType?> onTypeChanged;
   final bool showBuiltInTypes;
-
-  const GarmentTypeSelector({
-    Key? key,
-    this.selectedType,
-    required this.onTypeChanged,
-    this.showBuiltInTypes = true,
-  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +21,7 @@ class GarmentTypeSelector extends HookWidget {
           ? SettingsService.getActiveGarmentTypes()
           : SettingsService.customGarmentTypes;
       // De-duplicate by id to avoid DropdownButton value collisions
-      final Map<String, GarmentType> byId = {for (final t in base) t.id: t};
+      final byId = <String, GarmentType>{for (final t in base) t.id: t};
       return byId.values.toList();
     }, [showBuiltInTypes]);
 
@@ -45,8 +44,7 @@ class GarmentTypeSelector extends HookWidget {
             border: OutlineInputBorder(),
             hintText: 'Choose a garment type',
           ),
-          items: garmentTypes.map((type) {
-            return DropdownMenuItem<GarmentType>(
+          items: garmentTypes.map((type) => DropdownMenuItem<GarmentType>(
               value: type,
               child: Row(
                 children: [
@@ -88,8 +86,7 @@ class GarmentTypeSelector extends HookWidget {
                     const Icon(Icons.star, size: 16, color: Colors.amber),
                 ],
               ),
-            );
-          }).toList(),
+            )).toList(),
           onChanged: onTypeChanged,
           validator: (value) {
             if (value == null) {
@@ -121,16 +118,14 @@ class GarmentTypeSelector extends HookWidget {
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
-                  children: selectedType!.measurementFields.map((field) {
-                    return Chip(
+                  children: selectedType!.measurementFields.map((field) => Chip(
                       label: Text(
                         selectedType!.measurementLabels[field] ?? field,
                         style: const TextStyle(fontSize: 12),
                       ),
                       backgroundColor: Colors.blue[50],
                       side: BorderSide(color: Colors.blue[200]!),
-                    );
-                  }).toList(),
+                    )).toList(),
                 ),
               ],
             ),

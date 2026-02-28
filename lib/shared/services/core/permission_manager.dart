@@ -16,8 +16,8 @@ class PermissionManager {
       await showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Row(
-            children: const [
+          title: const Row(
+            children: [
               Icon(Icons.lock),
               SizedBox(width: 8),
               Text('Permission required'),
@@ -42,7 +42,7 @@ class PermissionManager {
     Object error, {
     required bool isCamera,
   }) async {
-    String platformNotes = '';
+    var platformNotes = '';
     if (Platform.isAndroid) {
       platformNotes = isCamera
           ? '• Ensure Camera permission is granted in App Settings.\n• On Android 13+, Photos permission (READ_MEDIA_IMAGES) is required for gallery.'

@@ -2,6 +2,7 @@
 /// 
 /// These fields are used consistently across the app for order measurements.
 /// Fields are grouped into Shirt and Pant/Trouser categories for UI organization.
+library;
 
 /// Shirt measurement fields (upper body garments)
 const List<String> shirtMeasurementFields = [

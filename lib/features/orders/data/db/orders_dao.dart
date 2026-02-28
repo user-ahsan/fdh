@@ -1,10 +1,11 @@
 import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
-import '../../../../shared/services/validation/input_validation_service.dart';
-import '../../../../shared/services/core/performance_logger.dart';
-import '../../../../shared/services/core/detailed_logger.dart';
 import '../../../../shared/models/order.dart' as models;
+import '../../../../shared/services/core/detailed_logger.dart';
+import '../../../../shared/services/core/performance_logger.dart';
+import '../../../../shared/services/validation/input_validation_service.dart';
 import 'app_database.dart';
 import 'drift_tables.dart';
 
@@ -27,13 +28,6 @@ enum CorruptionSeverity {
 }
 
 class CorruptionInfo {
-  final String orderId;
-  final CorruptionType corruptionType;
-  final String originalData;
-  final String parsedDataType;
-  final CorruptionSeverity severity;
-  final Object? exception;
-  final DateTime detectedAt;
 
   CorruptionInfo({
     required this.orderId,
@@ -44,9 +38,15 @@ class CorruptionInfo {
     this.exception,
     DateTime? detectedAt,
   }) : detectedAt = detectedAt ?? DateTime.now().toUtc();
+  final String orderId;
+  final CorruptionType corruptionType;
+  final String originalData;
+  final String parsedDataType;
+  final CorruptionSeverity severity;
+  final Object? exception;
+  final DateTime detectedAt;
 
-  Map<String, dynamic> toJson() {
-    return {
+  Map<String, dynamic> toJson() => {
       'orderId': orderId,
       'corruptionType': corruptionType.toString(),
       'originalDataLength': originalData.length,
@@ -55,18 +55,12 @@ class CorruptionInfo {
       'exception': exception?.toString(),
       'detectedAt': detectedAt.toIso8601String(),
     };
-  }
 
   @override
-  String toString() {
-    return 'CorruptionInfo(orderId: $orderId, type: $corruptionType, severity: $severity, dataLength: ${originalData.length})';
-  }
+  String toString() => 'CorruptionInfo(orderId: $orderId, type: $corruptionType, severity: $severity, dataLength: ${originalData.length})';
 }
 
 class CorruptionResult<T> {
-  final T data;
-  final bool isCorrupted;
-  final CorruptionInfo? corruptionInfo;
 
   CorruptionResult._({
     required this.data,
@@ -74,20 +68,19 @@ class CorruptionResult<T> {
     this.corruptionInfo,
   });
 
-  factory CorruptionResult.success(T data) {
-    return CorruptionResult._(data: data, isCorrupted: false);
-  }
+  factory CorruptionResult.success(T data) => CorruptionResult._(data: data, isCorrupted: false);
 
   factory CorruptionResult.corrupted({
     required T fallbackData,
     required CorruptionInfo corruptionInfo,
-  }) {
-    return CorruptionResult._(
+  }) => CorruptionResult._(
       data: fallbackData,
       isCorrupted: true,
       corruptionInfo: corruptionInfo,
     );
-  }
+  final T data;
+  final bool isCorrupted;
+  final CorruptionInfo? corruptionInfo;
 
   bool get hasCorruption => isCorrupted && corruptionInfo != null;
 
@@ -423,7 +416,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       final garmentsJson = <Map<String, dynamic>>[];
       final invalidGarments = <int>[];
 
-      for (int i = 0; i < garments.length; i++) {
+      for (var i = 0; i < garments.length; i++) {
         try {
           final garmentJson = garments[i].toJson();
           // Validate garment JSON is reasonable size
@@ -595,7 +588,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       final garments = <models.Garment>[];
       final corruptedGarments = <int>[];
 
-      for (int i = 0; i < decoded.length; i++) {
+      for (var i = 0; i < decoded.length; i++) {
         try {
           final garment = models.Garment.fromJson(
             decoded[i] as Map<String, dynamic>,
@@ -760,7 +753,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   // Updated order retrieval methods that return models.Order with garments
   Future<models.Order?> getOrderByIdWithGarments(String id) async {
     final validatedId = InputValidationService.validateOrderId(id);
-    return await db.safeExecute(() async {
+    return db.safeExecute(() async {
       final query = select(orders)..where((o) => o.id.equals(validatedId));
       final order = await query.getSingleOrNull();
 
@@ -828,13 +821,33 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       },
     );
 
-    // Encode garments as JSON with corruption handling
-    final garmentsResult = encodeGarments(garments);
-    if (garmentsResult.hasCorruption) {
-      DetailedLogger.warning(
-        'Garments encoding issues detected during order insert',
-        metadata: garmentsResult.corruptionInfo!.toJson(),
+    // Determine garments JSON: prefer pre-encoded garments in companion
+    // (e.g., from realtime sync) over the separate garments list parameter.
+    // This prevents realtime sync from erasing garments when it passes [].
+    final String garmentsJsonToUse;
+    if (order.garments.present &&
+        order.garments.value != null &&
+        order.garments.value!.isNotEmpty &&
+        order.garments.value != '[]') {
+      // Companion already has valid garments JSON (e.g., from realtime sync)
+      garmentsJsonToUse = order.garments.value!;
+      DetailedLogger.db(
+        'Using pre-encoded garments from companion',
+        metadata: {
+          'orderId': order.id.value,
+          'garmentsJsonLength': order.garments.value!.length,
+        },
       );
+    } else {
+      // Encode from the garments list parameter
+      final garmentsResult = encodeGarments(garments);
+      if (garmentsResult.hasCorruption) {
+        DetailedLogger.warning(
+          'Garments encoding issues detected during order insert',
+          metadata: garmentsResult.corruptionInfo!.toJson(),
+        );
+      }
+      garmentsJsonToUse = garmentsResult.getData();
     }
 
     // Encode measurements if present
@@ -885,7 +898,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
     // Create order companion with encoded data
     final orderWithGarments = order.copyWith(
-      garments: Value(garmentsResult.getData()),
+      garments: Value(garmentsJsonToUse),
       measurements: encodedMeasurements != null
           ? Value(encodedMeasurements)
           : order.measurements,
@@ -918,7 +931,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     );
 
     // Handle garments encoding if present
-    OrdersCompanion orderToUpdate = order;
+    var orderToUpdate = order;
     if (order.garments.present && order.garments.value != null) {
       final garmentsJson = order.garments.value;
       if (garmentsJson != null && garmentsJson != '[]') {
@@ -1169,12 +1182,10 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   }
 
   // Additional methods for app initialization
-  Future<List<Order>> getUnsyncedOrders() async {
-    return await (select(orders)..where(
+  Future<List<Order>> getUnsyncedOrders() async => (select(orders)..where(
           (o) => o.syncStatus.equals('pending') & o.deleted.equals(false),
         ))
         .get();
-  }
 
   Future<List<Order>> getAllOrders({int? limit, int? offset}) async {
     PerformanceLogger.startTiming('getAllOrders');
@@ -1346,7 +1357,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
   Future<void> enableNotificationsForOrders(List<String> orderIds) async {
     final validatedIds = orderIds
-        .map((id) => InputValidationService.validateOrderId(id))
+        .map(InputValidationService.validateOrderId)
         .toList();
     await db.safeExecute(() async {
       await (update(orders)..where((o) => o.id.isIn(validatedIds))).write(
@@ -1377,42 +1388,33 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   }
 
   // Order queries
-  Stream<List<Order>> watchActiveOrders() {
-    return (select(orders)
+  Stream<List<Order>> watchActiveOrders() => (select(orders)
           ..where((o) => o.status.equals('active') & o.deleted.equals(false))
           ..orderBy([(t) => OrderingTerm(expression: t.deliveryDate)]))
         .watch();
-  }
 
-  Stream<List<Order>> watchCompletedOrders() {
-    return (select(orders)
+  Stream<List<Order>> watchCompletedOrders() => (select(orders)
           ..where((o) => o.status.equals('completed') & o.deleted.equals(false))
           ..orderBy([
             (t) =>
                 OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
           ]))
         .watch();
-  }
 
-  Stream<List<Order>> watchAllOrders() {
-    return (select(orders)
+  Stream<List<Order>> watchAllOrders() => (select(orders)
           ..where((o) => o.deleted.equals(false))
           ..orderBy([
             (t) =>
                 OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
           ]))
         .watch();
-  }
 
-  Future<List<Order>> getActiveOrders() async {
-    return await (select(orders)
+  Future<List<Order>> getActiveOrders() async => (select(orders)
           ..where((o) => o.status.equals('active') & o.deleted.equals(false))
           ..orderBy([(t) => OrderingTerm(expression: t.deliveryDate)]))
         .get();
-  }
 
-  Future<List<Order>> getActiveOrdersWithoutNotifications() async {
-    return await (select(orders)
+  Future<List<Order>> getActiveOrdersWithoutNotifications() async => (select(orders)
           ..where(
             (o) =>
                 o.status.equals('active') &
@@ -1421,11 +1423,10 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
           )
           ..orderBy([(t) => OrderingTerm(expression: t.deliveryDate)]))
         .get();
-  }
 
   Future<Order?> getOrderById(String id) async {
     final validatedId = InputValidationService.validateOrderId(id);
-    return await db.safeExecute(() async {
+    return db.safeExecute(() async {
       final query = select(orders)..where((o) => o.id.equals(validatedId));
       final order = await query.getSingleOrNull();
 
@@ -1457,8 +1458,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   Future<List<Order>> searchOrders(String query) async {
     final validatedQuery = InputValidationService.validateSearchQuery(query);
     final lowerQuery = validatedQuery.toLowerCase();
-    return await db.safeExecute(() async {
-      return await (select(orders)
+    return db.safeExecute(() async => (select(orders)
             ..where(
               (o) =>
                   o.customerName.lower().contains(lowerQuery) |
@@ -1472,8 +1472,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
                 mode: OrderingMode.desc,
               ),
             ]))
-          .get();
-    });
+          .get());
   }
 
   Future<List<Order>> searchOrdersWithFilters({
@@ -1515,7 +1514,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     }
 
     // Apply sorting
-    OrderingMode mode = sortOrder == 'desc'
+    final mode = sortOrder == 'desc'
         ? OrderingMode.desc
         : OrderingMode.asc;
     switch (sortBy) {
@@ -1548,33 +1547,27 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
         break;
     }
 
-    return await queryBuilder.get();
+    return queryBuilder.get();
   }
 
   Future<Order?> getOrderByNumber(String orderNumber) async {
     final validatedOrderNumber = InputValidationService.validateOrderNumber(
       orderNumber,
     );
-    return await db.safeExecute(() async {
-      return await (select(orders)
+    return db.safeExecute(() async => (select(orders)
             ..where((o) => o.orderNumber.equals(validatedOrderNumber)))
-          .getSingleOrNull();
-    });
+          .getSingleOrNull());
   }
 
   // Sync operations
-  Future<List<Order>> getPendingSyncOrders() async {
-    return await (select(
+  Future<List<Order>> getPendingSyncOrders() async => (select(
       orders,
     )..where((o) => o.syncStatus.isIn(['pending', 'failed']))).get();
-  }
 
-  Future<List<Order>> getDeletedOrdersPendingSync() async {
-    return await (select(orders)..where(
+  Future<List<Order>> getDeletedOrdersPendingSync() async => (select(orders)..where(
           (o) => o.deleted.equals(true) & o.syncStatus.equals('pending'),
         ))
         .get();
-  }
 
   Future<List<Order>> getDeletedOrders({DateTime? since, int? limit}) async {
     var query = select(orders)..where((o) => o.deleted.equals(true));
@@ -1592,7 +1585,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       query = query..limit(limit);
     }
 
-    return await query.get();
+    return query.get();
   }
 
   Future<void> recoverOrder(String orderId) async {
@@ -1653,7 +1646,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     final validatedId = InputValidationService.validateOrderId(id);
     await db.safeExecute(() async {
       await (update(orders)..where((o) => o.id.equals(validatedId))).write(
-        OrdersCompanion(syncStatus: const Value('syncing')),
+        const OrdersCompanion(syncStatus: Value('syncing')),
       );
     });
   }
@@ -1684,7 +1677,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
     await db.safeExecute(() async {
       await (update(orders)..where((o) => o.id.equals(validatedId))).write(
-        OrdersCompanion(syncStatus: const Value('failed')),
+        const OrdersCompanion(syncStatus: Value('failed')),
       );
 
       // Log the error
@@ -1749,11 +1742,19 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   // Attachment operations
   Future<List<Attachment>> getAttachmentsForOrder(String orderId) async {
     final validatedId = InputValidationService.validateOrderId(orderId);
-    return await db.safeExecute(() async {
-      return await (select(
+    return db.safeExecute(() async => (select(
         attachments,
-      )..where((a) => a.orderId.equals(validatedId))).get();
-    });
+      )..where((a) => a.orderId.equals(validatedId))).get());
+  }
+
+  Future<List<Attachment>> getAttachmentsForOrders(List<String> orderIds) async {
+    if (orderIds.isEmpty) return [];
+    final validatedIds = orderIds
+        .map(InputValidationService.validateOrderId)
+        .toList();
+    return db.safeExecute(() async => (select(
+        attachments,
+      )..where((a) => a.orderId.isIn(validatedIds))).get());
   }
 
   Future<void> insertAttachment(AttachmentsCompanion attachment) async {
@@ -1768,11 +1769,9 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
   Future<Attachment?> getAttachmentById(String attachmentId) async {
     final validatedId = InputValidationService.validateOrderId(attachmentId);
-    return await db.safeExecute(() async {
-      return await (select(
+    return db.safeExecute(() async => (select(
         attachments,
-      )..where((a) => a.id.equals(validatedId))).getSingleOrNull();
-    });
+      )..where((a) => a.id.equals(validatedId))).getSingleOrNull());
   }
 
   Future<void> deleteAttachment(String attachmentId) async {
@@ -1844,7 +1843,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     try {
       final backupId = InputValidationService.generateSafeId();
       final backupFileName =
-          'corruption_backup_${dataType}_${orderId}_${backupId}.json';
+          'corruption_backup_${dataType}_${orderId}_$backupId.json';
 
       // Create backup record in audit logs with full corrupted data
       await insertAuditLog(
@@ -1972,28 +1971,22 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       query = query..where((a) => a.createdAt.isSmallerOrEqualValue(toDate));
     }
 
-    return await (query..orderBy([
+    return (query..orderBy([
           (a) => OrderingTerm(expression: a.createdAt, mode: OrderingMode.desc),
         ]))
         .get();
   }
 
-  Future<List<AuditLog>> getAuditLogsForOrder(String orderId) async {
-    return await getAuditLogs(entityId: orderId, entityType: 'order');
-  }
+  Future<List<AuditLog>> getAuditLogsForOrder(String orderId) async => getAuditLogs(entityId: orderId, entityType: 'order');
 
-  Future<List<AuditLog>> getAllAuditLogs() async {
-    return await (select(auditLogs)..orderBy([
+  Future<List<AuditLog>> getAllAuditLogs() async => (select(auditLogs)..orderBy([
           (a) => OrderingTerm(expression: a.createdAt, mode: OrderingMode.desc),
         ]))
         .get();
-  }
 
-  Future<List<SyncLog>> getSyncLogs() async {
-    return await (select(
+  Future<List<SyncLog>> getSyncLogs() async => (select(
       syncLogs,
     )..orderBy([(s) => OrderingTerm.desc(s.createdAt)])).get();
-  }
 
   /// Comprehensive corruption auto-healing for a single order
   Future<CorruptionHealingResult> autoHealOrderCorruption(
@@ -2011,7 +2004,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       }
 
       final healingActions = <String>[];
-      bool hasCorruption = false;
+      var hasCorruption = false;
 
       // Check and heal garments corruption
       if (order.garments != null && order.garments!.isNotEmpty) {
@@ -2194,7 +2187,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   }) async {
     try {
       final preventionActions = <String>[];
-      bool hasIssues = false;
+      var hasIssues = false;
 
       // Validate measurements before encoding
       if (measurements != null) {
@@ -2264,7 +2257,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       }
 
       // Check for suspicious characters that might cause JSON issues
-      if (entry.value.contains('"') || entry.value.contains('\\')) {
+      if (entry.value.contains('"') || entry.value.contains(r'\')) {
         issues.add(
           'Suspicious characters in measurement value for key: ${entry.key}',
         );
@@ -2280,7 +2273,7 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
   ) {
     final issues = <String>[];
 
-    for (int i = 0; i < garments.length; i++) {
+    for (var i = 0; i < garments.length; i++) {
       final garment = garments[i];
 
       // Check required fields
@@ -2350,17 +2343,14 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
     }
   }
 
-  Future<List<SyncLog>> getFailedSyncLogs() async {
-    return await (select(syncLogs)
+  Future<List<SyncLog>> getFailedSyncLogs() async => (select(syncLogs)
           ..where((s) => s.status.equals('failed'))
           ..orderBy([(s) => OrderingTerm.desc(s.createdAt)]))
         .get();
-  }
 
   Future<List<SyncLog>> getSyncLogsForOrder(String orderId) async {
     final validatedId = InputValidationService.validateOrderId(orderId);
-    return await db.safeExecute(() async {
-      return await (select(syncLogs)
+    return db.safeExecute(() async => (select(syncLogs)
             ..where((s) => s.orderId.equals(validatedId))
             ..orderBy([
               (t) => OrderingTerm(
@@ -2368,16 +2358,13 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
                 mode: OrderingMode.desc,
               ),
             ]))
-          .get();
-    });
+          .get());
   }
 
-  Future<List<SyncLog>> getAllSyncLogs() async {
-    return await (select(syncLogs)..orderBy([
+  Future<List<SyncLog>> getAllSyncLogs() async => (select(syncLogs)..orderBy([
           (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
         ]))
         .get();
-  }
 
   // Statistics
   Future<int> getTotalOrdersCount() async {
@@ -2450,28 +2437,23 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
       query.limit(limit);
     }
 
-    return await query.get();
+    return query.get();
   }
 
-  Future<List<NetworkOperationsQueueData>> getInProgressOperations() async {
-    return await (select(networkOperationsQueue)
+  Future<List<NetworkOperationsQueueData>> getInProgressOperations() async => (select(networkOperationsQueue)
           ..where((t) => t.status.equals('in_progress'))
           ..orderBy([(t) => OrderingTerm(expression: t.lastAttemptAt)]))
         .get();
-  }
 
-  Future<List<NetworkOperationsQueueData>> getPausedOperations() async {
-    return await (select(networkOperationsQueue)
+  Future<List<NetworkOperationsQueueData>> getPausedOperations() async => (select(networkOperationsQueue)
           ..where((t) => t.status.equals('paused'))
           ..orderBy([
             (t) => OrderingTerm(expression: t.priority),
             (t) => OrderingTerm(expression: t.lastAttemptAt),
           ]))
         .get();
-  }
 
-  Future<List<NetworkOperationsQueueData>> getFailedOperations() async {
-    return await (select(networkOperationsQueue)
+  Future<List<NetworkOperationsQueueData>> getFailedOperations() async => (select(networkOperationsQueue)
           ..where((t) => t.status.equals('failed'))
           ..orderBy([
             (t) => OrderingTerm(
@@ -2480,33 +2462,26 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
             ),
           ]))
         .get();
-  }
 
-  Future<List<NetworkOperationsQueueData>> getAllQueueOperations() async {
-    return await (select(networkOperationsQueue)..orderBy([
+  Future<List<NetworkOperationsQueueData>> getAllQueueOperations() async => (select(networkOperationsQueue)..orderBy([
           (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
         ]))
         .get();
-  }
 
-  Future<NetworkOperationsQueueData?> getQueueOperationById(String id) async {
-    return await (select(
+  Future<NetworkOperationsQueueData?> getQueueOperationById(String id) async => (select(
       networkOperationsQueue,
     )..where((t) => t.id.equals(id))).getSingleOrNull();
-  }
 
   Future<NetworkOperationsQueueData?> getQueueOperationByEntity({
     required String entityId,
     required String operationType,
-  }) async {
-    return await (select(networkOperationsQueue)..where(
+  }) async => (select(networkOperationsQueue)..where(
           (t) =>
               t.entityId.equals(entityId) &
               t.operationType.equals(operationType) &
               t.status.isNotIn(['completed', 'failed']),
         ))
         .getSingleOrNull();
-  }
 
   Future<void> deleteQueueOperation(String id) async {
     await (delete(networkOperationsQueue)..where((t) => t.id.equals(id))).go();
@@ -2546,9 +2521,6 @@ class OrdersDao extends DatabaseAccessor<AppDatabase> with _$OrdersDaoMixin {
 
 // Corruption healing result classes
 class CorruptionHealingResult {
-  final bool isSuccessful;
-  final String message;
-  final List<String> healingActions;
 
   CorruptionHealingResult._({
     required this.isSuccessful,
@@ -2559,32 +2531,26 @@ class CorruptionHealingResult {
   factory CorruptionHealingResult.success(
     String message,
     List<String> actions,
-  ) {
-    return CorruptionHealingResult._(
+  ) => CorruptionHealingResult._(
       isSuccessful: true,
       message: message,
       healingActions: actions,
     );
-  }
 
   factory CorruptionHealingResult.failure(
     String message,
     List<String> actions,
-  ) {
-    return CorruptionHealingResult._(
+  ) => CorruptionHealingResult._(
       isSuccessful: false,
       message: message,
       healingActions: actions,
     );
-  }
+  final bool isSuccessful;
+  final String message;
+  final List<String> healingActions;
 }
 
 class BatchCorruptionHealingResult {
-  final bool isSuccessful;
-  final String message;
-  final List<String> totalHealingActions;
-  final List<String> successfulHealings;
-  final List<String> failedHealings;
 
   BatchCorruptionHealingResult._({
     required this.isSuccessful,
@@ -2599,35 +2565,33 @@ class BatchCorruptionHealingResult {
     List<String> totalActions,
     List<String> successful,
     List<String> failed,
-  ) {
-    return BatchCorruptionHealingResult._(
+  ) => BatchCorruptionHealingResult._(
       isSuccessful: true,
       message: message,
       totalHealingActions: totalActions,
       successfulHealings: successful,
       failedHealings: failed,
     );
-  }
 
   factory BatchCorruptionHealingResult.failure(
     String message,
     List<String> totalActions,
     List<String> failed,
-  ) {
-    return BatchCorruptionHealingResult._(
+  ) => BatchCorruptionHealingResult._(
       isSuccessful: false,
       message: message,
       totalHealingActions: totalActions,
       successfulHealings: [],
       failedHealings: failed,
     );
-  }
+  final bool isSuccessful;
+  final String message;
+  final List<String> totalHealingActions;
+  final List<String> successfulHealings;
+  final List<String> failedHealings;
 }
 
 class CorruptionPreventionResult {
-  final bool isSuccessful;
-  final String message;
-  final List<String> preventionActions;
 
   CorruptionPreventionResult._({
     required this.isSuccessful,
@@ -2638,40 +2602,33 @@ class CorruptionPreventionResult {
   factory CorruptionPreventionResult.success(
     String message,
     List<String> actions,
-  ) {
-    return CorruptionPreventionResult._(
+  ) => CorruptionPreventionResult._(
       isSuccessful: true,
       message: message,
       preventionActions: actions,
     );
-  }
 
   factory CorruptionPreventionResult.failure(
     String message,
     List<String> actions,
-  ) {
-    return CorruptionPreventionResult._(
+  ) => CorruptionPreventionResult._(
       isSuccessful: false,
       message: message,
       preventionActions: actions,
     );
-  }
+  final bool isSuccessful;
+  final String message;
+  final List<String> preventionActions;
 }
 
 class DataValidationResult {
-  final bool isValid;
-  final List<String> issues;
 
   DataValidationResult({required this.isValid, required this.issues});
+  final bool isValid;
+  final List<String> issues;
 }
 
 class CorruptionStatistics {
-  final int totalCorruptionIncidents;
-  final int totalBackupsCreated;
-  final int corruptedOrdersCount;
-  final int totalOrdersCount;
-  final double corruptionRate;
-  final DateTime? lastCorruptionDate;
 
   CorruptionStatistics({
     required this.totalCorruptionIncidents,
@@ -2682,19 +2639,21 @@ class CorruptionStatistics {
     this.lastCorruptionDate,
   });
 
-  factory CorruptionStatistics.empty() {
-    return CorruptionStatistics(
+  factory CorruptionStatistics.empty() => CorruptionStatistics(
       totalCorruptionIncidents: 0,
       totalBackupsCreated: 0,
       corruptedOrdersCount: 0,
       totalOrdersCount: 0,
-      corruptionRate: 0.0,
-      lastCorruptionDate: null,
+      corruptionRate: 0,
     );
-  }
+  final int totalCorruptionIncidents;
+  final int totalBackupsCreated;
+  final int corruptedOrdersCount;
+  final int totalOrdersCount;
+  final double corruptionRate;
+  final DateTime? lastCorruptionDate;
 
-  Map<String, dynamic> toJson() {
-    return {
+  Map<String, dynamic> toJson() => {
       'totalCorruptionIncidents': totalCorruptionIncidents,
       'totalBackupsCreated': totalBackupsCreated,
       'corruptedOrdersCount': corruptedOrdersCount,
@@ -2702,5 +2661,4 @@ class CorruptionStatistics {
       'corruptionRate': corruptionRate,
       'lastCorruptionDate': lastCorruptionDate?.toIso8601String(),
     };
-  }
 }

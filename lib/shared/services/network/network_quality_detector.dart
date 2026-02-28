@@ -34,13 +34,13 @@ class NetworkQualityDetector {
 
       return NetworkQualityMetrics(
         latencyMs: latency,
-        packetLoss: 0.0,
+        packetLoss: 0,
         measuredAt: DateTime.now(),
       );
     } on TimeoutException {
       return NetworkQualityMetrics(
         latencyMs: 5000,
-        packetLoss: 0.0,
+        packetLoss: 0,
         measuredAt: DateTime.now(),
       );
     } on SocketException {
@@ -51,7 +51,7 @@ class NetworkQualityDetector {
 
       return NetworkQualityMetrics(
         latencyMs: latency > 1000 ? latency : 1000,
-        packetLoss: 0.0,
+        packetLoss: 0,
         measuredAt: DateTime.now(),
       );
     }
@@ -62,7 +62,7 @@ class NetworkQualityDetector {
   }) async {
     final latencies = <int>[];
 
-    for (int i = 0; i < sampleCount; i++) {
+    for (var i = 0; i < sampleCount; i++) {
       try {
         final metrics = await _measureLatency();
         latencies.add(metrics.latencyMs);

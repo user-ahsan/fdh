@@ -6,7 +6,7 @@ import '../../../../../shared/providers/providers.dart';
 import '../../../../../shared/services/orders/order_numbering_service.dart';
 
 class AnalyticsDashboardScreen extends HookConsumerWidget {
-  const AnalyticsDashboardScreen({Key? key}) : super(key: key);
+  const AnalyticsDashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -86,8 +86,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
     AsyncValue<int> activeOrders,
     AsyncValue<int> syncedOrders,
     AsyncValue<int> pendingSync,
-  ) {
-    return GridView.count(
+  ) => GridView.count(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       crossAxisCount: 2,
@@ -137,15 +136,13 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
       ],
     );
-  }
 
   Widget _buildStatCard(
     String title,
     String value,
     IconData icon,
     Color color,
-  ) {
-    return Card(
+  ) => Card(
       elevation: 4,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -168,15 +165,13 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
   Widget _buildChartsSection(
     BuildContext context,
     WidgetRef ref,
     String period,
     int year,
-  ) {
-    return Card(
+  ) => Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -201,12 +196,10 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
   // Chart functionality would be implemented here when charts package is available
 
-  Widget _buildOrderStatistics(BuildContext context, WidgetRef ref, int year) {
-    return Card(
+  Widget _buildOrderStatistics(BuildContext context, WidgetRef ref, int year) => Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -217,18 +210,33 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
-            FutureBuilder<OrderYearStats>(
-              future: ref
-                  .read(orderNumberingServiceProvider)
-                  .getOrderYearStats(year),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+            _OrderStatisticsWidget(year: year),
+          ],
+        ),
+      ),
+    );
+}
 
-                if (snapshot.hasError) {
-                  return Text('Error: ${snapshot.error}');
-                }
+class _OrderStatisticsWidget extends HookConsumerWidget {
+
+  const _OrderStatisticsWidget({required this.year});
+  final int year;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final statsFuture = useMemoized(
+      () => ref.read(orderNumberingServiceProvider).getOrderYearStats(year),
+      [year],
+    );
+    final snapshot = useFuture(statsFuture);
+
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (snapshot.hasError) {
+      return Text('Error: ${snapshot.error}');
+    }
 
                 final stats =
                     snapshot.data ??
@@ -274,16 +282,9 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                     ),
                   ],
                 );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
-  Widget _buildStatRow(String label, String value) {
-    return Padding(
+  Widget _buildStatRow(String label, String value) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -293,10 +294,8 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
-  Widget _buildPerformanceMetrics(BuildContext context, WidgetRef ref) {
-    return Card(
+  Widget _buildPerformanceMetrics(BuildContext context, WidgetRef ref) => Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -312,7 +311,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
               ref
                   .watch(databaseSyncStatusProvider)
                   .when(
-                    data: (status) => _getSyncStatusText(status),
+                    data: _getSyncStatusText,
                     loading: () => 'Checking...',
                     error: (_, __) => 'Error',
                   ),
@@ -349,10 +348,8 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
-  Widget _buildMetricItem(String label, String value, IconData icon) {
-    return Padding(
+  Widget _buildMetricItem(String label, String value, IconData icon) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
@@ -363,7 +360,6 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
   String _getSyncStatusText(String status) {
     switch (status) {
@@ -393,8 +389,8 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
 }
 
 class TimeSeriesData {
-  final DateTime time;
-  final int value;
 
   TimeSeriesData(this.time, this.value);
+  final DateTime time;
+  final int value;
 }

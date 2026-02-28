@@ -1,19 +1,20 @@
-import 'package:flutter/material.dart';
 import 'dart:async';
+
+import 'package:flutter/material.dart';
+
 import '../services/core/connectivity_service.dart';
 
 /// Cross-platform connectivity status widget
 class CrossPlatformConnectivityWidget extends StatefulWidget {
+
+  const CrossPlatformConnectivityWidget({
+    required this.child, super.key,
+    this.offlineWidget,
+    this.showStatusBar = false,
+  });
   final Widget child;
   final Widget? offlineWidget;
   final bool showStatusBar;
-
-  const CrossPlatformConnectivityWidget({
-    Key? key,
-    required this.child,
-    this.offlineWidget,
-    this.showStatusBar = false,
-  }) : super(key: key);
 
   @override
   State<CrossPlatformConnectivityWidget> createState() =>
@@ -132,8 +133,7 @@ class _CrossPlatformConnectivityWidgetState
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
+  Widget build(BuildContext context) => Column(
       children: [
         if (widget.showStatusBar) _buildStatusBar(),
         Expanded(
@@ -143,10 +143,9 @@ class _CrossPlatformConnectivityWidgetState
         ),
       ],
     );
-  }
 
   Widget _buildStatusBar() {
-    final bool isAuthError =
+    final isAuthError =
         _errorCode == 'NOT_AUTHENTICATED' || _errorCode == 'TOKEN_EXPIRED';
     final Color barColor = _isConnected
         ? (isAuthError ? Colors.orange : Colors.green)
@@ -194,10 +193,9 @@ class _CrossPlatformConnectivityWidgetState
     );
   }
 
-  Widget _buildDefaultOfflineWidget() {
-    return Center(
+  Widget _buildDefaultOfflineWidget() => Center(
       child: Padding(
-        padding: const EdgeInsets.all(32.0),
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -263,7 +261,6 @@ class _CrossPlatformConnectivityWidgetState
         ),
       ),
     );
-  }
 
   @override
   void dispose() {
@@ -275,18 +272,16 @@ class _CrossPlatformConnectivityWidgetState
 
 /// Simple connectivity status indicator
 class ConnectivityStatusIndicator extends StatelessWidget {
+
+  const ConnectivityStatusIndicator({
+    required this.isConnected, super.key,
+    this.connectionType = 'Unknown',
+  });
   final bool isConnected;
   final String connectionType;
 
-  const ConnectivityStatusIndicator({
-    Key? key,
-    required this.isConnected,
-    this.connectionType = 'Unknown',
-  }) : super(key: key);
-
   @override
-  Widget build(BuildContext context) {
-    return Container(
+  Widget build(BuildContext context) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: isConnected ? Colors.green : Colors.red,
@@ -312,5 +307,4 @@ class ConnectivityStatusIndicator extends StatelessWidget {
         ],
       ),
     );
-  }
 }

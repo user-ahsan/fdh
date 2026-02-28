@@ -4,11 +4,11 @@ import '../../../shared/providers/providers.dart';
 
 final pendingOrdersProvider = FutureProvider.autoDispose((ref) async {
   final ordersDao = ref.read(ordersDaoProvider);
-  return await ordersDao.getPendingSyncOrders();
+  return ordersDao.getPendingSyncOrders();
 });
 
 class OfflineQueueScreen extends ConsumerStatefulWidget {
-  const OfflineQueueScreen({Key? key}) : super(key: key);
+  const OfflineQueueScreen({super.key});
 
   @override
   ConsumerState<OfflineQueueScreen> createState() => _OfflineQueueScreenState();

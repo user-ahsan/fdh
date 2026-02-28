@@ -3,15 +3,15 @@ import 'dart:async';
 /// Service for caching frequently accessed data to reduce database calls
 /// and minimize RLS policy overhead
 class CacheService {
+
+  CacheService._internal() {
+    _startCleanupTimer();
+  }
   static CacheService? _instance;
   static const Duration _defaultExpiration = Duration(minutes: 5);
 
   final Map<String, _CacheEntry> _memoryCache = {};
   Timer? _cleanupTimer;
-
-  CacheService._internal() {
-    _startCleanupTimer();
-  }
 
   static CacheService get instance {
     _instance ??= CacheService._internal();
@@ -109,7 +109,7 @@ class CacheService {
       final futures = keysToFetch.map((key) => fetchers[key]!()).toList();
       final values = await Future.wait(futures);
 
-      for (int i = 0; i < keysToFetch.length; i++) {
+      for (var i = 0; i < keysToFetch.length; i++) {
         final key = keysToFetch[i];
         final value = values[i];
         results[key] = value;
@@ -128,10 +128,10 @@ class CacheService {
 }
 
 class _CacheEntry {
-  final dynamic value;
-  final DateTime expiresAt;
 
   _CacheEntry({required this.value, required this.expiresAt});
+  final dynamic value;
+  final DateTime expiresAt;
 
   bool isExpired(DateTime now) => now.isAfter(expiresAt);
 }

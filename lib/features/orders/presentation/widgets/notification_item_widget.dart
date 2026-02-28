@@ -4,16 +4,15 @@ import '../../../../shared/constants/ui_constants.dart';
 import '../../../orders/data/db/app_database.dart';
 
 class NotificationItemWidget extends StatelessWidget {
+
+  const NotificationItemWidget({
+    required this.log, super.key,
+    this.order,
+    this.onTap,
+  });
   final NotificationLog log;
   final Order? order;
   final VoidCallback? onTap;
-
-  const NotificationItemWidget({
-    Key? key,
-    required this.log,
-    this.order,
-    this.onTap,
-  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +144,7 @@ class NotificationItemWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withOpacity(0.1),
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: color.withOpacity(0.3), width: 1),
+        border: Border.all(color: color.withOpacity(0.3)),
       ),
       child: Text(
         text,

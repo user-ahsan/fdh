@@ -1,19 +1,25 @@
 import 'dart:convert';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:drift/drift.dart' show Value;
-import 'package:uuid/uuid.dart';
-import '../../orders/data/db/orders_dao.dart';
-import '../../orders/data/db/app_database.dart';
-import '../../../../shared/services/core/error_handling_service.dart';
-import '../../../../shared/services/core/detailed_logger.dart';
-import '../../../../shared/services/core/performance_logger.dart';
-import '../../../../shared/services/media/image_attachment_service.dart';
 
-class SyncService {
+import 'package:drift/drift.dart' show Value;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../../shared/services/core/detailed_logger.dart';
+import '../../../../shared/services/core/error_handling_service.dart';
+import '../../../../shared/services/core/sync_coordinator.dart';
+import '../../../../shared/services/core/sync_engine.dart';
+import '../../../../shared/services/media/image_attachment_service.dart';
+import '../../orders/data/db/app_database.dart';
+import '../../orders/data/db/orders_dao.dart';
+
+class SyncService { // Shorter max delay
+
+  SyncService(this._ordersDao, this._supabase)
+    : _imageAttachmentService = ImageAttachmentService(_ordersDao);
   final OrdersDao _ordersDao;
   final SupabaseClient _supabase;
   final ImageAttachmentService _imageAttachmentService;
-  bool _isSyncing = false; // prevent overlapping syncs
+  final bool _isSyncing = false; // prevent overlapping syncs
 
   // Cache for online status checks
   static bool? _cachedOnlineStatus;
@@ -46,13 +52,8 @@ class SyncService {
         metadata: metadata,
       );
     } else {
-      // Use regular logging for info/success messages
-      ErrorHandlingService.handleError(
-        'SyncService:$status - $message',
-        type: ErrorType.application,
-        context: 'SyncService',
-        metadata: metadata,
-      );
+      // Use regular logging for info/success messages (not the error handler)
+      print('[SyncService:$status] $message');
     }
 
     // Persist to sync_logs table
@@ -65,7 +66,6 @@ class SyncService {
           errorMessage: Value(message),
           attemptCount: const Value(0),
           createdAt: Value(DateTime.now().toUtc()),
-          lastAttemptAt: const Value.absent(),
         ),
       );
     } catch (_) {
@@ -78,10 +78,7 @@ class SyncService {
   static const Duration _baseDelay = Duration(
     seconds: 1,
   ); // Faster initial retry
-  static const Duration _maxDelay = Duration(seconds: 10); // Shorter max delay
-
-  SyncService(this._ordersDao, this._supabase)
-    : _imageAttachmentService = ImageAttachmentService(_ordersDao);
+  static const Duration _maxDelay = Duration(seconds: 10);
 
   /// Backward-compatible entry: runs a sync and ignores the outcome.
   Future<void> syncPendingOrders() async {
@@ -90,218 +87,32 @@ class SyncService {
 
   /// Runs sync and returns true if everything completed successfully.
   /// Returns false if skipped, offline, unauthenticated, or any order failed.
+  /// All calls are coordinated through SyncCoordinator to prevent duplicate syncs.
   Future<bool> syncPendingOrdersWithResult() async {
-    DetailedLogger.methodEntry('syncPendingOrdersWithResult');
-    PerformanceLogger.startTiming('syncPendingOrdersWithResult');
-
-    try {
-      if (_isSyncing) {
-        DetailedLogger.sync('Sync already in progress, skipping new request');
-        await _writeSyncLog(
-          status: 'skipped',
-          message: 'Sync already in progress, skipping new request',
-        );
-        PerformanceLogger.endTiming(
-          'syncPendingOrdersWithResult',
-          context: 'already in progress',
-        );
-        return false;
-      }
-      _isSyncing = true;
-
-      // Check if user is authenticated before syncing
-      final session = Supabase.instance.client.auth.currentSession;
-      if (session == null) {
-        DetailedLogger.sync('Sync skipped: User not authenticated');
-        await _writeSyncLog(
-          status: 'skipped',
-          message: 'Sync skipped: User not authenticated',
-        );
-        PerformanceLogger.endTiming(
-          'syncPendingOrdersWithResult',
-          context: 'not authenticated',
-        );
-        return false;
-      }
-
-      // Check online status quickly before starting
-      PerformanceLogger.startTiming('isOnline');
-      if (!await isOnline()) {
-        DetailedLogger.sync('Sync skipped: Offline or database unreachable');
-        await _writeSyncLog(
-          status: 'skipped',
-          message: 'Sync skipped: Offline or database unreachable',
-        );
-        PerformanceLogger.endTiming('isOnline');
-        PerformanceLogger.endTiming(
-          'syncPendingOrdersWithResult',
-          context: 'offline',
-        );
-        return false;
-      }
-      PerformanceLogger.endTiming('isOnline');
-
-      DetailedLogger.sync('Starting sync for pending orders');
-      await _writeSyncLog(
-        status: 'start',
-        message: 'Starting sync for pending orders',
-      );
-
-      PerformanceLogger.startTiming('getPendingSyncOrders');
-      final pendingOrders = await _ordersDao.getPendingSyncOrders();
-      PerformanceLogger.endTiming(
-        'getPendingSyncOrders',
-        context: '${pendingOrders.length} orders',
-      );
-
-      DetailedLogger.sync(
-        'Found ${pendingOrders.length} pending orders to sync',
-        metadata: {
-          'count': pendingOrders.length,
-          'orderNumbers': pendingOrders.map((o) => o.orderNumber).toList(),
-        },
-      );
-
-      await _writeSyncLog(
-        status: 'queue',
-        message: 'Found ${pendingOrders.length} pending orders to sync',
-        metadata: {'count': pendingOrders.length},
-      );
-
-      // Handle deleted orders that need to be synced to server
-      PerformanceLogger.startTiming('getDeletedOrdersPendingSync');
-      final deletedOrders = await _ordersDao.getDeletedOrdersPendingSync();
-      PerformanceLogger.endTiming(
-        'getDeletedOrdersPendingSync',
-        context: '${deletedOrders.length} deleted orders',
-      );
-
-      if (deletedOrders.isNotEmpty) {
-        DetailedLogger.sync(
-          'Found ${deletedOrders.length} deleted orders to sync',
-          metadata: {
-            'count': deletedOrders.length,
-            'orderNumbers': deletedOrders.map((o) => o.orderNumber).toList(),
-          },
-        );
-
-        await _writeSyncLog(
-          status: 'deleted_queue',
-          message: 'Found ${deletedOrders.length} deleted orders to sync',
-          metadata: {'count': deletedOrders.length},
-        );
-
-        // Add deleted orders to the sync queue
-        pendingOrders.addAll(deletedOrders);
-      }
-
-      int failedCount = 0;
-      int successCount = 0;
-      final List<String> syncedOrderIds = [];
-      final Map<String, String> failedOrderIds = {};
-
-      for (int i = 0; i < pendingOrders.length; i++) {
-        final order = pendingOrders[i];
-        DetailedLogger.sync(
-          'Syncing order ${i + 1}/${pendingOrders.length}: ${order.orderNumber}',
-          metadata: {
-            'orderId': order.id,
-            'orderNumber': order.orderNumber,
-            'customerName': order.customerName,
-          },
-        );
-
-        await _writeSyncLog(
-          status: 'order_start',
-          message: 'Syncing order ${order.orderNumber}',
-          orderId: order.id,
-        );
-
+    final coordinator = SyncCoordinator();
+    final result = await coordinator.coordinateSync(
+      SyncOperation.ordersOnly,
+      () async {
         try {
-          PerformanceLogger.startTiming('syncOrder_${order.id}');
-
-          // Handle deleted orders differently
-          if (order.deleted) {
-            await _syncDeletedOrder(order);
-          } else {
-            await _syncOrder(order);
-          }
-
-          PerformanceLogger.endTiming(
-            'syncOrder_${order.id}',
-            context: 'success',
-          );
-          successCount++;
-          syncedOrderIds.add(order.id);
-
-          DetailedLogger.success(
-            order.deleted
-                ? 'Deleted order synced successfully: ${order.orderNumber}'
-                : 'Order synced successfully: ${order.orderNumber}',
-            metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
-          );
-        } on Exception catch (e) {
-          PerformanceLogger.endTiming(
-            'syncOrder_${order.id}',
-            context: 'failed: $e',
-          );
-          failedCount++;
-          failedOrderIds[order.id] = e.toString();
-
-          DetailedLogger.error(
-            'Order sync failed: ${order.orderNumber}',
-            exception: e,
-            metadata: {'orderId': order.id, 'orderNumber': order.orderNumber},
-          );
+          // IMPORTANT: Delegation to the unified SyncEngine
+          final engine = SyncEngine(database: _ordersDao.database, client: _supabase);
+          await engine.syncAll();
+          return SyncResult(success: true);
+        } catch (e) {
+          DetailedLogger.error('Delegated sync error: $e', exception: e);
+          return SyncResult(success: false, error: e.toString());
         }
-      }
-
-      // Batch update sync statuses for all orders at once
-      if (syncedOrderIds.isNotEmpty || failedOrderIds.isNotEmpty) {
-        await _ordersDao.batchUpdateSyncStatus(syncedOrderIds, failedOrderIds);
-      }
-
-      DetailedLogger.sync(
-        'Sync completed',
-        metadata: {
-          'totalOrders': pendingOrders.length,
-          'successCount': successCount,
-          'failedCount': failedCount,
-          'successRate': pendingOrders.isNotEmpty
-              ? (successCount / pendingOrders.length * 100).toStringAsFixed(1)
-              : '0',
-        },
-      );
-
-      await _writeSyncLog(
-        status: 'complete',
-        message: 'Sync completed successfully',
-      );
-
-      PerformanceLogger.endTiming(
-        'syncPendingOrdersWithResult',
-        context: 'completed: $successCount/$failedCount',
-      );
-      return failedCount == 0;
-    } catch (e) {
-      DetailedLogger.error('Sync error: $e', exception: e);
-      PerformanceLogger.endTiming(
-        'syncPendingOrdersWithResult',
-        context: 'error: $e',
-      );
-
-      // Log error but don't throw to prevent breaking the app
-      ErrorHandlingService.handleError(
-        'Sync error: $e',
-        exception: e,
-        type: ErrorType.sync,
-        context: 'SyncService.syncPendingOrders',
-      );
+      },
+    );
+    if (result.skipped) {
+      DetailedLogger.sync('Sync skipped by coordinator: ${result.reason}');
       return false;
-    } finally {
-      _isSyncing = false;
     }
+    return result.success;
   }
+
+  /// Single order sync kept for granular retries (retryFailedSync, retryOrderSync)
+  /// Note: The main batch sync process is delegated to SyncEngine().
 
   Future<void> _syncOrder(Order order) async {
     try {
@@ -331,6 +142,7 @@ class SyncService {
         try {
           garmentsData.add({
             'id': garment.id,
+            'order_id': garment.orderId,
             'type_id': garment.typeId,  // Use type ID instead of full type object
             'quantity': garment.quantity,
             'notes': garment.notes,
@@ -340,6 +152,7 @@ class SyncService {
           // Fallback for corrupted garment data
           garmentsData.add({
             'id': garment.id,
+            'order_id': garment.orderId,
             'type_id': 'other',  // Fallback to 'other' type ID
             'quantity': garment.quantity,
             'notes': garment.notes,
@@ -369,16 +182,16 @@ class SyncService {
       final userId = session.user.id;
 
       // Prepare payload for Supabase with owner for RLS
-      num _capMoney(num value) {
+      num capMoney(num value) {
         const num maxAbs = 99999999.99; // matches NUMERIC(10,2) constraint
         if (value > maxAbs) return maxAbs;
         if (value < -maxAbs) return -maxAbs;
         return num.parse(value.toStringAsFixed(2));
       }
 
-      final cappedTotal = _capMoney(order.total);
-      final cappedPaid = _capMoney(order.paid);
-      final cappedRemaining = _capMoney(order.remaining);
+      final cappedTotal = capMoney(order.total);
+      final cappedPaid = capMoney(order.paid);
+      final cappedRemaining = capMoney(order.remaining);
 
       DetailedLogger.sync(
         'Preparing order payment data for sync',
@@ -394,7 +207,7 @@ class SyncService {
         },
       );
 
-      final bool localIdIsUuid = _looksLikeUuid(order.id);
+      final localIdIsUuid = _looksLikeUuid(order.id);
       final payload = {
         'local_id': order.id,
         'order_number': order.orderNumber,
@@ -455,7 +268,6 @@ class SyncService {
           final rpcResp = await _retryWithBackoff(
             () => _supabase.rpc('upsert_order', params: {'payload': payload}),
             context: 'SyncService._syncOrder.rpcCall',
-            timeout: const Duration(seconds: 20),
           );
           if (rpcResp is List && rpcResp.isNotEmpty) {
             serverOrderId = (rpcResp.first['id'] as String?) ?? serverOrderId;
@@ -496,7 +308,6 @@ class SyncService {
                   .upsert(payload, onConflict: 'local_id')
                   .select(),
               context: 'SyncService._syncOrder.upsert',
-              timeout: const Duration(seconds: 20),
             );
             if (response.isNotEmpty) {
               serverOrderId = response.first['id'] as String?;
@@ -505,7 +316,6 @@ class SyncService {
             final response = await _retryWithBackoff(
               () => _supabase.from('orders').insert(payload).select(),
               context: 'SyncService._syncOrder.insert',
-              timeout: const Duration(seconds: 20),
             );
             if (response.isNotEmpty) {
               serverOrderId = response.first['id'] as String?;
@@ -676,7 +486,7 @@ class SyncService {
     final retries = maxRetries ?? _maxRetries;
     Exception? lastException;
 
-    for (int attempt = 0; attempt <= retries; attempt++) {
+    for (var attempt = 0; attempt <= retries; attempt++) {
       try {
         return await operation().timeout(timeout);
       } catch (e) {
@@ -824,6 +634,26 @@ class SyncService {
     }
   }
 
+  /// Explicitly upload any pending attachments that failed during order sync
+  Future<void> uploadPendingAttachments() async {
+    try {
+      final session = Supabase.instance.client.auth.currentSession;
+      if (session == null) return;
+
+      final allOrders = await _ordersDao.getAllOrders();
+      for (final order in allOrders) {
+        final attachments = await _ordersDao.getAttachmentsForOrder(order.id);
+        final pending = attachments.where((a) => !a.uploaded).toList();
+        if (pending.isNotEmpty) {
+          await _uploadAttachments(order.id, pending);
+          await _pushUpdatedAttachmentsJson(order.id);
+        }
+      }
+    } catch (e) {
+      DetailedLogger.error('Failed to upload pending attachments independently', exception: e);
+    }
+  }
+
   /// After uploads, update the server order row's attachments JSON so it includes
   /// the latest remote URLs and uploaded flags for each attachment
   Future<void> _pushUpdatedAttachmentsJson(String localOrderId) async {
@@ -853,7 +683,7 @@ class SyncService {
 
       final session = Supabase.instance.client.auth.currentSession;
       final localOrder = await _ordersDao.getOrderById(localOrderId);
-      final String? remoteId = localOrder?.remoteId;
+      final remoteId = localOrder?.remoteId;
       final uuidRe = RegExp(
         r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
         caseSensitive: false,
@@ -957,7 +787,6 @@ class SyncService {
                 .select('id')
                 .maybeSingle(),
             context: 'SyncService._syncDeletedOrder.softDelete',
-            timeout: const Duration(seconds: 20),
           );
 
           await _writeSyncLog(

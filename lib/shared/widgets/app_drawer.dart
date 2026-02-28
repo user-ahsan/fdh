@@ -2,20 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../../shared/providers/providers.dart';
-import '../services/core/settings_service.dart';
-import '../services/core/connectivity_service.dart';
-import 'app_logo_widget.dart';
-
-import '../../features/orders/presentation/screens/tools/tools_screen.dart';
-import '../../features/orders/presentation/screens/settings/settings_screen.dart';
-import '../../features/orders/presentation/screens/settings/profile_screen.dart';
 import '../../features/analytics/presentation/screens/analytics_dashboard_screen.dart';
+import '../../features/orders/presentation/screens/settings/profile_screen.dart';
+import '../../features/orders/presentation/screens/settings/settings_screen.dart';
+import '../../features/orders/presentation/screens/tools/tools_screen.dart';
+import '../../shared/providers/providers.dart';
+import '../services/core/connectivity_service.dart';
+import '../services/core/settings_service.dart';
+import 'app_logo_widget.dart';
 import 'corruption_alert_widget.dart';
 // Removed ExportImportScreen navigation per request
 // No imports of screens that would create circular dependencies
 
 class AppDrawer extends HookConsumerWidget {
+
+  const AppDrawer({
+    super.key,
+    this.onSelectActiveTab,
+    this.onSelectCompletedTab,
+    this.onGoToActiveOrders,
+    this.onGoToCompletedOrders,
+    this.onSyncNow,
+    this.onNewOrder,
+  });
   final VoidCallback? onSelectActiveTab;
   final VoidCallback? onSelectCompletedTab;
   final VoidCallback? onGoToActiveOrders;
@@ -23,20 +32,11 @@ class AppDrawer extends HookConsumerWidget {
   final Future<void> Function()? onSyncNow;
   final VoidCallback? onNewOrder;
 
-  const AppDrawer({
-    Key? key,
-    this.onSelectActiveTab,
-    this.onSelectCompletedTab,
-    this.onGoToActiveOrders,
-    this.onGoToCompletedOrders,
-    this.onSyncNow,
-    this.onNewOrder,
-  }) : super(key: key);
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
-    final connectivity = ref.watch(connectivityStatusProvider);
+    final connectivityAsync = ref.watch(connectivityStatusProvider);
+    final connectivity = connectivityAsync.valueOrNull ?? true;
     final dbStatusAsync = ref.watch(databaseSyncStatusProvider);
     final lastSyncTime = ref.watch(lastSyncTimeProvider);
     final isCloudReachable =
@@ -203,7 +203,7 @@ class AppDrawer extends HookConsumerWidget {
                       trailing: _syncTrailing(status),
                       onTap: () async {
                         Navigator.of(context).pop();
-                        bool success = false;
+                        var success = false;
                         if (onSyncNow != null) {
                           try {
                             await onSyncNow!();

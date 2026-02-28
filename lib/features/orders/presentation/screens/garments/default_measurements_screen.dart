@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../../../shared/services/core/settings_service.dart';
 
 class DefaultMeasurementsScreen extends HookConsumerWidget {
-  const DefaultMeasurementsScreen({Key? key}) : super(key: key);
+  const DefaultMeasurementsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../../shared/services/core/detailed_logger.dart';
+
 import '../../../../shared/constants/ui_constants.dart';
+import '../../../../shared/services/core/detailed_logger.dart';
 
 /// Customer information section with name and phone fields
 ///
@@ -12,22 +13,20 @@ import '../../../../shared/constants/ui_constants.dart';
 /// - Comprehensive logging
 /// - Professional card design with icons
 class CustomerInfoSection extends StatelessWidget {
+
+  const CustomerInfoSection({
+    required this.nameController, required this.phoneController, super.key,
+    this.nameFocusNode,
+    this.phoneFocusNode,
+    this.onNameSubmitted,
+    this.onPhoneSubmitted,
+  });
   final TextEditingController nameController;
   final TextEditingController phoneController;
   final FocusNode? nameFocusNode;
   final FocusNode? phoneFocusNode;
   final VoidCallback? onNameSubmitted;
   final VoidCallback? onPhoneSubmitted;
-
-  const CustomerInfoSection({
-    Key? key,
-    required this.nameController,
-    required this.phoneController,
-    this.nameFocusNode,
-    this.phoneFocusNode,
-    this.onNameSubmitted,
-    this.onPhoneSubmitted,
-  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -86,18 +85,15 @@ class CustomerInfoSection extends StatelessWidget {
     );
   }
 
-  Widget _buildNarrowLayout(BuildContext context) {
-    return Column(
+  Widget _buildNarrowLayout(BuildContext context) => Column(
       children: [
         _buildNameField(context),
         const SizedBox(height: 16),
         _buildPhoneField(context),
       ],
     );
-  }
 
-  Widget _buildWideLayout(BuildContext context) {
-    return Row(
+  Widget _buildWideLayout(BuildContext context) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(child: _buildNameField(context)),
@@ -112,10 +108,8 @@ class CustomerInfoSection extends StatelessWidget {
         Expanded(child: _buildPhoneField(context)),
       ],
     );
-  }
 
-  Widget _buildNameField(BuildContext context) {
-    return TextFormField(
+  Widget _buildNameField(BuildContext context) => TextFormField(
       controller: nameController,
       focusNode: nameFocusNode,
       textInputAction: TextInputAction.next,
@@ -156,10 +150,8 @@ class CustomerInfoSection extends StatelessWidget {
         DetailedLogger.ui('Customer name changed', metadata: {'value': value});
       },
     );
-  }
 
-  Widget _buildPhoneField(BuildContext context) {
-    return TextFormField(
+  Widget _buildPhoneField(BuildContext context) => TextFormField(
       controller: phoneController,
       focusNode: phoneFocusNode,
       keyboardType: TextInputType.phone,
@@ -198,5 +190,4 @@ class CustomerInfoSection extends StatelessWidget {
         DetailedLogger.ui('Phone number changed', metadata: {'value': value});
       },
     );
-  }
 }

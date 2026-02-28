@@ -2,21 +2,18 @@ import 'package:flutter/material.dart';
 import '../constants/ui_constants.dart';
 
 class OrderReminderWidget extends StatelessWidget {
+
+  const OrderReminderWidget({
+    required this.reminderEnabled, required this.onReminderEnabledChanged, super.key,
+  });
   final bool reminderEnabled;
   final Function(bool enabled) onReminderEnabledChanged;
 
-  const OrderReminderWidget({
-    Key? key,
-    required this.reminderEnabled,
-    required this.onReminderEnabledChanged,
-  }) : super(key: key);
-
   @override
-  Widget build(BuildContext context) {
-    return Card(
+  Widget build(BuildContext context) => Card(
       elevation: UIConstants.elevationSm,
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -62,5 +59,4 @@ class OrderReminderWidget extends StatelessWidget {
         ),
       ),
     );
-  }
 }

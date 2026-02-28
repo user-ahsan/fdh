@@ -91,3 +91,5 @@ app.*.map.json
 /web/.dart_tool/
 /web/build/
 /web/.generated/
+
+sentry.properties

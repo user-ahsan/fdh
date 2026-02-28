@@ -18,9 +18,7 @@ class MemoryManager {
   }
 
   /// Get current memory usage in MB
-  static double get currentMemoryUsageMB {
-    return currentMemoryUsage / 1024;
-  }
+  static double get currentMemoryUsageMB => currentMemoryUsage / 1024;
 
   /// Log memory usage with context
   static void logMemoryUsage(String context) {
@@ -73,9 +71,7 @@ class MemoryManager {
   }
 
   /// Get memory snapshot for a specific context
-  static int? getMemorySnapshot(String context) {
-    return _memorySnapshots[context];
-  }
+  static int? getMemorySnapshot(String context) => _memorySnapshots[context];
 
   /// Clear all memory snapshots
   static void clearSnapshots() {
@@ -198,10 +194,6 @@ enum MemoryHealthStatus { normal, elevated, high, critical, unknown }
 
 /// Memory statistics snapshot
 class MemoryStats {
-  final int usageKB;
-  final double usageMB;
-  final DateTime timestamp;
-  final MemoryHealthStatus status;
 
   MemoryStats({
     required this.usageKB,
@@ -209,9 +201,11 @@ class MemoryStats {
     required this.timestamp,
     required this.status,
   });
+  final int usageKB;
+  final double usageMB;
+  final DateTime timestamp;
+  final MemoryHealthStatus status;
 
   @override
-  String toString() {
-    return 'MemoryStats(${usageMB.toStringAsFixed(2)}MB, $status, ${timestamp.toIso8601String()})';
-  }
+  String toString() => 'MemoryStats(${usageMB.toStringAsFixed(2)}MB, $status, ${timestamp.toIso8601String()})';
 }

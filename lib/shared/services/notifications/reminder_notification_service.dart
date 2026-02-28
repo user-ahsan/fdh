@@ -1,17 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
-import '../../models/order.dart';
+
 import '../../models/garment_type.dart';
+import '../../models/order.dart';
 import 'timezone_helper.dart';
 
 class ReminderNotificationService {
-  static final ReminderNotificationService _instance =
-      ReminderNotificationService._internal();
 
   factory ReminderNotificationService() => _instance;
 
   ReminderNotificationService._internal();
+  static final ReminderNotificationService _instance =
+      ReminderNotificationService._internal();
 
   final FlutterLocalNotificationsPlugin _flutterLocalNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
@@ -49,9 +50,7 @@ class ReminderNotificationService {
     );
 
     const darwinInitializationSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      
     );
 
     // Linux notification settings
@@ -126,7 +125,7 @@ class ReminderNotificationService {
       final notificationId = order.id.hashCode.abs();
 
       final garmentsText = _buildGarmentsText(order.garments);
-      final title = 'Order Reminder';
+      const title = 'Order Reminder';
       final body =
           'Order ${order.orderNumber} for ${order.customerName}${garmentsText.isNotEmpty ? ': $garmentsText' : ''} - Due on ${_formatDate(order.deliveryDate)}';
 
@@ -236,9 +235,7 @@ class ReminderNotificationService {
       if (!_initialized) {
         await initialize();
       }
-      if (notificationId == null) {
-        notificationId = orderId.hashCode.abs();
-      }
+      notificationId ??= orderId.hashCode.abs();
       await _flutterLocalNotificationsPlugin.cancel(notificationId);
     } catch (e) {
       print('Failed to cancel order reminder: $e');
@@ -261,11 +258,7 @@ class ReminderNotificationService {
     await _flutterLocalNotificationsPlugin.cancelAll();
   }
 
-  Future<List<PendingNotificationRequest>> getPendingNotifications() async {
-    return await _flutterLocalNotificationsPlugin.pendingNotificationRequests();
-  }
+  Future<List<PendingNotificationRequest>> getPendingNotifications() async => _flutterLocalNotificationsPlugin.pendingNotificationRequests();
 
-  String _formatDate(DateTime date) {
-    return '${date.month}/${date.day}/${date.year}';
-  }
+  String _formatDate(DateTime date) => '${date.month}/${date.day}/${date.year}';
 }

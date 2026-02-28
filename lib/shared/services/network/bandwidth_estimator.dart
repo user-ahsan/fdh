@@ -30,7 +30,7 @@ class BandwidthEstimator {
       );
 
       return BandwidthEstimate(
-        mbps: 0.0,
+        mbps: 0,
         quality: NetworkQuality.offline,
         measuredAt: DateTime.now(),
       );
@@ -42,7 +42,7 @@ class BandwidthEstimator {
 
     try {
       final testData = Uint8List(_testFileSizeBytes);
-      for (int i = 0; i < testData.length; i++) {
+      for (var i = 0; i < testData.length; i++) {
         testData[i] = i % 256;
       }
 
@@ -86,7 +86,7 @@ class BandwidthEstimator {
       );
     } on SocketException {
       return BandwidthEstimate(
-        mbps: 0.0,
+        mbps: 0,
         quality: NetworkQuality.offline,
         measuredAt: DateTime.now(),
       );

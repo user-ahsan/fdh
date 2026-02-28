@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/core/performance_logger.dart';
 
 class PerformanceMonitor extends StatefulWidget {
-  const PerformanceMonitor({Key? key}) : super(key: key);
+  const PerformanceMonitor({super.key});
 
   @override
   State<PerformanceMonitor> createState() => _PerformanceMonitorState();
@@ -115,7 +115,7 @@ class _PerformanceMonitorState extends State<PerformanceMonitor> {
                               ),
                             ),
                             Text(
-                              'Avg: ${avgMs}ms | Count: $count | Range: ${minMs}-${maxMs}ms',
+                              'Avg: ${avgMs}ms | Count: $count | Range: $minMs-${maxMs}ms',
                               style: const TextStyle(
                                 color: Colors.grey,
                                 fontSize: 12,
@@ -124,7 +124,7 @@ class _PerformanceMonitorState extends State<PerformanceMonitor> {
                           ],
                         ),
                       );
-                    }).toList(),
+                    }),
                   const SizedBox(height: 8),
                   ElevatedButton(
                     onPressed: _updateStats,
@@ -146,9 +146,9 @@ class _PerformanceMonitorState extends State<PerformanceMonitor> {
 
 /// Debug-only performance overlay that can be added to any screen
 class PerformanceOverlay extends StatelessWidget {
-  final Widget child;
 
-  const PerformanceOverlay({Key? key, required this.child}) : super(key: key);
+  const PerformanceOverlay({required this.child, super.key});
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
@@ -163,13 +163,13 @@ mixin PerformanceLoggingMixin<T extends StatefulWidget> on State<T> {
   @override
   void initState() {
     super.initState();
-    PerformanceLogger.startTiming('${T.toString()}_build');
+    PerformanceLogger.startTiming('${T}_build');
   }
 
   @override
   Widget build(BuildContext context) {
-    PerformanceLogger.endTiming('${T.toString()}_build');
-    PerformanceLogger.startTiming('${T.toString()}_build');
+    PerformanceLogger.endTiming('${T}_build');
+    PerformanceLogger.startTiming('${T}_build');
     return buildWidget(context);
   }
 

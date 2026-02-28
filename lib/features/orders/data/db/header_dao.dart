@@ -8,7 +8,7 @@ part 'header_dao.g.dart';
 
 @DriftAccessor(tables: [HeaderTemplates, HeaderCells])
 class HeaderDao extends DatabaseAccessor<AppDatabase> with _$HeaderDaoMixin {
-  HeaderDao(AppDatabase db) : super(db);
+  HeaderDao(super.db);
 
   Future<List<HeaderTemplate>> getAllTemplates() async {
     final templatesData =
@@ -100,7 +100,7 @@ class HeaderDao extends DatabaseAccessor<AppDatabase> with _$HeaderDaoMixin {
         isDefault: Value(template.isDefault),
         heightMm: Value(template.heightMm),
         updatedAt: Value(DateTime.now().toUtc()),
-        syncStatus: Value('pending'),
+        syncStatus: const Value('pending'),
       ),
     );
 
@@ -187,8 +187,7 @@ class HeaderDao extends DatabaseAccessor<AppDatabase> with _$HeaderDaoMixin {
   HeaderTemplate _entityToModel(
     HeaderTemplateEntity entity,
     List<HeaderCell> cells,
-  ) {
-    return HeaderTemplate(
+  ) => HeaderTemplate(
       id: entity.id,
       name: entity.name,
       isDefault: entity.isDefault,
@@ -200,10 +199,8 @@ class HeaderDao extends DatabaseAccessor<AppDatabase> with _$HeaderDaoMixin {
       remoteId: entity.remoteId,
       deleted: entity.deleted,
     );
-  }
 
-  HeaderCell _cellEntityToModel(HeaderCellEntity entity) {
-    return HeaderCell(
+  HeaderCell _cellEntityToModel(HeaderCellEntity entity) => HeaderCell(
       id: entity.id,
       templateId: entity.templateId,
       type: HeaderCellType.values.firstWhere(
@@ -242,10 +239,8 @@ class HeaderDao extends DatabaseAccessor<AppDatabase> with _$HeaderDaoMixin {
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     );
-  }
 
-  Stream<List<HeaderTemplate>> watchAllTemplates() {
-    return (select(headerTemplates)
+  Stream<List<HeaderTemplate>> watchAllTemplates() => (select(headerTemplates)
           ..where((t) => t.deleted.equals(false))
           ..orderBy([
             (t) =>
@@ -262,7 +257,6 @@ class HeaderDao extends DatabaseAccessor<AppDatabase> with _$HeaderDaoMixin {
           }
           return templates;
         });
-  }
 
   Future<void> updateSyncStatus(
     String id,

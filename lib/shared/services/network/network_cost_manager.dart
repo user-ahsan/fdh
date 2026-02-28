@@ -32,7 +32,7 @@ class NetworkCostManager {
         return true;
 
       case DataPlanMode.wifiOnly:
-        return await ConnectivityService.isWiFiConnected();
+        return ConnectivityService.isWiFiConnected();
 
       case DataPlanMode.metered:
         if (await ConnectivityService.isWiFiConnected()) {

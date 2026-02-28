@@ -1,13 +1,14 @@
-import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../models/header_template.dart';
+import 'package:uuid/uuid.dart';
+
 import '../../../features/orders/data/db/app_database.dart';
+import '../../models/header_template.dart';
 import '../core/error_handling_service.dart';
 
 class HeaderService {
-  static final HeaderService _instance = HeaderService._internal();
   factory HeaderService() => _instance;
   HeaderService._internal();
+  static final HeaderService _instance = HeaderService._internal();
 
   static const _uuid = Uuid();
   static SupabaseClient get _supabase => Supabase.instance.client;
@@ -179,7 +180,6 @@ class HeaderService {
         createdAt: now,
         updatedAt: now,
         syncStatus: 'pending',
-        remoteId: null,
       );
 
       final db = AppDatabase.instance;
@@ -323,8 +323,7 @@ class HeaderService {
         final remoteId = remoteData['id'] as String;
         final cellsData = remoteData['header_cells'] as List<dynamic>;
 
-        final cells = cellsData.map((cellData) {
-          return HeaderCell(
+        final cells = cellsData.map((cellData) => HeaderCell(
             id: _uuid.v4(),
             templateId: remoteId,
             type: HeaderCellType.values.firstWhere(
@@ -364,8 +363,7 @@ class HeaderService {
                 : null,
             createdAt: DateTime.parse(cellData['created_at'] as String),
             updatedAt: DateTime.parse(cellData['updated_at'] as String),
-          );
-        }).toList();
+          )).toList();
 
         final template = HeaderTemplate(
           id: _uuid.v4(),
@@ -403,10 +401,10 @@ class HeaderService {
         id: _uuid.v4(),
         templateId: templateId,
         type: HeaderCellType.logo,
-        x: 10.0,
-        y: 10.0,
-        width: 30.0,
-        height: 30.0,
+        x: 10,
+        y: 10,
+        width: 30,
+        height: 30,
         createdAt: now,
         updatedAt: now,
       ),
@@ -414,13 +412,13 @@ class HeaderService {
         id: _uuid.v4(),
         templateId: templateId,
         type: HeaderCellType.businessField,
-        x: 50.0,
-        y: 10.0,
-        width: 140.0,
-        height: 10.0,
+        x: 50,
+        y: 10,
+        width: 140,
+        height: 10,
         businessFieldKey: 'businessName',
         textAlign: 'center',
-        fontSize: 20.0,
+        fontSize: 20,
         bold: true,
         createdAt: now,
         updatedAt: now,
@@ -429,13 +427,13 @@ class HeaderService {
         id: _uuid.v4(),
         templateId: templateId,
         type: HeaderCellType.businessField,
-        x: 50.0,
-        y: 22.0,
-        width: 140.0,
-        height: 8.0,
+        x: 50,
+        y: 22,
+        width: 140,
+        height: 8,
         businessFieldKey: 'businessAddress',
         textAlign: 'center',
-        fontSize: 12.0,
+        fontSize: 12,
         createdAt: now,
         updatedAt: now,
       ),
@@ -443,13 +441,13 @@ class HeaderService {
         id: _uuid.v4(),
         templateId: templateId,
         type: HeaderCellType.businessField,
-        x: 50.0,
-        y: 32.0,
-        width: 140.0,
-        height: 8.0,
+        x: 50,
+        y: 32,
+        width: 140,
+        height: 8,
         businessFieldKey: 'businessPhone',
         textAlign: 'center',
-        fontSize: 12.0,
+        fontSize: 12,
         createdAt: now,
         updatedAt: now,
       ),
@@ -460,7 +458,7 @@ class HeaderService {
       name: 'Default Template',
       isDefault: true,
       cells: cells,
-      heightMm: 50.0,
+      heightMm: 50,
       createdAt: now,
       updatedAt: now,
     );

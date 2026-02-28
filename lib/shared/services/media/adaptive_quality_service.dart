@@ -49,9 +49,7 @@ class AdaptiveQualityService {
         estimate.quality == NetworkQuality.offline;
   }
 
-  static Future<int> getRecommendedJpegQuality() async {
-    return await BandwidthEstimator.recommendJpegQuality();
-  }
+  static Future<int> getRecommendedJpegQuality() async => BandwidthEstimator.recommendJpegQuality();
 
   static Future<ImageDimensions> getRecommendedDimensions() async {
     final quality = await NetworkQualityDetector.detect();
@@ -78,10 +76,6 @@ class AdaptiveQualityService {
 }
 
 class ImageQualitySettings {
-  final int jpegQuality;
-  final int maxWidth;
-  final int maxHeight;
-  final String description;
 
   const ImageQualitySettings({
     required this.jpegQuality,
@@ -89,11 +83,15 @@ class ImageQualitySettings {
     required this.maxHeight,
     required this.description,
   });
+  final int jpegQuality;
+  final int maxWidth;
+  final int maxHeight;
+  final String description;
 }
 
 class ImageDimensions {
-  final int width;
-  final int height;
 
   const ImageDimensions({required this.width, required this.height});
+  final int width;
+  final int height;
 }

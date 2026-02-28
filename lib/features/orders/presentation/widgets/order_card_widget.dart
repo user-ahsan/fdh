@@ -1,32 +1,30 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../../../../shared/services/core/settings_service.dart';
-import '../../../../shared/services/core/detailed_logger.dart';
-import '../../../../shared/services/validation/validation_service.dart';
 import '../../../../shared/constants/ui_constants.dart';
-import '../../../../shared/providers/providers.dart';
 import '../../../../shared/models/order_detail.dart';
+import '../../../../shared/providers/providers.dart';
+import '../../../../shared/services/core/detailed_logger.dart';
+import '../../../../shared/services/core/settings_service.dart';
+import '../../../../shared/services/platform/communication_service.dart';
+import '../../../../shared/services/validation/validation_service.dart';
+import '../../../printing/domain/printers/job_sheet_printer.dart';
+import '../../../printing/domain/printers/pdf_printer.dart';
+import '../../../printing/presentation/editable_print_preview_screen.dart';
 import '../../data/db/app_database.dart' as app_db;
 import '../screens/orders/order_detail_screen.dart';
-import '../../../printing/presentation/editable_print_preview_screen.dart';
-import '../../../printing/domain/printers/pdf_printer.dart';
-import '../../../printing/domain/printers/job_sheet_printer.dart';
 
 class OrderCardWidget extends ConsumerWidget {
+
+  const OrderCardWidget({
+    required this.order, super.key,
+    this.onTap,
+    this.onCustomNavigation,
+    this.isCurrentTabActive = true,
+  });
   final app_db.Order order;
   final VoidCallback? onTap;
   final VoidCallback? onCustomNavigation;
   final bool isCurrentTabActive;
-
-  const OrderCardWidget({
-    Key? key,
-    required this.order,
-    this.onTap,
-    this.onCustomNavigation,
-    this.isCurrentTabActive = true,
-  }) : super(key: key);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,7 +48,7 @@ class OrderCardWidget extends ConsumerWidget {
             );
             return false;
           }
-          return await _showCompleteConfirmation(context, ref);
+          return _showCompleteConfirmation(context, ref);
         } else if (direction == DismissDirection.endToStart) {
           // Swipe left - View order
           _navigateToOrderDetail(context);
@@ -59,7 +57,7 @@ class OrderCardWidget extends ConsumerWidget {
         return false;
       },
       background: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
+        margin: const EdgeInsets.symmetric(vertical: 4),
         decoration: BoxDecoration(
           color: Colors.green,
           borderRadius: UIConstants.cardBorderRadius,
@@ -83,7 +81,7 @@ class OrderCardWidget extends ConsumerWidget {
         ),
       ),
       secondaryBackground: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
+        margin: const EdgeInsets.symmetric(vertical: 4),
         decoration: BoxDecoration(
           color: Colors.blue,
           borderRadius: UIConstants.cardBorderRadius,
@@ -107,7 +105,7 @@ class OrderCardWidget extends ConsumerWidget {
         ),
       ),
       child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
+        margin: const EdgeInsets.symmetric(vertical: 4),
         elevation: UIConstants.elevationSm,
         shape: RoundedRectangleBorder(
           borderRadius: UIConstants.cardBorderRadius,
@@ -177,8 +175,7 @@ class OrderCardWidget extends ConsumerWidget {
   ) async {
     final result = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
+      builder: (context) => AlertDialog(
           title: const Text('Mark Order Complete'),
           content: Text(
             'Mark order ${order.orderNumber} for ${order.customerName} as complete?',
@@ -197,11 +194,10 @@ class OrderCardWidget extends ConsumerWidget {
               child: const Text('Complete'),
             ),
           ],
-        );
-      },
+        ),
     );
 
-    if (result == true) {
+    if (result ?? false) {
       try {
         final ordersDao = ref.read(ordersDaoProvider);
         await ordersDao.markOrderComplete(order.id);
@@ -250,7 +246,7 @@ class OrderCardWidget extends ConsumerWidget {
             decoration: BoxDecoration(
               color: Colors.orange,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.orange.shade700, width: 1),
+              border: Border.all(color: Colors.orange.shade700),
             ),
             child: Text(
               isActive ? 'Active' : 'Completed',
@@ -272,7 +268,6 @@ class OrderCardWidget extends ConsumerWidget {
                 color: isOverdue
                     ? UIConstants.statusOverdue.withOpacity(0.8)
                     : Colors.blue.shade700,
-                width: 1,
               ),
             ),
             child: Text(
@@ -290,7 +285,7 @@ class OrderCardWidget extends ConsumerWidget {
             decoration: BoxDecoration(
               color: Colors.green,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.green.shade700, width: 1),
+              border: Border.all(color: Colors.green.shade700),
             ),
             child: const Text(
               'Completed',
@@ -368,7 +363,7 @@ class OrderCardWidget extends ConsumerWidget {
         Text(
           isOverdue
               ? 'Overdue'
-              : 'Due in ${daysUntilDelivery} ${daysUntilDelivery == 1 ? 'day' : 'days'}',
+              : 'Due in $daysUntilDelivery ${daysUntilDelivery == 1 ? 'day' : 'days'}',
           style: TextStyle(
             fontSize: 12,
             color: isOverdue
@@ -548,8 +543,7 @@ class OrderCardWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildNotesSection(BuildContext context) {
-    return Container(
+  Widget _buildNotesSection(BuildContext context) => Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.3),
@@ -574,10 +568,8 @@ class OrderCardWidget extends ConsumerWidget {
         ],
       ),
     );
-  }
 
-  Widget _buildPrintActions(BuildContext context, WidgetRef ref) {
-    return Row(
+  Widget _buildPrintActions(BuildContext context, WidgetRef ref) => Row(
       children: [
         Expanded(
           child: ElevatedButton.icon(
@@ -608,26 +600,18 @@ class OrderCardWidget extends ConsumerWidget {
         ),
       ],
     );
-  }
 
   Future<void> _handleCall(BuildContext context) async {
     FocusScope.of(context).unfocus();
-    final formattedPhone = ValidationService.formatPhoneNumberForDisplay(
-      order.phone,
-    );
-    final Uri phoneUri = Uri(scheme: 'tel', path: formattedPhone);
     try {
-      if (await canLaunchUrl(phoneUri)) {
-        await launchUrl(phoneUri);
-      } else {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Cannot make phone calls on this device'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
+      final success = await CommunicationService.makePhoneCall(order.phone);
+      if (!success && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Cannot make phone calls on this device'),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     } catch (e) {
       if (context.mounted) {
@@ -643,32 +627,8 @@ class OrderCardWidget extends ConsumerWidget {
 
   Future<void> _handleWhatsApp(BuildContext context) async {
     FocusScope.of(context).unfocus();
-    final phoneNumber = order.phone.replaceAll(RegExp(r'\D'), '');
-
-    final whatsappUri = Uri.parse('whatsapp://send?phone=$phoneNumber');
-    final whatsappBusinessUri = Uri.parse(
-      'whatsapp://send?phone=$phoneNumber&type=phone_number&app_absent=0',
-    );
-    final webWhatsappUri = Uri.parse('https://wa.me/$phoneNumber');
-
     try {
-      if (await canLaunchUrl(whatsappUri)) {
-        await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
-        return;
-      }
-
-      if (await canLaunchUrl(whatsappBusinessUri)) {
-        await launchUrl(
-          whatsappBusinessUri,
-          mode: LaunchMode.externalApplication,
-        );
-        return;
-      }
-
-      // If WhatsApp is not installed, automatically use web version
-      if (context.mounted) {
-        await launchUrl(webWhatsappUri, mode: LaunchMode.platformDefault);
-      }
+      await CommunicationService.openWhatsApp(order.phone);
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -721,7 +681,7 @@ class OrderCardWidget extends ConsumerWidget {
       }
 
       final garmentDetails = orderWithGarments.garments
-          .map((g) => GarmentDetail.fromModelGarment(g))
+          .map(GarmentDetail.fromModelGarment)
           .toList();
       final orderMeasurements = ref
           .read(ordersDaoProvider)

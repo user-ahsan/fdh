@@ -1,13 +1,16 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
-import 'package:workmanager/workmanager.dart';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:workmanager/workmanager.dart';
+
+import '../../../../shared/config/supabase_config.dart';
+import '../../../../shared/services/core/error_handling_service.dart';
 import '../../orders/data/db/app_database.dart';
 import 'sync_service.dart';
-import '../../../../shared/services/core/error_handling_service.dart';
 
 class BackgroundSyncService {
   static const String _lastSyncKey = 'last_background_sync';
@@ -64,22 +67,34 @@ class BackgroundSyncService {
       // Cancel any existing tasks first
       await Workmanager().cancelAll();
 
-      // Register the periodic task with improved constraints
       await Workmanager().registerPeriodicTask(
-        'syncOrders',
-        'syncOrders',
+        'syncOrders_lightweight',
+        'syncOrders_lightweight',
         frequency: _syncInterval,
         constraints: Constraints(
-          networkType: NetworkType.connected,
-          requiresBatteryNotLow: true,
-          requiresCharging: false, // Allow sync even when not charging
-          requiresDeviceIdle: false, // Allow sync when device is in use
+          networkType: NetworkType.connected, // any connection
+          requiresBatteryNotLow: false,
+          requiresCharging: false,
+          requiresDeviceIdle: false,
         ),
         backoffPolicy: BackoffPolicy.exponential,
         backoffPolicyDelay: const Duration(minutes: 1),
-        initialDelay: const Duration(
-          minutes: 5,
-        ), // Increased delay to avoid startup conflicts
+        initialDelay: const Duration(minutes: 5),
+      );
+
+      await Workmanager().registerPeriodicTask(
+        'syncOrders_heavy',
+        'syncOrders_heavy',
+        frequency: _syncInterval,
+        constraints: Constraints(
+          networkType: NetworkType.unmetered, // Wi-Fi only
+          requiresBatteryNotLow: true, // Needs battery
+          requiresCharging: false,
+          requiresDeviceIdle: false,
+        ),
+        backoffPolicy: BackoffPolicy.exponential,
+        backoffPolicyDelay: const Duration(minutes: 1),
+        initialDelay: const Duration(minutes: 5),
       );
 
       print(
@@ -97,10 +112,8 @@ class BackgroundSyncService {
         '[BackgroundSyncService] WorkManager one-off task registered for immediate sync',
       );
 
-      ErrorHandlingService.handleError(
-        'WorkManager initialized successfully',
-        type: ErrorType.application,
-        context: 'BackgroundSyncService.initialize',
+      print(
+        '[BackgroundSyncService] WorkManager initialized successfully',
       );
 
       // Mark as initialized
@@ -111,7 +124,6 @@ class BackgroundSyncService {
       ErrorHandlingService.handleError(
         'WorkManager initialization failed: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'BackgroundSyncService.initialize',
       );
       // Fallback to connectivity-triggered sync
@@ -129,28 +141,26 @@ class BackgroundSyncService {
         print('[BackgroundSyncService] Background sync disabled, skipping');
         ErrorHandlingService.handleError(
           'Background sync disabled, skipping',
-          type: ErrorType.application,
           context: 'BackgroundSyncService.startBackgroundSync',
         );
         return;
       }
 
-      // Only use Workmanager on mobile platforms
+      // Try direct sync instantly for Instagram-like responsiveness
+      // We do this concurrently so it doesn't block, giving us instant results if app is active
+      Future.microtask(performBackgroundSync);
+
+      // Only use Workmanager on mobile platforms as a backup
       if (kIsWeb ||
           defaultTargetPlatform == TargetPlatform.windows ||
           defaultTargetPlatform == TargetPlatform.macOS ||
           defaultTargetPlatform == TargetPlatform.linux) {
-        // For desktop/web, just perform sync directly
-        print(
-          '[BackgroundSyncService] Desktop/web platform, performing direct sync',
-        );
-        await performBackgroundSync();
         return;
       }
 
       // Mobile platforms: check if WorkManager is available and working
       try {
-        // Try to trigger immediate sync via WorkManager
+        // Try to trigger immediate sync via WorkManager in case the app is about to die
         await Workmanager().registerOneOffTask(
           'immediateSync_${DateTime.now().millisecondsSinceEpoch}',
           'immediateSync',
@@ -161,10 +171,8 @@ class BackgroundSyncService {
         );
       } catch (workManagerError) {
         print(
-          '[BackgroundSyncService] WorkManager not available, falling back to direct sync: $workManagerError',
+          '[BackgroundSyncService] WorkManager not available for backup sync: $workManagerError',
         );
-        // Fallback to direct sync if WorkManager fails
-        await performBackgroundSync();
       }
     } catch (e) {
       print('[BackgroundSyncService] Background sync start failed: $e');
@@ -174,8 +182,6 @@ class BackgroundSyncService {
         type: ErrorType.sync,
         context: 'BackgroundSyncService.startBackgroundSync',
       );
-      // Always attempt direct sync as fallback
-      await performBackgroundSync();
     }
   }
 
@@ -208,7 +214,6 @@ class BackgroundSyncService {
         ErrorHandlingService.handleError(
           'Workmanager cancel failed: $e',
           exception: e,
-          type: ErrorType.application,
           context: 'BackgroundSyncService.stopBackgroundSync',
         );
       }
@@ -223,7 +228,6 @@ class BackgroundSyncService {
       ErrorHandlingService.handleError(
         'Background sync stop failed: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'BackgroundSyncService.stopBackgroundSync',
       );
     }
@@ -292,23 +296,18 @@ class BackgroundSyncService {
       print('[BackgroundSyncService] Sync already in progress, skipping');
       return;
     }
-
-    // Debounce - don't sync if last attempt was less than 15 seconds ago
-    final now = DateTime.now();
-    if (_lastSyncAttempt != null &&
-        now.difference(_lastSyncAttempt!) < const Duration(seconds: 15)) {
-      print(
-        '[BackgroundSyncService] Sync debounced, too soon since last attempt',
-      );
-      return;
-    }
-
     _syncInProgress = true;
-    _lastSyncAttempt = now;
+    _lastSyncAttempt = DateTime.now();
 
     try {
       // Check if background sync is enabled
       if (!await isBackgroundSyncEnabled()) return;
+
+      // Check if we're still in startup phase
+      if (_isStartupPhase) {
+        print('[BackgroundSyncService] Startup phase active, skipping sync');
+        return;
+      }
 
       // Check if sync is needed
       if (!await isSyncNeeded()) return;
@@ -335,15 +334,17 @@ class BackgroundSyncService {
       // Perform actual sync
       await AppDatabase.ensureInitialized();
       final database = AppDatabase.instance;
-      final ordersDao = database.ordersDao;
-      final syncService = SyncService(ordersDao, Supabase.instance.client);
+      final engine = SyncEngine(database: database, client: Supabase.instance.client);
 
-      await syncService.syncPendingOrders();
+      await engine.syncAll(syncAttachments: heavy);
+      if (heavy) {
+        final syncService = SyncService(database.ordersDao, Supabase.instance.client);
+        await syncService.uploadPendingAttachments();
+      }
       await setLastSyncTime(DateTime.now());
 
       ErrorHandlingService.handleError(
         'Background sync completed successfully',
-        type: ErrorType.application,
         context: 'BackgroundSyncService.performBackgroundSync',
       );
     } catch (e) {
@@ -368,7 +369,7 @@ void callbackDispatcher() {
       print('[BackgroundSyncService] Executing background task: $task');
 
       // Check if Supabase is already initialized before attempting initialization
-      bool supabaseInitialized = false;
+      var supabaseInitialized = false;
       try {
         // Try to access Supabase instance - if it doesn't throw, it's initialized
         final _ = Supabase.instance.client;
@@ -382,9 +383,8 @@ void callbackDispatcher() {
       if (!supabaseInitialized) {
         try {
           await Supabase.initialize(
-            url: 'https://wvyufvouxqhmzaakvaca.supabase.co',
-            anonKey:
-                'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind2eXVmdm91eHFobXphYWt2YWNhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc5MjI5NDUsImV4cCI6MjA3MzQ5ODk0NX0.yQ15Eb1L-xy6lSLQbIfLhzDLn1xFwIvjshyR7mpNCio',
+            url: SupabaseConfig.url,
+            anonKey: SupabaseConfig.anonKey,
           );
           print(
             '[BackgroundSyncService] Supabase initialized in background isolate',
@@ -399,9 +399,13 @@ void callbackDispatcher() {
       await ErrorHandlingService.initialize();
 
       switch (task) {
-        case 'syncOrders':
-          print('[BackgroundSyncService] Executing periodic sync');
-          await BackgroundSyncService.performBackgroundSync();
+        case 'syncOrders_lightweight':
+          print('[BackgroundSyncService] Executing lightweight periodic sync');
+          await BackgroundSyncService.performBackgroundSync(heavy: false);
+          break;
+        case 'syncOrders_heavy':
+          print('[BackgroundSyncService] Executing heavy periodic sync');
+          await BackgroundSyncService.performBackgroundSync(heavy: true);
           break;
         case 'immediateSync':
           print('[BackgroundSyncService] Executing immediate sync');
@@ -456,14 +460,14 @@ class ConnectivityManager {
   _connectivitySubscription;
   static Timer? _debounceTimer;
   static ConnectivityResult? _lastResult;
-  static const Duration _debounceDelay = Duration(seconds: 5);
+  static const Duration _debounceDelay = Duration(seconds: 1);
 
   // Initialize connectivity monitoring
   static void initialize() {
     try {
       final stream = Connectivity().onConnectivityChanged;
       _connectivitySubscription = stream.listen(
-        (List<ConnectivityResult> results) async {
+        (results) async {
           // Use the first result as the primary connectivity status
           final result = results.isNotEmpty
               ? results.first

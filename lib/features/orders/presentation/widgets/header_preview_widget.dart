@@ -4,25 +4,21 @@ import '../../../../shared/models/header_template.dart';
 import '../../../../shared/services/core/settings_service.dart';
 
 class HeaderPreviewWidget extends StatelessWidget {
+
+  const HeaderPreviewWidget({
+    required this.cells, required this.paperWidthMm, required this.headerHeightMm, super.key,
+  });
   final List<HeaderCell> cells;
   final double paperWidthMm;
   final double headerHeightMm;
 
-  const HeaderPreviewWidget({
-    super.key,
-    required this.cells,
-    required this.paperWidthMm,
-    required this.headerHeightMm,
-  });
-
-  static const double _mmToPixelRatio = 3.0;
+  static const double _mmToPixelRatio = 3;
 
   double get _canvasWidthPx => paperWidthMm * _mmToPixelRatio;
   double get _canvasHeightPx => headerHeightMm * _mmToPixelRatio;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
+  Widget build(BuildContext context) => Center(
       child: SingleChildScrollView(
         child: Container(
           width: _canvasWidthPx,
@@ -39,12 +35,11 @@ class HeaderPreviewWidget extends StatelessWidget {
             ],
           ),
           child: Stack(
-            children: cells.map((cell) => _buildCell(cell)).toList(),
+            children: cells.map(_buildCell).toList(),
           ),
         ),
       ),
     );
-  }
 
   Widget _buildCell(HeaderCell cell) {
     final leftPx = cell.x * _mmToPixelRatio;
@@ -193,8 +188,7 @@ class HeaderPreviewWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildTextContent(HeaderCell cell) {
-    return Align(
+  Widget _buildTextContent(HeaderCell cell) => Align(
       alignment: _getAlignment(cell.textAlign),
       child: Text(
         cell.content ?? '',
@@ -211,7 +205,6 @@ class HeaderPreviewWidget extends StatelessWidget {
         maxLines: 3,
       ),
     );
-  }
 
   String _getBusinessFieldValue(String? fieldKey) {
     if (fieldKey == null) return '';

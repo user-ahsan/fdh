@@ -4,8 +4,8 @@ import '../core/error_handling_service.dart';
 import '../core/performance_logger.dart';
 
 class ImageHeaderAnalyzer {
-  static const double recommendedWidthMm = 148.0; // A5 width
-  static const double recommendedHeightMm = 40.0; // Optimal header height
+  static const double recommendedWidthMm = 148; // A5 width
+  static const double recommendedHeightMm = 40; // Optimal header height
   static const double mmToPx = 11.811; // at 300 DPI
   static const int recommendedWidthPx = 1748; // 148mm at 300 DPI
   static const int recommendedHeightPx = 472; // 40mm at 300 DPI
@@ -216,14 +216,6 @@ class ImageHeaderAnalyzer {
 enum ImageQuality { excellent, good, acceptable, poor }
 
 class ImageAnalysisResult {
-  final int widthPx;
-  final int heightPx;
-  final double widthMm;
-  final double heightMm;
-  final double aspectRatio;
-  final int fileSizeKb;
-  final ImageQuality quality;
-  final List<String> recommendations;
 
   ImageAnalysisResult({
     required this.widthPx,
@@ -235,6 +227,14 @@ class ImageAnalysisResult {
     required this.quality,
     required this.recommendations,
   });
+  final int widthPx;
+  final int heightPx;
+  final double widthMm;
+  final double heightMm;
+  final double aspectRatio;
+  final int fileSizeKb;
+  final ImageQuality quality;
+  final List<String> recommendations;
 
   String get qualityDescription {
     switch (quality) {
@@ -249,7 +249,5 @@ class ImageAnalysisResult {
     }
   }
 
-  String get summaryText {
-    return '${widthPx}x${heightPx}px (${widthMm.toStringAsFixed(1)}x${heightMm.toStringAsFixed(1)}mm) • ${fileSizeKb}KB • ${qualityDescription}';
-  }
+  String get summaryText => '${widthPx}x${heightPx}px (${widthMm.toStringAsFixed(1)}x${heightMm.toStringAsFixed(1)}mm) • ${fileSizeKb}KB • $qualityDescription';
 }

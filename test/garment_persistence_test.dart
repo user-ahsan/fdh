@@ -1,17 +1,17 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:fdh/shared/models/order.dart';
 import 'package:fdh/shared/models/garment_type.dart';
+import 'package:fdh/shared/models/order.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('Garment Persistence Tests', () {
     test('Garment with typeId should serialize and deserialize correctly', () {
       // Create a garment with typeId
-      final originalGarment = Garment(
+      const originalGarment = Garment(
         id: 'test_garment_1',
         orderId: 'test_order_1', 
         typeId: 'sherwani', // Use hardcoded garment type ID
         quantity: 3,
-        rate: 1500.0,
+        rate: 1500,
         notes: 'Test notes',
       );
 
@@ -98,19 +98,18 @@ void main() {
 
     test('Order with garments should serialize and deserialize correctly', () {
       final garments = [
-        Garment(
+        const Garment(
           id: 'garment_1',
           orderId: 'order_1',
           typeId: 'sherwani',
           quantity: 2,
-          rate: 1500.0,
+          rate: 1500,
         ),
-        Garment(
+        const Garment(
           id: 'garment_2', 
           orderId: 'order_1',
           typeId: 'waistcoat',
-          quantity: 1,
-          rate: 800.0,
+          rate: 800,
         ),
       ];
 
@@ -120,7 +119,7 @@ void main() {
         customerName: 'Test Customer',
         phone: '1234567890',
         orderReceivedAt: DateTime.now(),
-        deliveryDate: DateTime.now().add(Duration(days: 7)),
+        deliveryDate: DateTime.now().add(const Duration(days: 7)),
         garments: garments,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),

@@ -5,8 +5,7 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-QueryExecutor openConnectionImpl() {
-  return LazyDatabase(() async {
+QueryExecutor openConnectionImpl() => LazyDatabase(() async {
     try {
       final dbFolder = await getApplicationDocumentsDirectory();
       final file = File(p.join(dbFolder.path, 'fdh_database.db'));
@@ -45,4 +44,3 @@ QueryExecutor openConnectionImpl() {
       return NativeDatabase.memory();
     }
   });
-}

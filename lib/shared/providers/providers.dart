@@ -1,42 +1,40 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'dart:async';
-import 'package:flutter/widgets.dart';
+
 import '../../features/orders/data/db/app_database.dart' as app_db;
 import '../../features/orders/data/db/orders_dao.dart';
-import '../services/auth/auth_service.dart';
-import '../../features/sync/data/sync_service.dart';
-import '../services/core/sync_engine.dart';
-// import '../services/print_service.dart'; // Temporarily disabled
-import '../services/orders/order_service.dart';
 import '../../features/orders/data/export/export_import_service.dart';
-import '../services/media/image_attachment_service.dart';
+import '../../features/printing/domain/printers/pdf_printer.dart';
+import '../../features/printing/domain/printers/printer_interface.dart';
 import '../../features/sync/data/background_sync_service.dart';
+import '../../features/sync/data/sync_service.dart';
+import '../../features/sync/data/sync_status_service.dart';
+import '../models/garment_type.dart';
+import '../models/order.dart' as models;
+// Removed: PrioritySyncService and NetworkCostManager providers (unused dead infrastructure)
+import '../repositories/order_repository.dart';
+import '../services/auth/auth_service.dart';
 import '../services/core/connectivity_service.dart';
 import '../services/core/error_handling_service.dart';
 import '../services/core/settings_service.dart';
-import '../models/garment_type.dart';
-import '../models/order.dart' as models;
-import '../services/orders/order_numbering_service.dart';
-import '../../features/sync/data/sync_status_service.dart';
-import '../../features/printing/domain/printers/pdf_printer.dart';
-import '../../features/printing/domain/printers/printer_interface.dart';
-import '../services/notifications/reminder_notification_service.dart';
-import '../services/realtime/realtime_sync_service.dart';
 import '../services/core/sync_coordinator.dart';
-import '../services/network/adaptive_sync_service.dart';
+import '../services/core/sync_engine.dart';
 import '../services/database/database_integrity_service.dart';
-import '../services/sync/sync_error_recovery.dart';
-import '../services/sync/priority_sync_service.dart';
-import '../services/network/network_cost_manager.dart';
-import '../repositories/order_repository.dart';
+import '../services/media/image_attachment_service.dart';
+import '../services/notifications/reminder_notification_service.dart';
+import '../services/orders/order_numbering_service.dart';
+// import '../services/print_service.dart'; // Temporarily disabled
+import '../services/orders/order_service.dart';
+import '../services/realtime/realtime_sync_service.dart';
 
 export 'corruption_notifier.dart';
 
 bool _ordersListsEqual(List<app_db.Order> a, List<app_db.Order> b) {
   if (a.length != b.length) return false;
-  for (int i = 0; i < a.length; i++) {
+  for (var i = 0; i < a.length; i++) {
     if (a[i].id != b[i].id ||
         a[i].updatedAt != b[i].updatedAt ||
         a[i].status != b[i].status) {
@@ -48,21 +46,19 @@ bool _ordersListsEqual(List<app_db.Order> a, List<app_db.Order> b) {
 
 // Filter class for order history
 class OrderHistoryFilters {
+
+  const OrderHistoryFilters({
+    required this.query,
+    required this.status,
+    required this.sortBy, required this.sortOrder, this.startDate,
+    this.endDate,
+  });
   final String query;
   final String status;
   final DateTime? startDate;
   final DateTime? endDate;
   final String sortBy;
   final String sortOrder;
-
-  const OrderHistoryFilters({
-    required this.query,
-    required this.status,
-    this.startDate,
-    this.endDate,
-    required this.sortBy,
-    required this.sortOrder,
-  });
 
   @override
   bool operator ==(Object other) {
@@ -77,19 +73,11 @@ class OrderHistoryFilters {
   }
 
   @override
-  int get hashCode {
-    return Object.hash(query, status, startDate, endDate, sortBy, sortOrder);
-  }
+  int get hashCode => Object.hash(query, status, startDate, endDate, sortBy, sortOrder);
 }
 
 // Database providers
-final databaseProvider = Provider<app_db.AppDatabase>((ref) {
-  return app_db.AppDatabase.instance;
-});
-
-final appDatabaseProvider = Provider<app_db.AppDatabase>((ref) {
-  return app_db.AppDatabase.instance;
-});
+final databaseProvider = Provider<app_db.AppDatabase>((ref) => app_db.AppDatabase.instance);
 
 // Database initialization provider to ensure DB is ready
 final databaseInitializedProvider = FutureProvider<bool>((ref) async {
@@ -114,9 +102,7 @@ final orderRepositoryProvider = Provider<OrderRepository>((ref) {
 });
 
 // Supabase client provider
-final supabaseClientProvider = Provider<SupabaseClient>((ref) {
-  return Supabase.instance.client;
-});
+final supabaseClientProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
 
 // Service providers
 final authServiceProvider = Provider<AuthService>((ref) {
@@ -214,52 +200,35 @@ final garmentsForOrderProvider = FutureProvider.autoDispose
     });
 
 // Background sync providers
-final backgroundSyncEnabledProvider = FutureProvider<bool>((ref) async {
-  return await BackgroundSyncService.isBackgroundSyncEnabled();
-});
+final backgroundSyncEnabledProvider = FutureProvider<bool>((ref) async => BackgroundSyncService.isBackgroundSyncEnabled());
 
-final lastBackgroundSyncProvider = FutureProvider<DateTime?>((ref) async {
-  return await BackgroundSyncService.getLastSyncTime();
-});
+final lastBackgroundSyncProvider = FutureProvider<DateTime?>((ref) async => BackgroundSyncService.getLastSyncTime());
 
-final syncNeededProvider = FutureProvider<bool>((ref) async {
-  return await BackgroundSyncService.isSyncNeeded();
-});
+final syncNeededProvider = FutureProvider<bool>((ref) async => BackgroundSyncService.isSyncNeeded());
 
-// Connectivity providers
-final connectivityStatusProvider = Provider<bool>((ref) {
-  return ConnectivityService.isConnected;
+// Connectivity providers — reactive via stream
+final connectivityStatusProvider = StreamProvider<bool>((ref) {
+  // Seed with the current value, then listen for changes
+  return ConnectivityService.connectionStream;
 });
 
 final connectionQualityProvider = FutureProvider<ConnectionQuality>((
   ref,
-) async {
-  return await ConnectivityService.getConnectionQuality();
-});
+) async => ConnectivityService.getConnectionQuality());
 
-final connectionDurationProvider = Provider<Duration?>((ref) {
-  return ConnectivityService.connectionDuration;
-});
+final connectionDurationProvider = Provider<Duration?>((ref) => ConnectivityService.connectionDuration);
 
 // Error handling providers
-final errorLogsProvider = Provider<List<AppError>>((ref) {
-  return ErrorHandlingService.getErrorLogs();
-});
+final errorLogsProvider = Provider<List<AppError>>((ref) => ErrorHandlingService.getErrorLogs());
 
-final recentErrorsProvider = Provider.family<List<AppError>, int>((ref, limit) {
-  return ErrorHandlingService.getRecentErrors(limit: limit);
-});
+final recentErrorsProvider = Provider.family<List<AppError>, int>((ref, limit) => ErrorHandlingService.getRecentErrors(limit: limit));
 
 final errorsByTypeProvider = Provider.family<List<AppError>, ErrorType>((
   ref,
   type,
-) {
-  return ErrorHandlingService.getErrorsByType(type);
-});
+) => ErrorHandlingService.getErrorsByType(type));
 
-final errorStreamProvider = StreamProvider<AppError>((ref) {
-  return ErrorHandlingService.errorStream;
-});
+final errorStreamProvider = StreamProvider<AppError>((ref) => ErrorHandlingService.errorStream);
 
 // Auth state providers
 final authStateProvider = StreamProvider<AuthState>((ref) {
@@ -283,7 +252,7 @@ final isAuthenticatedProvider = Provider<bool>((ref) {
 
 // Order data providers with distinct to prevent duplicate emissions and throttling
 final activeOrdersStreamProvider =
-    StreamProvider.autoDispose<List<app_db.Order>>((ref) async* {
+    StreamProvider<List<app_db.Order>>((ref) async* {
       try {
         final dbInitialized = await ref.watch(
           databaseInitializedProvider.future,
@@ -321,7 +290,7 @@ final activeOrdersStreamProvider =
     });
 
 final completedOrdersStreamProvider =
-    StreamProvider.autoDispose<List<app_db.Order>>((ref) async* {
+    StreamProvider<List<app_db.Order>>((ref) async* {
       try {
         final dbInitialized = await ref.watch(
           databaseInitializedProvider.future,
@@ -358,7 +327,7 @@ final completedOrdersStreamProvider =
       }
     });
 
-final allOrdersStreamProvider = StreamProvider.autoDispose<List<app_db.Order>>((
+final allOrdersStreamProvider = StreamProvider<List<app_db.Order>>((
   ref,
 ) async* {
   try {
@@ -402,7 +371,7 @@ final orderByIdProvider = FutureProvider.autoDispose
       });
 
       final ordersDao = ref.read(ordersDaoProvider);
-      return await ordersDao.getOrderByIdWithGarments(orderId);
+      return ordersDao.getOrderByIdWithGarments(orderId);
     });
 
 // Statistics providers
@@ -441,7 +410,8 @@ final syncStatusServiceProvider = Provider<SyncStatusService>((ref) {
 // Database sync status provider - check once on demand, no continuous polling
 final databaseSyncStatusProvider = FutureProvider<String>((ref) async {
   final syncStatusService = ref.read(syncStatusServiceProvider);
-  final connectivity = ref.watch(connectivityStatusProvider);
+  final connectivityAsync = ref.watch(connectivityStatusProvider);
+  final connectivity = connectivityAsync.valueOrNull ?? true;
 
   if (!connectivity) {
     return 'error';
@@ -473,7 +443,7 @@ final filteredOrdersProvider =
       filters,
     ) async {
       final ordersDao = ref.read(ordersDaoProvider);
-      return await ordersDao.searchOrdersWithFilters(
+      return ordersDao.searchOrdersWithFilters(
         query: filters.query.isEmpty ? null : filters.query,
         status: filters.status == 'all' ? null : filters.status,
         startDate: filters.startDate,
@@ -486,9 +456,7 @@ final filteredOrdersProvider =
 // Removed: Garment type sync providers not needed for built-in types only
 
 // Garment types provider (built-in types only)
-final garmentTypesProvider = Provider<List<GarmentType>>((ref) {
-  return GarmentType.values;
-});
+final garmentTypesProvider = Provider<List<GarmentType>>((ref) => GarmentType.values);
 
 // Theme providers
 final themeModeProvider = StateProvider<String>(
@@ -511,7 +479,7 @@ final themeProvider = Provider<ThemeData>((ref) {
       );
 
   // Determine effective theme mode
-  String effectiveThemeMode = themeMode;
+  var effectiveThemeMode = themeMode;
   if (timeBasedTheme) {
     // Tick every minute to re-evaluate time-based theme
     ref.watch(timeTickerProvider);
@@ -570,10 +538,7 @@ final platformBrightnessProvider = StreamProvider<Brightness>((ref) async* {
   }
 
   dispatcher.onPlatformBrightnessChanged = listener;
-  ref.onDispose(() {
-    controller.close();
-    // Do not clear the global listener to avoid clobbering others
-  });
+  ref.onDispose(controller.close);
   yield* controller.stream;
 });
 
@@ -587,16 +552,13 @@ final timeTickerProvider = StreamProvider<DateTime>((ref) async* {
   );
 });
 
-final darkThemeProvider = Provider<ThemeData>((ref) {
-  return _darkTheme;
-});
+final darkThemeProvider = Provider<ThemeData>((ref) => _darkTheme);
 
 // Light theme
 final _lightTheme = ThemeData(
   useMaterial3: true,
   colorScheme: ColorScheme.fromSeed(
     seedColor: const Color(0xFF1976D2), // Blue
-    brightness: Brightness.light,
   ),
   appBarTheme: const AppBarTheme(centerTitle: true, elevation: 2),
   cardTheme: CardThemeData(
@@ -644,15 +606,11 @@ final _darkTheme = ThemeData(
 );
 
 // PDF Printer Provider
-final pdfPrinterProvider = Provider<PrinterInterface>((ref) {
-  return PdfPrinter();
-});
+final pdfPrinterProvider = Provider<PrinterInterface>((ref) => PdfPrinter());
 
 // Notification service provider
 final reminderNotificationServiceProvider =
-    Provider<ReminderNotificationService>((ref) {
-      return ReminderNotificationService();
-    });
+    Provider<ReminderNotificationService>((ref) => ReminderNotificationService());
 
 // Realtime sync service provider
 final realtimeSyncServiceProvider = Provider<RealtimeSyncService>((ref) {
@@ -662,41 +620,16 @@ final realtimeSyncServiceProvider = Provider<RealtimeSyncService>((ref) {
 });
 
 // Sync coordinator provider
-final syncCoordinatorProvider = Provider<SyncCoordinator>((ref) {
-  return SyncCoordinator();
-});
+final syncCoordinatorProvider = Provider<SyncCoordinator>((ref) => SyncCoordinator());
 
-// Adaptive sync service provider
-final adaptiveSyncServiceProvider = Provider<AdaptiveSyncService>((ref) {
-  final syncService = ref.read(syncServiceProvider);
-  final ordersDao = ref.read(ordersDaoProvider);
-  return AdaptiveSyncService(syncService, ordersDao);
-});
+// Removed: adaptiveSyncServiceProvider, prioritySyncServiceProvider, networkCostManagerProvider, syncErrorRecoveryProvider
+// These were dead infrastructure — providers declared but never used by any code.
+// If adaptive or priority sync is needed in the future, re-add and wire into the sync pipeline.
 
-// Database integrity service provider
+// Database integrity service provider (used in main.dart for daily integrity checks)
 final databaseIntegrityServiceProvider = Provider<DatabaseIntegrityService>((
   ref,
 ) {
   final database = ref.read(databaseProvider);
   return DatabaseIntegrityService(database);
-});
-
-// Sync error recovery provider
-final syncErrorRecoveryProvider = Provider<SyncErrorRecovery>((ref) {
-  final syncService = ref.read(syncServiceProvider);
-  final authService = ref.read(authServiceProvider);
-  final ordersDao = ref.read(ordersDaoProvider);
-  return SyncErrorRecovery(syncService, authService, ordersDao);
-});
-
-// Priority sync service provider
-final prioritySyncServiceProvider = Provider<PrioritySyncService>((ref) {
-  final ordersDao = ref.read(ordersDaoProvider);
-  final syncService = ref.read(syncServiceProvider);
-  return PrioritySyncService(ordersDao, syncService);
-});
-
-// Network cost manager provider
-final networkCostManagerProvider = Provider<NetworkCostManager>((ref) {
-  return NetworkCostManager();
 });

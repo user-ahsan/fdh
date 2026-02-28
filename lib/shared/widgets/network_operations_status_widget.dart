@@ -5,9 +5,9 @@ import '../models/network_quality.dart';
 import '../providers/network_operations_provider.dart';
 
 class NetworkOperationsStatusWidget extends ConsumerWidget {
-  final VoidCallback? onTap;
 
-  const NetworkOperationsStatusWidget({Key? key, this.onTap}) : super(key: key);
+  const NetworkOperationsStatusWidget({super.key, this.onTap});
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,8 +59,8 @@ class NetworkOperationsStatusWidget extends ConsumerWidget {
           ],
         );
       },
-      loading: () => IconButton(
-        icon: const Icon(Icons.cloud_sync, color: Colors.orange),
+      loading: () => const IconButton(
+        icon: Icon(Icons.cloud_sync, color: Colors.orange),
         onPressed: null,
         tooltip: 'Checking sync status...',
       ),
@@ -128,7 +128,7 @@ class NetworkOperationsStatusWidget extends ConsumerWidget {
 }
 
 class NetworkOperationsPanel extends ConsumerWidget {
-  const NetworkOperationsPanel({Key? key}) : super(key: key);
+  const NetworkOperationsPanel({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -143,8 +143,7 @@ class NetworkOperationsPanel extends ConsumerWidget {
       minChildSize: 0.3,
       maxChildSize: 0.9,
       expand: false,
-      builder: (context, scrollController) {
-        return Container(
+      builder: (context, scrollController) => DecoratedBox(
           decoration: BoxDecoration(
             color: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
@@ -241,7 +240,6 @@ class NetworkOperationsPanel extends ConsumerWidget {
                         return _OperationSection(
                           title: 'Pending Operations',
                           operations: operations,
-                          showProgress: false,
                         );
                       },
                       loading: () => const SizedBox.shrink(),
@@ -253,7 +251,6 @@ class NetworkOperationsPanel extends ConsumerWidget {
                         return _OperationSection(
                           title: 'Failed Operations',
                           operations: operations,
-                          showProgress: false,
                           showRetry: true,
                         );
                       },
@@ -266,13 +263,11 @@ class NetworkOperationsPanel extends ConsumerWidget {
               _buildActions(context, ref),
             ],
           ),
-        );
-      },
+        ),
     );
   }
 
-  Widget _buildActions(BuildContext context, WidgetRef ref) {
-    return Container(
+  Widget _buildActions(BuildContext context, WidgetRef ref) => Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
@@ -306,7 +301,6 @@ class NetworkOperationsPanel extends ConsumerWidget {
         ],
       ),
     );
-  }
 
   IconData _getQualityIcon(NetworkQuality quality) {
     switch (quality) {
@@ -338,19 +332,18 @@ class NetworkOperationsPanel extends ConsumerWidget {
 }
 
 class _StatChip extends StatelessWidget {
-  final String label;
-  final int count;
-  final Color color;
 
   const _StatChip({
     required this.label,
     required this.count,
     required this.color,
   });
+  final String label;
+  final int count;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
+  Widget build(BuildContext context) => Column(
       children: [
         Text(
           count.toString(),
@@ -363,14 +356,9 @@ class _StatChip extends StatelessWidget {
         Text(label, style: TextStyle(fontSize: 12, color: Colors.grey[600])),
       ],
     );
-  }
 }
 
 class _OperationSection extends ConsumerWidget {
-  final String title;
-  final List<NetworkOperation> operations;
-  final bool showProgress;
-  final bool showRetry;
 
   const _OperationSection({
     required this.title,
@@ -378,10 +366,13 @@ class _OperationSection extends ConsumerWidget {
     this.showProgress = false,
     this.showRetry = false,
   });
+  final String title;
+  final List<NetworkOperation> operations;
+  final bool showProgress;
+  final bool showRetry;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
+  Widget build(BuildContext context, WidgetRef ref) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -400,23 +391,21 @@ class _OperationSection extends ConsumerWidget {
         ),
       ],
     );
-  }
 }
 
 class _OperationTile extends ConsumerWidget {
-  final NetworkOperation operation;
-  final bool showProgress;
-  final bool showRetry;
 
   const _OperationTile({
     required this.operation,
     this.showProgress = false,
     this.showRetry = false,
   });
+  final NetworkOperation operation;
+  final bool showProgress;
+  final bool showRetry;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return ListTile(
+  Widget build(BuildContext context, WidgetRef ref) => ListTile(
       leading: Icon(
         _getOperationIcon(operation.operationType),
         color: _getStatusColor(operation.status),
@@ -449,7 +438,6 @@ class _OperationTile extends ConsumerWidget {
             )
           : null,
     );
-  }
 
   IconData _getOperationIcon(NetworkOperationType type) {
     switch (type) {

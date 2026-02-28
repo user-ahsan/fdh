@@ -1,21 +1,18 @@
 import 'package:drift/drift.dart';
-import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../../features/orders/data/db/orders_dao.dart';
+import 'package:uuid/uuid.dart';
+
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/notification_logs_dao.dart';
-import '../../models/order.dart' as models;
+import '../../../features/orders/data/db/orders_dao.dart';
 import '../../../features/sync/data/sync_service.dart';
-import 'order_numbering_service.dart';
+import '../../models/order.dart' as models;
 import '../core/detailed_logger.dart';
-import '../core/performance_logger.dart';
 import '../core/error_handling_service.dart';
+import '../core/performance_logger.dart';
+import 'order_numbering_service.dart';
 
 class OrderService {
-  final OrdersDao _ordersDao;
-  final SyncService _syncService;
-  final OrderNumberingService _orderNumberingService;
-  final NotificationLogsDao? _notificationLogsDao;
 
   OrderService(
     this._ordersDao,
@@ -23,12 +20,25 @@ class OrderService {
     this._orderNumberingService, {
     NotificationLogsDao? notificationLogsDao,
   }) : _notificationLogsDao = notificationLogsDao;
+  final OrdersDao _ordersDao;
+  final SyncService _syncService;
+  final OrderNumberingService _orderNumberingService;
+  final NotificationLogsDao? _notificationLogsDao;
+
+  /// Fire-and-forget sync trigger — does not block the calling method.
+  void _triggerBackgroundSync() {
+    Future.microtask(
+      _syncService.syncPendingOrdersWithResult,
+    ).timeout(const Duration(seconds: 5)).catchError((e) {
+      DetailedLogger.error('Background sync failed: $e');
+      return false;
+    });
+  }
 
   Future<Order> createOrder({
     required String customerName,
     required String phone,
-    String? address,
-    required DateTime deliveryDate,
+    required DateTime deliveryDate, String? address,
     String? notes,
     double total = 0.0,
     double paid = 0.0,
@@ -77,7 +87,7 @@ class OrderService {
       DetailedLogger.success('Generated order ID: $orderId');
 
       // Log garment details
-      for (int i = 0; i < garments.length; i++) {
+      for (var i = 0; i < garments.length; i++) {
         final garment = garments[i];
         DetailedLogger.businessLogic(
           'Garment $i details',
@@ -128,7 +138,6 @@ class OrderService {
             createdAt: Value(now),
             updatedAt: Value(now),
             syncStatus: const Value('pending'),
-            remoteId: const Value.absent(),
             deleted: const Value(false),
           ),
           garments, // Pass garments directly - DAO handles JSON encoding
@@ -147,7 +156,7 @@ class OrderService {
       DetailedLogger.sync('Triggering background sync for pending orders');
       // Fire-and-forget so UI stays instant, use faster timeout for quicker failure
       Future.microtask(
-        () => _syncService.syncPendingOrdersWithResult(),
+        _syncService.syncPendingOrdersWithResult,
       ).timeout(const Duration(seconds: 5)).catchError((e) {
         // Log error but don't throw - sync failures shouldn't block order creation
         DetailedLogger.error('Background sync failed: $e');
@@ -219,8 +228,10 @@ class OrderService {
       ),
     );
 
-    // Trigger sync
-    await _syncService.syncPendingOrders();
+    // Trigger sync (non-blocking to avoid UI hang when offline)
+    Future.microtask(_syncService.syncPendingOrdersWithResult)
+        .timeout(const Duration(seconds: 5))
+        .catchError((e) { DetailedLogger.error('Background sync failed: $e'); return false; });
 
     // Return the updated order
     final updatedOrder = await _ordersDao.getOrderById(order.id);
@@ -231,8 +242,7 @@ class OrderService {
     required String orderId,
     required String customerName,
     required String phone,
-    String? address,
-    required DateTime deliveryDate,
+    required DateTime deliveryDate, String? address,
     String? notes,
     double total = 0.0,
     double paid = 0.0,
@@ -284,7 +294,7 @@ class OrderService {
       );
 
       // Log garment changes
-      for (int i = 0; i < garments.length; i++) {
+      for (var i = 0; i < garments.length; i++) {
         final garment = garments[i];
         DetailedLogger.businessLogic(
           'Updated garment $i',
@@ -330,9 +340,10 @@ class OrderService {
         context: 'order $orderId with ${garments.length} garments',
       );
 
-      // Trigger sync
-      DetailedLogger.sync('Triggering sync for updated order');
-      await _syncService.syncPendingOrders();
+      // Trigger sync (non-blocking to avoid UI hang when offline)
+      Future.microtask(_syncService.syncPendingOrdersWithResult)
+          .timeout(const Duration(seconds: 5))
+          .catchError((e) { DetailedLogger.error('Background sync failed: $e'); return false; });
 
       // Return updated order
       DetailedLogger.db(
@@ -391,8 +402,10 @@ class OrderService {
       }
     }
 
-    // Trigger sync to propagate deletion to server
-    await _syncService.syncPendingOrders();
+    // Trigger sync to propagate deletion to server (non-blocking)
+    Future.microtask(_syncService.syncPendingOrdersWithResult)
+        .timeout(const Duration(seconds: 5))
+        .catchError((e) { DetailedLogger.error('Background sync failed: $e'); return false; });
   }
 
   /// Validates that an order can be deleted safely
@@ -488,8 +501,7 @@ class OrderService {
       // Perform complete deletion (removes all data)
       await _ordersDao.deleteOrder(orderId);
 
-      // Trigger sync to propagate deletion to server
-      await _syncService.syncPendingOrders();
+      // Skip sync — the record no longer exists locally
 
       DetailedLogger.success('Order permanently deleted: $orderId');
       DetailedLogger.methodExit(
@@ -526,7 +538,7 @@ class OrderService {
     }
 
     // Check if order was created very recently (within last hour)
-    final oneHourAgo = DateTime.now().subtract(const Duration(hours: 1));
+    final oneHourAgo = DateTime.now().toUtc().subtract(const Duration(hours: 1));
     if (order.createdAt.isAfter(oneHourAgo)) {
       throw Exception(
         'Cannot permanently delete orders created within the last hour',
@@ -549,29 +561,23 @@ class OrderService {
           id: Value(order.id),
           status: const Value('completed'),
           updatedAt: Value(DateTime.now().toUtc()),
+          syncStatus: const Value('pending'),
         ),
       );
 
-      // Trigger sync
-      await _syncService.syncPendingOrders();
+      // Trigger sync (non-blocking)
+      DetailedLogger.sync('Triggering sync for updated order');
+      _triggerBackgroundSync();
     }
   }
 
-  Future<Order?> getOrderById(String orderId) async {
-    return await _ordersDao.getOrderById(orderId);
-  }
+  Future<Order?> getOrderById(String orderId) async => _ordersDao.getOrderById(orderId);
 
-  Future<List<Order>> searchOrders(String query) async {
-    return await _ordersDao.searchOrders(query);
-  }
+  Future<List<Order>> searchOrders(String query) async => _ordersDao.searchOrders(query);
 
-  Future<List<Order>> getActiveOrders() async {
-    return await _ordersDao.getActiveOrders();
-  }
+  Future<List<Order>> getActiveOrders() async => _ordersDao.getActiveOrders();
 
-  Future<List<Order>> getAllOrders({int? limit, int? offset}) async {
-    return await _ordersDao.getAllOrders(limit: limit, offset: offset);
-  }
+  Future<List<Order>> getAllOrders({int? limit, int? offset}) async => _ordersDao.getAllOrders(limit: limit, offset: offset);
 
   // Get orders with pagination for better memory management
   Future<List<Order>> getOrdersPaginated({
@@ -579,34 +585,24 @@ class OrderService {
     int pageSize = 50,
     String? status,
     String? searchQuery,
-  }) async {
-    return await _ordersDao.getOrdersPaginated(
+  }) async => _ordersDao.getOrdersPaginated(
       page: page,
       pageSize: pageSize,
       status: status,
       searchQuery: searchQuery,
     );
-  }
 
   // Get total count for pagination
-  Future<int> getOrdersCount({String? status, String? searchQuery}) async {
-    return await _ordersDao.getOrdersCount(
+  Future<int> getOrdersCount({String? status, String? searchQuery}) async => _ordersDao.getOrdersCount(
       status: status,
       searchQuery: searchQuery,
     );
-  }
 
-  Future<int> getTotalOrdersCount() async {
-    return await _ordersDao.getTotalOrdersCount();
-  }
+  Future<int> getTotalOrdersCount() async => _ordersDao.getTotalOrdersCount();
 
-  Future<int> getActiveOrdersCount() async {
-    return await _ordersDao.getActiveOrdersCount();
-  }
+  Future<int> getActiveOrdersCount() async => _ordersDao.getActiveOrdersCount();
 
-  Future<int> getPendingSyncCount() async {
-    return await _ordersDao.getPendingSyncCount();
-  }
+  Future<int> getPendingSyncCount() async => _ordersDao.getPendingSyncCount();
 
   /// Recover an accidentally deleted order
   Future<Order?> recoverOrder(String orderId) async {
@@ -627,10 +623,9 @@ class OrderService {
       // Get the recovered order
       final recoveredOrder = await _ordersDao.getOrderById(orderId);
 
-      // Trigger sync to propagate recovery to server
-      if (recoveredOrder != null) {
-        await _syncService.syncPendingOrders();
-      }
+      // Trigger sync to propagate recovery to server (non-blocking)
+      DetailedLogger.sync('Triggering sync for recovered order');
+      _triggerBackgroundSync();
 
       DetailedLogger.success('Order recovered successfully: $orderId');
       DetailedLogger.methodExit(
@@ -660,9 +655,7 @@ class OrderService {
   Future<List<Order>> getRecoverableOrders({
     DateTime? since,
     int? limit = 50,
-  }) async {
-    return await _ordersDao.getDeletedOrders(since: since, limit: limit);
-  }
+  }) async => _ordersDao.getDeletedOrders(since: since, limit: limit);
 
   /// Permanently delete orders older than the specified date (cleanup)
   Future<int> cleanupOldDeletedOrders({
@@ -674,15 +667,16 @@ class OrderService {
     );
 
     try {
-      final cutoffDate = DateTime.now().subtract(olderThan);
+      final cutoffDate = DateTime.now().toUtc().subtract(olderThan);
       final oldDeletedOrders = await _ordersDao.getDeletedOrders(
-        since: cutoffDate,
+        limit: limit,
       );
 
-      int deletedCount = 0;
+      var deletedCount = 0;
       for (final order in oldDeletedOrders) {
-        // Only permanently delete orders that haven't been synced or are very old
-        if (order.syncStatus != 'synced' || order.remoteId == null) {
+        // Only permanently delete orders that are older than cutoff and haven't been synced
+        if (order.updatedAt.isBefore(cutoffDate) &&
+            (order.syncStatus != 'synced' || order.remoteId == null)) {
           await _ordersDao.deleteOrder(order.id);
           deletedCount++;
         }
@@ -729,7 +723,7 @@ class OrderService {
 
       // Clean up orders deleted more than 30 days ago
       final deletedCount = await orderService.cleanupOldDeletedOrders(
-        olderThan: const Duration(days: 30),
+        
       );
 
       if (deletedCount > 0) {
@@ -746,7 +740,6 @@ class OrderService {
       ErrorHandlingService.handleError(
         'Background cleanup failed: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'OrderService.performBackgroundCleanup',
       );
     }

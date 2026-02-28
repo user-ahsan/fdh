@@ -1,15 +1,15 @@
 import '../../../shared/models/analytics_data.dart';
-import '../../../shared/services/core/performance_logger.dart';
 import '../../../shared/services/core/detailed_logger.dart';
+import '../../../shared/services/core/performance_logger.dart';
 import '../../orders/data/db/app_database.dart';
 import '../data/analytics_dao.dart';
 
 /// Service for analytics data processing and business logic
 class AnalyticsService {
-  final AnalyticsDao _analyticsDao;
 
   AnalyticsService(AppDatabase database)
     : _analyticsDao = AnalyticsDao(database);
+  final AnalyticsDao _analyticsDao;
 
   /// Get analytics data for a specific date range
   Future<AnalyticsData> getAnalytics({

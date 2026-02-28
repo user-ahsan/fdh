@@ -1,28 +1,30 @@
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:file_picker/file_picker.dart';
-import '../../../../../shared/providers/providers.dart';
-import '../../../../../shared/services/core/settings_service.dart';
+
 import '../../../../../shared/models/garment_type.dart';
+import '../../../../../shared/providers/providers.dart';
 import '../../../../../shared/services/core/connectivity_service.dart';
-import '../sync/sync_diagnostics_screen.dart';
+import '../../../../../shared/services/core/settings_service.dart';
+import '../auth/login_screen.dart';
 // Export/Import screen removed
 import '../garments/garment_type_management_screen.dart';
-import '../auth/login_screen.dart';
+import '../sync/sync_diagnostics_screen.dart';
 
 class ComprehensiveSettingsScreen extends HookConsumerWidget {
-  const ComprehensiveSettingsScreen({Key? key}) : super(key: key);
+  const ComprehensiveSettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final syncStatus = ref.watch(syncStatusProvider);
     final lastSyncTime = ref.watch(lastSyncTimeProvider);
-    final connectivityStatus = ref.watch(connectivityStatusProvider);
+    final connectivityStatus = ref.watch(connectivityStatusProvider).valueOrNull ?? true;
     final connectionQuality = ref.watch(connectionQualityProvider);
 
     // Settings state
@@ -127,8 +129,7 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
+  Widget _buildSectionHeader(String title) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
       child: Text(
         title,
@@ -139,7 +140,6 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
   Widget _buildAccountSection(BuildContext context, WidgetRef ref) {
     final currentUser = ref.watch(currentUserProvider);
@@ -191,8 +191,7 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
   Widget _buildThemeSettings(
     BuildContext context,
     ValueNotifier<String> themeMode,
-  ) {
-    return Card(
+  ) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         children: [
@@ -206,7 +205,6 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
   // Language settings removed as requested
 
@@ -217,8 +215,7 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
     ValueNotifier<int> syncInterval,
     String syncStatus,
     DateTime? lastSyncTime,
-  ) {
-    return Card(
+  ) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         children: [
@@ -251,14 +248,12 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
   Widget _buildConnectivityInfo(
     BuildContext context,
     bool isConnected,
     AsyncValue<ConnectionQuality> connectionQuality,
-  ) {
-    return Card(
+  ) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: ListTile(
         leading: Icon(
@@ -273,14 +268,12 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
   Widget _buildSortSettings(
     BuildContext context,
     ValueNotifier<String> defaultSortOrder,
     ValueNotifier<String> defaultSortField,
-  ) {
-    return Card(
+  ) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         children: [
@@ -301,10 +294,8 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
-  Widget _buildGarmentTypeSettings(BuildContext context) {
-    return Card(
+  Widget _buildGarmentTypeSettings(BuildContext context) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         children: [
@@ -325,15 +316,13 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
   Widget _buildLocalizationSettings(
     BuildContext context,
     ValueNotifier<String> currency,
     ValueNotifier<String> dateFormat,
     ValueNotifier<String> timeFormat,
-  ) {
-    return Card(
+  ) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         children: [
@@ -361,10 +350,8 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
-  Widget _buildDataManagementSection(BuildContext context, WidgetRef ref) {
-    return Card(
+  Widget _buildDataManagementSection(BuildContext context, WidgetRef ref) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         children: [
@@ -379,17 +366,15 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
-  Widget _buildAboutSection(BuildContext context) {
-    return Card(
+  Widget _buildAboutSection(BuildContext context) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         children: [
-          ListTile(
-            leading: const Icon(Icons.info),
-            title: const Text('App Version'),
-            subtitle: const Text('1.0.0'),
+          const ListTile(
+            leading: Icon(Icons.info),
+            title: Text('App Version'),
+            subtitle: Text('1.0.0'),
           ),
           ListTile(
             leading: const Icon(Icons.privacy_tip),
@@ -406,7 +391,6 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
   // Helper methods for display names
   String _getThemeDisplayName(String theme) {
@@ -441,9 +425,7 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
     }
   }
 
-  String _getSortOrderDisplayName(String order) {
-    return order == 'desc' ? 'Newest First' : 'Oldest First';
-  }
+  String _getSortOrderDisplayName(String order) => order == 'desc' ? 'Newest First' : 'Oldest First';
 
   String _getSyncStatusText(String status, DateTime? lastSync) {
     if (lastSync == null) return 'Never synced';
@@ -1069,7 +1051,7 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
     if (settings.containsKey('customGarmentTypes')) {
       final typesJson = settings['customGarmentTypes'] as List<dynamic>;
       final types = typesJson
-          .map((json) => GarmentType.fromJson(json))
+          .map(GarmentType.fromJson)
           .toList();
       await SettingsService.setCustomGarmentTypes(types);
     }
@@ -1097,7 +1079,7 @@ class ComprehensiveSettingsScreen extends HookConsumerWidget {
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed ?? false) {
       try {
         await SettingsService.resetToDefaults();
         if (context.mounted) {

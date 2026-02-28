@@ -13,16 +13,14 @@ import '../services/core/detailed_logger.dart';
 /// - Numeric input for all fields except Shoulder and Turban (alphanumeric)
 /// - Comprehensive logging
 class OrderMeasurementsEditor extends HookWidget {
+
+  const OrderMeasurementsEditor({
+    required this.initialMeasurements, required this.onChanged, super.key,
+    this.externalFocusNodes,
+  });
   final Map<String, String> initialMeasurements;
   final ValueChanged<Map<String, String>> onChanged;
   final Map<String, FocusNode>? externalFocusNodes;
-
-  const OrderMeasurementsEditor({
-    Key? key,
-    required this.initialMeasurements,
-    required this.onChanged,
-    this.externalFocusNodes,
-  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -86,8 +84,7 @@ class OrderMeasurementsEditor extends HookWidget {
     }, [initialMeasurements]);
 
     // Dispose controllers on unmount
-    useEffect(() {
-      return () {
+    useEffect(() => () {
         for (final controller in controllers.value.values) {
           controller.dispose();
         }
@@ -97,36 +94,35 @@ class OrderMeasurementsEditor extends HookWidget {
             focusNode.dispose();
           }
         }
-      };
-    }, []);
+      }, []);
 
     return Card(
-      elevation: 1.0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8.0),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(8.0),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
                     Icons.straighten,
-                    size: 20.0,
+                    size: 20,
                     color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
-                const SizedBox(width: 12.0),
+                const SizedBox(width: 12),
                 Text(
                   'Measurements',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontSize: 18.0,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: Theme.of(context).colorScheme.primary,
                   ),
@@ -155,8 +151,7 @@ class OrderMeasurementsEditor extends HookWidget {
     BuildContext context,
     ObjectRef<Map<String, TextEditingController>> controllers,
     ObjectRef<Map<String, FocusNode>> focusNodes,
-  ) {
-    return Column(
+  ) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildMeasurementGroup(
@@ -182,14 +177,12 @@ class OrderMeasurementsEditor extends HookWidget {
         ),
       ],
     );
-  }
 
   Widget _buildWideLayout(
     BuildContext context,
     ObjectRef<Map<String, TextEditingController>> controllers,
     ObjectRef<Map<String, FocusNode>> focusNodes,
-  ) {
-    return IntrinsicHeight(
+  ) => IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -221,7 +214,6 @@ class OrderMeasurementsEditor extends HookWidget {
         ],
       ),
     );
-  }
 
   Widget _buildMeasurementGroup(
     BuildContext context,
@@ -229,8 +221,7 @@ class OrderMeasurementsEditor extends HookWidget {
     List<String> fields,
     ObjectRef<Map<String, TextEditingController>> controllers,
     ObjectRef<Map<String, FocusNode>> focusNodes,
-  ) {
-    return Column(
+  ) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -248,7 +239,6 @@ class OrderMeasurementsEditor extends HookWidget {
         ),
       ],
     );
-  }
 
   Widget _buildMeasurementField(
     BuildContext context,
@@ -298,13 +288,13 @@ class OrderMeasurementsEditor extends HookWidget {
               },
               decoration: InputDecoration(
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8.0),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8.0),
+                  borderRadius: BorderRadius.circular(8),
                   borderSide: BorderSide(
                     color: Theme.of(context).colorScheme.primary,
-                    width: 2.0,
+                    width: 2,
                   ),
                 ),
                 filled: true,
@@ -324,9 +314,7 @@ class OrderMeasurementsEditor extends HookWidget {
     );
   }
 
-  List<String> get allMeasurementFields {
-    return [...shirtMeasurementFields, ...pantMeasurementFields];
-  }
+  List<String> get allMeasurementFields => [...shirtMeasurementFields, ...pantMeasurementFields];
 
   TextInputAction _getTextInputAction(String field) {
     final allFields = allMeasurementFields;

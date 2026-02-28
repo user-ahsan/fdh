@@ -1,26 +1,30 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../../../shared/providers/providers.dart';
-import '../../../../../shared/models/order.dart' as models;
-import '../../../../../shared/models/order_detail.dart';
-import 'create_order_screen.dart';
-import '../../../../printing/presentation/editable_print_preview_screen.dart';
-import '../../../../printing/domain/printers/pdf_printer.dart';
-import '../../../../printing/domain/printers/job_sheet_printer.dart';
-import '../../../../../shared/services/core/settings_service.dart';
-import '../../../../../shared/services/core/detailed_logger.dart';
-import '../../../../../shared/services/validation/validation_service.dart';
+
 import '../../../../../shared/constants/measurement_fields.dart';
 import '../../../../../shared/constants/ui_constants.dart';
+import '../../../../../shared/models/order.dart' as models;
+import '../../../../../shared/models/order_detail.dart';
+import '../../../../../shared/providers/providers.dart';
+import '../../../../../shared/services/core/detailed_logger.dart';
+import '../../../../../shared/services/core/settings_service.dart';
+import '../../../../../shared/services/validation/validation_service.dart';
+import '../../../../../shared/widgets/image_attachment_widget.dart';
+import '../../../../printing/domain/printers/job_sheet_printer.dart';
+import '../../../../printing/domain/printers/pdf_printer.dart';
+import '../../../../printing/presentation/editable_print_preview_screen.dart';
+import '../../../data/db/app_database.dart';
+import 'create_order_screen.dart';
 
 class OrderDetailScreen extends HookConsumerWidget {
-  final String orderId;
 
-  const OrderDetailScreen({super.key, required this.orderId});
+  const OrderDetailScreen({required this.orderId, super.key});
+  final String orderId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -129,7 +133,7 @@ class OrderDetailScreen extends HookConsumerWidget {
         : <String, String>{};
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -192,8 +196,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildOrderHeader(BuildContext context, models.Order order) {
-    return Card(
+  Widget _buildOrderHeader(BuildContext context, models.Order order) => Card(
       elevation: UIConstants.elevationSm,
       shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
       child: Padding(
@@ -223,10 +226,8 @@ class OrderDetailScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
-  Widget _buildCustomerInfo(BuildContext context, models.Order order) {
-    return Card(
+  Widget _buildCustomerInfo(BuildContext context, models.Order order) => Card(
       elevation: UIConstants.elevationSm,
       shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
       child: Padding(
@@ -252,7 +253,7 @@ class OrderDetailScreen extends HookConsumerWidget {
                 Text(
                   'Customer Information',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontSize: 18.0,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: Theme.of(context).colorScheme.primary,
                   ),
@@ -267,10 +268,8 @@ class OrderDetailScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
-  Widget _buildReadOnlyField(BuildContext context, String label, String value) {
-    return Column(
+  Widget _buildReadOnlyField(BuildContext context, String label, String value) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -288,7 +287,6 @@ class OrderDetailScreen extends HookConsumerWidget {
         ),
       ],
     );
-  }
 
   Widget _buildPhoneFieldWithActions(BuildContext context, String phone) {
     final formattedPhone = ValidationService.formatPhoneNumberForDisplay(phone);
@@ -352,7 +350,7 @@ class OrderDetailScreen extends HookConsumerWidget {
   }
 
   Future<void> _handleCall(BuildContext context, String phone) async {
-    final Uri phoneUri = Uri(scheme: 'tel', path: phone);
+    final phoneUri = Uri(scheme: 'tel', path: phone);
     try {
       if (await canLaunchUrl(phoneUri)) {
         await launchUrl(phoneUri);
@@ -403,7 +401,7 @@ class OrderDetailScreen extends HookConsumerWidget {
 
       // If WhatsApp is not installed, automatically use web version
       if (context.mounted) {
-        await launchUrl(webWhatsappUri, mode: LaunchMode.platformDefault);
+        await launchUrl(webWhatsappUri);
       }
     } catch (e) {
       if (context.mounted) {
@@ -450,7 +448,7 @@ class OrderDetailScreen extends HookConsumerWidget {
                 Text(
                   'Delivery Date',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontSize: 18.0,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: Theme.of(context).colorScheme.primary,
                   ),
@@ -520,7 +518,6 @@ class OrderDetailScreen extends HookConsumerWidget {
                 ),
                 border: Border.all(
                   color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
-                  width: UIConstants.borderWidth,
                 ),
                 borderRadius: BorderRadius.circular(UIConstants.radius),
               ),
@@ -590,8 +587,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
   }
 
-  Widget _buildNotesSection(BuildContext context, models.Order order) {
-    return Card(
+  Widget _buildNotesSection(BuildContext context, models.Order order) => Card(
       elevation: UIConstants.elevationSm,
       shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
       child: Padding(
@@ -617,7 +613,7 @@ class OrderDetailScreen extends HookConsumerWidget {
                 Text(
                   'Notes',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontSize: 18.0,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: Theme.of(context).colorScheme.primary,
                   ),
@@ -630,7 +626,6 @@ class OrderDetailScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
   Widget _buildPaymentSection(BuildContext context, models.Order order) {
     final paymentPercentage = order.total > 0
@@ -663,7 +658,7 @@ class OrderDetailScreen extends HookConsumerWidget {
                 Text(
                   'Payment Information',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontSize: 18.0,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: Theme.of(context).colorScheme.primary,
                   ),
@@ -687,7 +682,6 @@ class OrderDetailScreen extends HookConsumerWidget {
                           : paymentPercentage > 0
                           ? UIConstants.paymentPartial
                           : UIConstants.paymentPending,
-                      width: UIConstants.borderWidth,
                     ),
                   ),
                   child: Text(
@@ -796,7 +790,6 @@ class OrderDetailScreen extends HookConsumerWidget {
                   color: order.remaining > 0
                       ? UIConstants.paymentPending.withOpacity(0.2)
                       : UIConstants.paymentPaid.withOpacity(0.2),
-                  width: UIConstants.borderWidth,
                 ),
                 borderRadius: BorderRadius.circular(UIConstants.radius),
               ),
@@ -867,8 +860,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildAttachmentsSection(WidgetRef ref, models.Order order) {
-    return Builder(
+  Widget _buildAttachmentsSection(WidgetRef ref, models.Order order) => Builder(
       builder: (context) => Card(
         elevation: UIConstants.elevationSm,
         shape: RoundedRectangleBorder(
@@ -898,7 +890,7 @@ class OrderDetailScreen extends HookConsumerWidget {
                     child: Text(
                       'Attachments',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontSize: 18.0,
+                        fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: Theme.of(context).colorScheme.primary,
                       ),
@@ -911,21 +903,46 @@ class OrderDetailScreen extends HookConsumerWidget {
                       await ref
                           .read(imageAttachmentServiceProvider)
                           .refreshAttachmentsForOrder(order.id);
+                      ref.invalidate(orderByIdProvider(orderId));
                     },
                   ),
                 ],
               ),
               const SizedBox(height: UIConstants.spacingSm),
-              const Text(
-                'Attachments will be loaded here',
-                style: TextStyle(fontSize: 14, color: Colors.grey),
-              ),
+              _AttachmentsLoaderWidget(orderId: order.id),
             ],
           ),
         ),
       ),
     );
+
+class _AttachmentsLoaderWidget extends HookConsumerWidget {
+  final String orderId;
+
+  const _AttachmentsLoaderWidget({required this.orderId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Cache the future so we don't re-fetch from SQLite every rebuild
+    final attachmentsFuture = useMemoized(
+      () => ref.read(ordersDaoProvider).getAttachmentsForOrder(orderId),
+      // We don't watch state here; we depend on standard refreshing behavior.
+      // If we invalidate orderByIdProvider, we'll probably rebuild this widget.
+      [orderId],
+    );
+    
+    final snapshot = useFuture(attachmentsFuture);
+
+    final attachments = snapshot.data ?? [];
+    return ImageAttachmentWidget(
+      orderId: orderId,
+      attachments: attachments,
+      onAttachmentsChanged: () {
+        ref.invalidate(orderByIdProvider(orderId));
+      },
+    );
   }
+}
 
   Widget _buildStatusChip(String status) {
     Color color;
@@ -984,7 +1001,7 @@ class OrderDetailScreen extends HookConsumerWidget {
                   Text(
                     'Garments',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontSize: 18.0,
+                      fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: Theme.of(context).colorScheme.primary,
                     ),
@@ -1049,8 +1066,7 @@ class OrderDetailScreen extends HookConsumerWidget {
   Widget _buildGarmentChipFromModel(
     BuildContext context,
     models.Garment garment,
-  ) {
-    return Container(
+  ) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: Theme.of(
@@ -1059,7 +1075,6 @@ class OrderDetailScreen extends HookConsumerWidget {
         borderRadius: BorderRadius.circular(UIConstants.radius),
         border: Border.all(
           color: Theme.of(context).colorScheme.secondary.withOpacity(0.3),
-          width: 1,
         ),
       ),
       child: Row(
@@ -1095,7 +1110,6 @@ class OrderDetailScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
   Widget _buildMeasurementsSection(
     WidgetRef ref,
@@ -1140,7 +1154,7 @@ class OrderDetailScreen extends HookConsumerWidget {
                   Text(
                     'Measurements',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontSize: 18.0,
+                      fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: Theme.of(context).colorScheme.primary,
                     ),
@@ -1255,8 +1269,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     BuildContext context,
     String title,
     Map<String, String> measurements,
-  ) {
-    return Column(
+  ) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -1293,7 +1306,7 @@ class OrderDetailScreen extends HookConsumerWidget {
                   ),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surfaceVariant,
-                    borderRadius: BorderRadius.circular(8.0),
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: Theme.of(
                         context,
@@ -1314,7 +1327,6 @@ class OrderDetailScreen extends HookConsumerWidget {
         }),
       ],
     );
-  }
 
   Widget _buildSyncStatusCard(models.Order order) {
     Color statusColor;
@@ -1339,9 +1351,9 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: 4),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1413,7 +1425,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     WidgetRef ref,
     models.Order? order,
   ) async {
-    models.Order? orderToUse = order;
+    var orderToUse = order;
     if (orderToUse == null) {
       final orderData = await ref
           .read(ordersDaoProvider)
@@ -1430,7 +1442,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     WidgetRef ref,
     models.Order? order,
   ) async {
-    models.Order? orderToUse = order;
+    var orderToUse = order;
     if (orderToUse == null) {
       final orderData = await ref
           .read(ordersDaoProvider)
@@ -1440,8 +1452,8 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
 
     try {
-      final List<GarmentDetail> garmentDetails = orderToUse.garments
-          .map((g) => GarmentDetail.fromModelGarment(g))
+      final garmentDetails = orderToUse.garments
+          .map(GarmentDetail.fromModelGarment)
           .toList();
 
       final orderMeasurements =
@@ -1525,7 +1537,7 @@ class OrderDetailScreen extends HookConsumerWidget {
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed ?? false) {
       isLoading.value = true;
       try {
         await ref.read(orderServiceProvider).markOrderCompleted(orderId);
@@ -1615,7 +1627,7 @@ class OrderDetailScreen extends HookConsumerWidget {
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed ?? false) {
       // Show loading indicator
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1645,7 +1657,7 @@ class OrderDetailScreen extends HookConsumerWidget {
       } catch (e) {
         if (context.mounted) {
           // Provide more specific error messages based on error type
-          String errorMessage = 'Failed to delete order';
+          var errorMessage = 'Failed to delete order';
 
           if (e.toString().contains('already deleted')) {
             errorMessage = 'Order is already deleted';
@@ -1663,7 +1675,6 @@ class OrderDetailScreen extends HookConsumerWidget {
                 '$errorMessage: ${e.toString().split(':').last.trim()}',
               ),
               backgroundColor: Colors.red,
-              duration: const Duration(seconds: 4),
             ),
           );
         }
@@ -1671,7 +1682,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
   }
 
-  void _showPrintOptions(
+  Future<void> _showPrintOptions(
     BuildContext context,
     WidgetRef ref,
     String orderId,
@@ -1703,8 +1714,8 @@ class OrderDetailScreen extends HookConsumerWidget {
       }
 
       // Build garment details from model garments
-      final List<GarmentDetail> garmentDetails = orderWithGarments.garments
-          .map((g) => GarmentDetail.fromModelGarment(g))
+      final garmentDetails = orderWithGarments.garments
+          .map(GarmentDetail.fromModelGarment)
           .toList();
 
       // Create OrderDetail with Business Info from Settings
@@ -1786,8 +1797,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
   }
 
-  Widget _buildReminderSection(WidgetRef ref, models.Order order) {
-    return Builder(
+  Widget _buildReminderSection(WidgetRef ref, models.Order order) => Builder(
       builder: (context) => Card(
         elevation: UIConstants.elevationSm,
         shape: RoundedRectangleBorder(
@@ -1849,5 +1859,4 @@ class OrderDetailScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 }

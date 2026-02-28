@@ -3,34 +3,30 @@ import 'package:flutter/services.dart';
 import '../../../../shared/constants/ui_constants.dart';
 
 class DockTab {
-  final IconData icon;
-  final String label;
-  final bool isCenter;
 
   const DockTab({
     required this.icon,
     required this.label,
     this.isCenter = false,
   });
+  final IconData icon;
+  final String label;
+  final bool isCenter;
 }
 
 class BottomDockWidget extends StatelessWidget {
+
+  const BottomDockWidget({
+    required this.selectedIndex, required this.onTabSelected, required this.tabs, super.key,
+    this.onCenterAction,
+  });
   final int selectedIndex;
   final ValueChanged<int> onTabSelected;
   final VoidCallback? onCenterAction;
   final List<DockTab> tabs;
 
-  const BottomDockWidget({
-    Key? key,
-    required this.selectedIndex,
-    required this.onTabSelected,
-    this.onCenterAction,
-    required this.tabs,
-  }) : super(key: key);
-
   @override
-  Widget build(BuildContext context) {
-    return Center(
+  Widget build(BuildContext context) => Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
         child: Container(
@@ -46,13 +42,11 @@ class BottomDockWidget extends StatelessWidget {
                 color: Colors.black.withOpacity(0.1),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
-                spreadRadius: 0,
               ),
               BoxShadow(
                 color: Colors.black.withOpacity(0.05),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
-                spreadRadius: 0,
               ),
             ],
           ),
@@ -124,7 +118,6 @@ class BottomDockWidget extends StatelessWidget {
         ),
       ),
     );
-  }
 
   Widget _buildTab(
     BuildContext context,

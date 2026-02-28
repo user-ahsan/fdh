@@ -4,36 +4,14 @@ import 'order.dart';
 
 /// Detailed order information for PDF generation
 class OrderDetail {
-  final String id;
-  final String orderNumber;
-  final String customerName;
-  final String phone;
-  final String? address;
-  final DateTime deliveryDate;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-  final String status;
-  final String? notes;
-  final List<GarmentDetail> garments;
-  final String? shopName;
-  final String? shopAddress;
-  final String? shopPhone;
-  final double total;
-  final double paid;
-  final Map<String, String> orderMeasurements;
 
   const OrderDetail({
     required this.id,
     required this.orderNumber,
     required this.customerName,
     required this.phone,
-    this.address,
-    required this.deliveryDate,
-    required this.createdAt,
-    required this.updatedAt,
-    required this.status,
+    required this.deliveryDate, required this.createdAt, required this.updatedAt, required this.status, required this.garments, this.address,
     this.notes,
-    required this.garments,
     this.shopName,
     this.shopAddress,
     this.shopPhone,
@@ -50,8 +28,7 @@ class OrderDetail {
     String? shopAddress,
     String? shopPhone,
     Map<String, String>? orderMeasurements,
-  }) {
-    return OrderDetail(
+  }) => OrderDetail(
       id: order.id,
       orderNumber: order.orderNumber,
       customerName: order.customerName,
@@ -70,18 +47,27 @@ class OrderDetail {
       paid: order.paid ?? 0.0,
       orderMeasurements: orderMeasurements ?? {},
     );
-  }
+  final String id;
+  final String orderNumber;
+  final String customerName;
+  final String phone;
+  final String? address;
+  final DateTime deliveryDate;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final String status;
+  final String? notes;
+  final List<GarmentDetail> garments;
+  final String? shopName;
+  final String? shopAddress;
+  final String? shopPhone;
+  final double total;
+  final double paid;
+  final Map<String, String> orderMeasurements;
 }
 
 /// Garment information for PDF generation
 class GarmentDetail {
-  final String id;
-  final String type;
-  final String displayName;
-  final int quantity;
-  final double rate;
-  final String? notes;
-  final List<Uint8List>? attachments;
 
   const GarmentDetail({
     required this.id,
@@ -94,41 +80,42 @@ class GarmentDetail {
   });
 
   /// Create GarmentDetail from database Garment
-  factory GarmentDetail.fromDatabaseGarment(dynamic garment) {
-    return GarmentDetail(
+  factory GarmentDetail.fromDatabaseGarment(dynamic garment) => GarmentDetail(
       id: garment.id,
       type: garment.type,
       displayName: GarmentType.fromString(garment.type).displayName,
       quantity: garment.quantity,
       rate: garment.rate ?? 0.0,
       notes: garment.notes,
-      attachments: null,
     );
-  }
 
   /// Create GarmentDetail from models.Garment
-  factory GarmentDetail.fromModelGarment(Garment garment) {
-    return GarmentDetail(
+  factory GarmentDetail.fromModelGarment(Garment garment) => GarmentDetail(
       id: garment.id,
       type: garment.typeId,  // Use stable type ID
       displayName: garment.type.displayName,
       quantity: garment.quantity,
       rate: garment.rate,
       notes: garment.notes,
-      attachments: null,
     );
-  }
+  final String id;
+  final String type;
+  final String displayName;
+  final int quantity;
+  final double rate;
+  final String? notes;
+  final List<Uint8List>? attachments;
 }
 
 /// Measurement information
 class Measurement {
-  final String name;
-  final String value;
-  final String unit;
 
   const Measurement({
     required this.name,
     required this.value,
     this.unit = 'inches',
   });
+  final String name;
+  final String value;
+  final String unit;
 }

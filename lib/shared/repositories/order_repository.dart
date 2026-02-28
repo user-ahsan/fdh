@@ -1,21 +1,20 @@
 import 'package:drift/drift.dart';
-import 'base_repository.dart';
+
 import '../../features/orders/data/db/app_database.dart';
 import '../../features/orders/data/db/orders_dao.dart';
+import 'base_repository.dart';
 
 /// Repository for Order entity operations
 ///
 /// Provides a clean abstraction over the OrdersDao for order data access.
 /// Handles all database operations related to orders.
 class OrderRepository implements BaseRepository<Order, String> {
-  final OrdersDao _dao;
 
   OrderRepository(this._dao);
+  final OrdersDao _dao;
 
   @override
-  Future<Order?> getById(String id) async {
-    return await _dao.getOrderById(id);
-  }
+  Future<Order?> getById(String id) async => _dao.getOrderById(id);
 
   @override
   Future<List<Order>> getAll({Map<String, dynamic>? filters}) async {
@@ -27,7 +26,7 @@ class OrderRepository implements BaseRepository<Order, String> {
       final offset = filters['offset'] as int;
       // Use page-based pagination (page starts at 1)
       final page = (offset ~/ limit) + 1;
-      return await _dao.getOrdersPaginated(page: page, pageSize: limit);
+      return _dao.getOrdersPaginated(page: page, pageSize: limit);
     }
 
     // Handle limit/offset separately
@@ -35,18 +34,14 @@ class OrderRepository implements BaseRepository<Order, String> {
     final offset = filters?['offset'] as int?;
 
     // Default: return all orders
-    return await _dao.getAllOrders(limit: limit, offset: offset);
+    return _dao.getAllOrders(limit: limit, offset: offset);
   }
 
   /// Get active orders (pending, confirmed, in_progress)
-  Future<List<Order>> getActiveOrders() async {
-    return await _dao.getActiveOrders();
-  }
+  Future<List<Order>> getActiveOrders() async => _dao.getActiveOrders();
 
   /// Get orders that need sync
-  Future<List<Order>> getPendingSyncOrders() async {
-    return await _dao.getPendingSyncOrders();
-  }
+  Future<List<Order>> getPendingSyncOrders() async => _dao.getPendingSyncOrders();
 
   /// Search orders by query
   Future<List<Order>> search({
@@ -56,8 +51,7 @@ class OrderRepository implements BaseRepository<Order, String> {
     DateTime? endDate,
     String sortBy = 'createdAt',
     String sortOrder = 'desc',
-  }) async {
-    return await _dao.searchOrdersWithFilters(
+  }) async => _dao.searchOrdersWithFilters(
       query: query,
       status: status,
       startDate: startDate,
@@ -65,7 +59,6 @@ class OrderRepository implements BaseRepository<Order, String> {
       sortBy: sortBy,
       sortOrder: sortOrder,
     );
-  }
 
   @override
   Future<Order> create(Order entity) async {
@@ -78,15 +71,17 @@ class OrderRepository implements BaseRepository<Order, String> {
       address: Value(entity.address ?? ''),
       deliveryDate: Value(entity.deliveryDate),
       notes: Value(entity.notes ?? ''),
+      measurements: Value(entity.measurements),
       total: Value(entity.total),
       paid: Value(entity.paid),
+      remaining: Value(entity.remaining),
       status: Value(entity.status),
       createdAt: Value(entity.createdAt),
       updatedAt: Value(entity.updatedAt),
     );
 
-    // Note: insertOrder expects garments, so we pass empty list
-    await _dao.insertOrder(companion, []);
+    // Pass entity garments so insertOrder can encode them
+    await _dao.insertOrder(companion, entity.garments);
     return entity;
   }
 
@@ -100,8 +95,13 @@ class OrderRepository implements BaseRepository<Order, String> {
       address: Value(entity.address ?? ''),
       deliveryDate: Value(entity.deliveryDate),
       notes: Value(entity.notes ?? ''),
+      measurements: Value(entity.measurements),
       total: Value(entity.total),
       paid: Value(entity.paid),
+      remaining: Value(entity.remaining),
+      garments: Value(
+        _dao.encodeGarments(entity.garments).getData(),
+      ),
       status: Value(entity.status),
       updatedAt: Value(DateTime.now().toUtc()),
     );
@@ -143,29 +143,19 @@ class OrderRepository implements BaseRepository<Order, String> {
   }
 
   /// Watch active orders
-  Stream<List<Order>> watchActive() {
-    return _dao.watchActiveOrders();
-  }
+  Stream<List<Order>> watchActive() => _dao.watchActiveOrders();
 
   /// Watch completed orders
-  Stream<List<Order>> watchCompleted() {
-    return _dao.watchCompletedOrders();
-  }
+  Stream<List<Order>> watchCompleted() => _dao.watchCompletedOrders();
 
   /// Get order count
-  Future<int> getCount() async {
-    return await _dao.getTotalOrdersCount();
-  }
+  Future<int> getCount() async => _dao.getTotalOrdersCount();
 
   /// Get active order count
-  Future<int> getActiveCount() async {
-    return await _dao.getActiveOrdersCount();
-  }
+  Future<int> getActiveCount() async => _dao.getActiveOrdersCount();
 
   /// Get pending sync count
-  Future<int> getPendingSyncCount() async {
-    return await _dao.getPendingSyncCount();
-  }
+  Future<int> getPendingSyncCount() async => _dao.getPendingSyncCount();
 
   /// Batch update orders
   Future<void> batchUpdate(List<Order> orders) async {
@@ -178,8 +168,13 @@ class OrderRepository implements BaseRepository<Order, String> {
         address: Value(order.address ?? ''),
         deliveryDate: Value(order.deliveryDate),
         notes: Value(order.notes ?? ''),
+        measurements: Value(order.measurements),
         total: Value(order.total),
         paid: Value(order.paid),
+        remaining: Value(order.remaining),
+        garments: Value(
+          _dao.encodeGarments(order.garments).getData(),
+        ),
         status: Value(order.status),
         updatedAt: Value(DateTime.now().toUtc()),
       );
@@ -198,13 +193,16 @@ class OrderRepository implements BaseRepository<Order, String> {
         address: Value(order.address ?? ''),
         deliveryDate: Value(order.deliveryDate),
         notes: Value(order.notes ?? ''),
+        measurements: Value(order.measurements),
         total: Value(order.total),
         paid: Value(order.paid),
+        remaining: Value(order.remaining),
         status: Value(order.status),
         createdAt: Value(order.createdAt),
         updatedAt: Value(order.updatedAt),
       );
-      await _dao.insertOrder(companion, []);
+      // Pass entity garments so insertOrder can encode them
+      await _dao.insertOrder(companion, order.garments);
     }
   }
 }

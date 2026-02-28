@@ -5,7 +5,7 @@ import '../../../../../shared/providers/providers.dart';
 // Removed unused error handling import after simplifying actions
 
 class ProfileScreen extends HookConsumerWidget {
-  const ProfileScreen({Key? key}) : super(key: key);
+  const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -125,8 +125,7 @@ class ProfileScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
+  Widget _buildSectionHeader(String title) => Padding(
       padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
       child: Text(
         title,
@@ -137,15 +136,12 @@ class ProfileScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
-  Widget _buildInfoTile(String title, String value, IconData icon) {
-    return ListTile(
+  Widget _buildInfoTile(String title, String value, IconData icon) => ListTile(
       leading: Icon(icon),
       title: Text(title),
       subtitle: Text(value),
     );
-  }
 
   String _formatDate(dynamic date) {
     if (date == null) return 'Not available';
@@ -286,7 +282,7 @@ class ProfileScreen extends HookConsumerWidget {
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed ?? false) {
       try {
         // Account deletion functionality would be implemented here
         ScaffoldMessenger.of(context).showSnackBar(

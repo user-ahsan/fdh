@@ -9,7 +9,7 @@ import '../../../../../shared/services/core/settings_service.dart';
 // PDF Header moved to Tools > Business Profile
 
 class SettingsScreen extends HookConsumerWidget {
-  const SettingsScreen({Key? key}) : super(key: key);
+  const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -226,8 +226,7 @@ class SettingsScreen extends HookConsumerWidget {
     BuildContext context,
     String syncStatus,
     DateTime? lastSyncTime,
-  ) {
-    return Card(
+  ) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         children: [
@@ -246,7 +245,6 @@ class SettingsScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
   String _formatDateTime(DateTime dateTime) {
     final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;

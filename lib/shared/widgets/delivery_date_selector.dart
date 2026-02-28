@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../constants/ui_constants.dart';
 import '../services/core/detailed_logger.dart';
 import '../services/core/settings_service.dart';
-import '../constants/ui_constants.dart';
 
 /// Production-grade delivery date selector with quick selection pills and calendar picker
 ///
@@ -13,14 +14,12 @@ import '../constants/ui_constants.dart';
 /// - Comprehensive logging
 /// - Professional card design with urgency indicator
 class DeliveryDateSelector extends StatefulWidget {
-  final DateTime selectedDate;
-  final ValueChanged<DateTime> onDateChanged;
 
   const DeliveryDateSelector({
-    Key? key,
-    required this.selectedDate,
-    required this.onDateChanged,
-  }) : super(key: key);
+    required this.selectedDate, required this.onDateChanged, super.key,
+  });
+  final DateTime selectedDate;
+  final ValueChanged<DateTime> onDateChanged;
 
   @override
   State<DeliveryDateSelector> createState() => _DeliveryDateSelectorState();
@@ -140,7 +139,6 @@ class _DeliveryDateSelectorState extends State<DeliveryDateSelector> {
                     color: Theme.of(
                       context,
                     ).colorScheme.primary.withOpacity(0.3),
-                    width: UIConstants.borderWidth,
                   ),
                   borderRadius: BorderRadius.circular(UIConstants.radius),
                 ),
@@ -227,15 +225,15 @@ class _DeliveryDateSelectorState extends State<DeliveryDateSelector> {
 
   Widget _buildQuickSelectPills(BuildContext context) {
     final pills = [
-      _PillOption('1D', '1 Day', 1),
-      _PillOption('2D', '2 Days', 2),
-      _PillOption('3D', '3 Days', 3),
-      _PillOption('1W', '1 Week', 7),
-      _PillOption('2W', '2 Weeks', 14),
-      _PillOption('3W', '3 Weeks', 21),
-      _PillOption('1M', '1 Month', 30),
-      _PillOption('1.5M', '1.5 Months', 45),
-      _PillOption('2M', '2 Months', 60),
+      const _PillOption('1D', '1 Day', 1),
+      const _PillOption('2D', '2 Days', 2),
+      const _PillOption('3D', '3 Days', 3),
+      const _PillOption('1W', '1 Week', 7),
+      const _PillOption('2W', '2 Weeks', 14),
+      const _PillOption('3W', '3 Weeks', 21),
+      const _PillOption('1M', '1 Month', 30),
+      const _PillOption('1.5M', '1.5 Months', 45),
+      const _PillOption('2M', '2 Months', 60),
     ];
 
     return Wrap(
@@ -310,14 +308,6 @@ class _DeliveryDateSelectorState extends State<DeliveryDateSelector> {
     );
 
     widget.onDateChanged(newDate);
-
-    Future.delayed(const Duration(milliseconds: 1500), () {
-      if (mounted && _selectedPillLabel == pill.abbreviation) {
-        setState(() {
-          _selectedPillLabel = null;
-        });
-      }
-    });
   }
 
   Future<void> _openCalendarPicker(BuildContext context) async {
@@ -352,9 +342,9 @@ class _DeliveryDateSelectorState extends State<DeliveryDateSelector> {
 }
 
 class _PillOption {
+
+  const _PillOption(this.abbreviation, this.fullLabel, this.days);
   final String abbreviation;
   final String fullLabel;
   final int days;
-
-  const _PillOption(this.abbreviation, this.fullLabel, this.days);
 }

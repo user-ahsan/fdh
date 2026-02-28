@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'app_database.dart';
+
 import '../../../../shared/services/core/detailed_logger.dart';
+import 'app_database.dart';
 
 /// Handles legacy schema migrations and self-healing logic
 /// Separated from AppDatabase to keep the main database file clean
@@ -77,7 +77,7 @@ class SchemaMigrations {
     try {
       // Check for critical columns in orders table
       final columns = await db.customSelect(
-        "PRAGMA table_info(orders)",
+        'PRAGMA table_info(orders)',
         readsFrom: {},
       ).get();
       
@@ -108,7 +108,7 @@ class SchemaMigrations {
   }
 
   /// Create performance indexes for better query performance
-  static Future<void> createIndexes(Migrator m) async {
+  Future<void> createIndexes(Migrator m) async {
     try {
       // Index on orders.updated_at for faster sorting in getAllOrders
       await m.issueCustomQuery(

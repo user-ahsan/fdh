@@ -27,7 +27,7 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
       body: Column(
         children: [
           // Tab bar
-          Container(
+          DecoratedBox(
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: Colors.grey[300]!)),
             ),
@@ -46,8 +46,8 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
               index: selectedTab.value,
               children: [
                 _buildStatusTab(context, ref, isLoading),
-                _buildLogsTab(context, ref),
-                _buildFailedTab(context, ref),
+                const _LogsTabWidget(),
+                const _FailedTabWidget(),
               ],
             ),
           ),
@@ -68,7 +68,7 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
           border: isSelected
-              ? Border(bottom: BorderSide(color: Colors.blue, width: 2))
+              ? const Border(bottom: BorderSide(color: Colors.blue, width: 2))
               : null,
         ),
         child: Text(
@@ -256,11 +256,21 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildLogsTab(BuildContext context, WidgetRef ref) {
-    return FutureBuilder<List<SyncLog>>(
-      future: ref.read(ordersDaoProvider).getSyncLogs(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+  }
+}
+
+class _LogsTabWidget extends HookConsumerWidget {
+  const _LogsTabWidget();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Memoize the future so we only fetch once per mount/refresh
+    final logsFuture = useMemoized(
+      () => ref.read(ordersDaoProvider).getSyncLogs(),
+    );
+    final snapshot = useFuture(logsFuture);
+
+    if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
 
@@ -328,15 +338,25 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
             );
           },
         );
-      },
-    );
+              ),
+            )
+          },
+        );
   }
+}
 
-  Widget _buildFailedTab(BuildContext context, WidgetRef ref) {
-    return FutureBuilder<List<SyncLog>>(
-      future: ref.read(ordersDaoProvider).getFailedSyncLogs(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+class _FailedTabWidget extends HookConsumerWidget {
+  const _FailedTabWidget();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Memoize to prevent infinite re-renders or queries
+    final failedLogsFuture = useMemoized(
+      () => ref.read(ordersDaoProvider).getFailedSyncLogs(),
+    );
+    final snapshot = useFuture(failedLogsFuture);
+
+    if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
 
@@ -405,8 +425,6 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
             );
           },
         );
-      },
-    );
   }
 
   Widget _buildSyncStatusIcon(String status) {
@@ -432,7 +450,7 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
     }
   }
 
-  Widget _buildLogStatusIcon(String status) {
+  static Widget _buildLogStatusIcon(String status) {
     if (status.contains('error') ||
         status.contains('failed') ||
         status.contains('exception')) {
@@ -452,7 +470,7 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
     }
   }
 
-  String _getSyncStatusText(String status) {
+  static String _getSyncStatusText(String status) {
     switch (status) {
       case 'syncing':
         return 'Database sync in progress...';
@@ -471,12 +489,12 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
     }
   }
 
-  String _formatDateTime(DateTime dateTime) {
+  static String _formatDateTime(DateTime dateTime) {
     final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
     return '${localTime.day}/${localTime.month}/${localTime.year} ${localTime.hour}:${localTime.minute.toString().padLeft(2, '0')}';
   }
 
-  String _getLogMessage(String status, String message) {
+  static String _getLogMessage(String status, String message) {
     if (status.contains('error') ||
         status.contains('failed') ||
         status.contains('exception')) {
@@ -486,7 +504,7 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
     }
   }
 
-  TextStyle _getLogMessageStyle(String status) {
+  static TextStyle _getLogMessageStyle(String status) {
     if (status.contains('error') ||
         status.contains('failed') ||
         status.contains('exception')) {
@@ -584,7 +602,7 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed ?? false) {
       try {
         await ref.read(ordersDaoProvider).clearSyncLogs();
 

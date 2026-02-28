@@ -12,9 +12,9 @@ enum SyncOperation {
 }
 
 class SyncCoordinator {
-  static final SyncCoordinator _instance = SyncCoordinator._internal();
   factory SyncCoordinator() => _instance;
   SyncCoordinator._internal();
+  static final SyncCoordinator _instance = SyncCoordinator._internal();
 
   final Map<SyncOperation, Completer<SyncResult>> _activeSyncs = {};
   final Map<SyncOperation, DateTime> _lastSyncTimes = {};
@@ -22,14 +22,36 @@ class SyncCoordinator {
 
   static const Duration _minSyncInterval = Duration(seconds: 5);
 
+  // Check if two operations conflict (meaning they mutate the same data sets)
+  bool _conflicts(SyncOperation op1, SyncOperation op2) {
+    if (op1 == op2) return true;
+    if (op1 == SyncOperation.settingsSync || op2 == SyncOperation.settingsSync) return false;
+    if (op1 == SyncOperation.realtimeSync || op2 == SyncOperation.realtimeSync) return false;
+    if (op1 == SyncOperation.attachmentsOnly || op2 == SyncOperation.attachmentsOnly) return false;
+    
+    // Bulk or order syncs should be mutually exclusive
+    return true;
+  }
+
   Future<SyncResult> coordinateSync(
     SyncOperation operation,
     Future<SyncResult> Function() syncFunction, {
     bool force = false,
   }) async {
-    if (_activeSyncs.containsKey(operation)) {
-      debugPrint('Sync $operation already in progress, waiting...');
-      return await _activeSyncs[operation]!.future;
+    // Check for conflicting sync operations
+    for (final activeOp in _activeSyncs.keys) {
+      if (_conflicts(operation, activeOp)) {
+        if (activeOp == operation) {
+          debugPrint('Sync $operation already in progress, waiting...');
+          return _activeSyncs[operation]!.future;
+        }
+        debugPrint('Conflicting sync ($activeOp) in progress, skipping $operation');
+        return SyncResult(
+          success: false,
+          skipped: true,
+          reason: 'Conflicting sync ($activeOp) already in progress',
+        );
+      }
     }
 
     if (!force) {
@@ -67,37 +89,25 @@ class SyncCoordinator {
     }
   }
 
-  bool isSyncInProgress(SyncOperation operation) {
-    return _activeSyncs.containsKey(operation);
-  }
+  bool isSyncInProgress(SyncOperation operation) => _activeSyncs.containsKey(operation);
 
-  bool isAnySyncInProgress() {
-    return _activeSyncs.isNotEmpty;
-  }
+  bool isAnySyncInProgress() => _activeSyncs.isNotEmpty;
 
   void reset() {
     _activeSyncs.clear();
     _lastSyncTimes.clear();
   }
 
-  Map<String, dynamic> getSyncStats() {
-    return {
+  Map<String, dynamic> getSyncStats() => {
       'active_syncs': _activeSyncs.keys.map((e) => e.toString()).toList(),
       'last_sync_times': _lastSyncTimes.map(
         (k, v) => MapEntry(k.toString(), v.toIso8601String()),
       ),
       'sync_counts': _syncCounts.map((k, v) => MapEntry(k.toString(), v)),
     };
-  }
 }
 
 class SyncResult {
-  final bool success;
-  final bool skipped;
-  final String? reason;
-  final String? error;
-  final int? recordsSynced;
-  final Duration? duration;
 
   SyncResult({
     required this.success,
@@ -107,4 +117,10 @@ class SyncResult {
     this.recordsSynced,
     this.duration,
   });
+  final bool success;
+  final bool skipped;
+  final String? reason;
+  final String? error;
+  final int? recordsSynced;
+  final Duration? duration;
 }

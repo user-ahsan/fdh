@@ -1,25 +1,25 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+
 import '../../features/orders/data/db/app_database.dart';
-import '../services/media/image_attachment_service.dart';
 import '../providers/providers.dart';
 import '../services/core/permission_manager.dart';
+import '../services/media/image_attachment_service.dart';
 
 class ImageAttachmentWidget extends HookConsumerWidget {
+
+  const ImageAttachmentWidget({
+    required this.orderId, required this.attachments, super.key,
+    this.onAttachmentsChanged,
+    this.isTemporary = false,
+  });
   final String orderId;
   final List<Attachment> attachments;
   final VoidCallback? onAttachmentsChanged;
   final bool isTemporary;
-
-  const ImageAttachmentWidget({
-    super.key,
-    required this.orderId,
-    required this.attachments,
-    this.onAttachmentsChanged,
-    this.isTemporary = false,
-  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -101,7 +101,6 @@ class ImageAttachmentWidget extends HookConsumerWidget {
               crossAxisCount: 3,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
-              childAspectRatio: 1,
             ),
             itemCount: attachments.length,
             itemBuilder: (context, index) {
@@ -125,11 +124,56 @@ class ImageAttachmentWidget extends HookConsumerWidget {
     ImageAttachmentService imageAttachmentService,
     Attachment attachment,
     ValueNotifier<bool> isLoading,
-  ) {
+  ) => _AttachmentThumbnailWidget(
+      attachment: attachment,
+      isLoading: isLoading,
+      onDelete: () => _deleteAttachment(
+        context,
+        ref,
+        imageAttachmentService,
+        attachment,
+        isLoading,
+      ),
+      onPreview: () => _showImagePreview(
+        context,
+        ref,
+        imageAttachmentService,
+        attachment,
+      ),
+    );
+class _AttachmentThumbnailWidget extends HookConsumerWidget {
+  final Attachment attachment;
+  final ValueNotifier<bool> isLoading;
+  final VoidCallback onDelete;
+  final VoidCallback onPreview;
+
+  const _AttachmentThumbnailWidget({
+    required this.attachment,
+    required this.isLoading,
+    required this.onDelete,
+    required this.onPreview,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final imageAttachmentService = ref.read(imageAttachmentServiceProvider);
+
+    // Cache the futures so they don't re-run on every parent widget rebuild.
+    final thumbnailFuture = useMemoized(
+      () => imageAttachmentService.getAttachmentThumbnail(attachment),
+      [attachment.id, attachment.updatedAt],
+    );
+    final mainFileFuture = useMemoized(
+      () => imageAttachmentService.getAttachmentFile(attachment),
+      [attachment.id, attachment.updatedAt],
+    );
+
+    // Wrap in useFuture for reactivity
+    final thumbnailSnapshot = useFuture(thumbnailFuture);
+
     return GestureDetector(
-      onTap: () =>
-          _showImagePreview(context, ref, imageAttachmentService, attachment),
-      child: Container(
+      onTap: onPreview,
+      child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border.all(color: Colors.grey.shade300),
           borderRadius: BorderRadius.circular(8),
@@ -138,13 +182,10 @@ class ImageAttachmentWidget extends HookConsumerWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: FutureBuilder<File?>(
-                future: imageAttachmentService.getAttachmentThumbnail(
-                  attachment,
-                ),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return Container(
+              child: Builder(
+                builder: (context) {
+                  if (thumbnailSnapshot.connectionState == ConnectionState.waiting) {
+                    return ColoredBox(
                       color: Colors.grey.shade200,
                       child: const Center(
                         child: SizedBox(
@@ -152,29 +193,23 @@ class ImageAttachmentWidget extends HookConsumerWidget {
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.grey,
-                            ),
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.grey),
                           ),
                         ),
                       ),
                     );
-                  } else if (snapshot.hasData && snapshot.data != null) {
+                  } else if (thumbnailSnapshot.hasData && thumbnailSnapshot.data != null) {
                     return Image.file(
-                      snapshot.data!,
+                      thumbnailSnapshot.data!,
                       fit: BoxFit.cover,
                       width: double.infinity,
                       height: double.infinity,
-                      errorBuilder: (context, error, stackTrace) {
-                        // Fallback to main image if thumbnail fails
-                        return FutureBuilder<File?>(
-                          future: imageAttachmentService.getAttachmentFile(
-                            attachment,
-                          ),
+                      cacheWidth: 300, // Downsample image for memory optimization
+                      errorBuilder: (context, error, stackTrace) => FutureBuilder<File?>(
+                          future: mainFileFuture,
                           builder: (context, mainSnapshot) {
-                            if (mainSnapshot.connectionState ==
-                                ConnectionState.waiting) {
-                              return Container(
+                            if (mainSnapshot.connectionState == ConnectionState.waiting) {
+                              return ColoredBox(
                                 color: Colors.grey.shade200,
                                 child: const Center(
                                   child: SizedBox(
@@ -182,23 +217,21 @@ class ImageAttachmentWidget extends HookConsumerWidget {
                                     height: 20,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.grey,
-                                      ),
+                                      valueColor: AlwaysStoppedAnimation<Color>(Colors.grey),
                                     ),
                                   ),
                                 ),
                               );
-                            } else if (mainSnapshot.hasData &&
-                                mainSnapshot.data != null) {
+                            } else if (mainSnapshot.hasData && mainSnapshot.data != null) {
                               return Image.file(
                                 mainSnapshot.data!,
                                 fit: BoxFit.cover,
                                 width: double.infinity,
                                 height: double.infinity,
+                                cacheWidth: 300, // Downsample image
                               );
                             } else {
-                              return Container(
+                              return ColoredBox(
                                 color: Colors.grey.shade200,
                                 child: const Icon(
                                   Icons.image,
@@ -208,11 +241,10 @@ class ImageAttachmentWidget extends HookConsumerWidget {
                               );
                             }
                           },
-                        );
-                      },
+                        ),
                     );
                   } else {
-                    return Container(
+                    return ColoredBox(
                       color: Colors.grey.shade200,
                       child: const Icon(
                         Icons.image,
@@ -227,22 +259,14 @@ class ImageAttachmentWidget extends HookConsumerWidget {
             Positioned(
               top: 4,
               right: 4,
-              child: Container(
+              child: DecoratedBox(
                 decoration: const BoxDecoration(
                   color: Colors.black54,
                   shape: BoxShape.circle,
                 ),
                 child: IconButton(
                   icon: const Icon(Icons.close, color: Colors.white, size: 16),
-                  onPressed: isLoading.value
-                      ? null
-                      : () => _deleteAttachment(
-                          context,
-                          ref,
-                          imageAttachmentService,
-                          attachment,
-                          isLoading,
-                        ),
+                  onPressed: isLoading.value ? null : onDelete,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
                     minWidth: 24,
@@ -251,16 +275,15 @@ class ImageAttachmentWidget extends HookConsumerWidget {
                 ),
               ),
             ),
-            // File size and processing indicator
             Positioned(
               bottom: 0,
               left: 0,
               right: 0,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: Colors.black54,
-                  borderRadius: const BorderRadius.only(
+                  borderRadius: BorderRadius.only(
                     bottomLeft: Radius.circular(8),
                     bottomRight: Radius.circular(8),
                   ),
@@ -269,12 +292,11 @@ class ImageAttachmentWidget extends HookConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _formatFileSize(attachment.fileSize),
+                      formatFileSize(attachment.fileSize),
                       style: const TextStyle(color: Colors.white, fontSize: 10),
                       textAlign: TextAlign.center,
                     ),
-                    if (attachment.syncStatus != 'synced' &&
-                        attachment.syncStatus != 'local')
+                    if (attachment.syncStatus == 'uploading')
                       const Padding(
                         padding: EdgeInsets.only(top: 2),
                         child: SizedBox(
@@ -282,9 +304,7 @@ class ImageAttachmentWidget extends HookConsumerWidget {
                           height: 14,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                           ),
                         ),
                       ),
@@ -297,6 +317,17 @@ class ImageAttachmentWidget extends HookConsumerWidget {
       ),
     );
   }
+
+  String formatFileSize(int bytes) {
+    if (bytes < 1024) {
+      return '${bytes}B';
+    } else if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)}KB';
+    } else {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)}MB';
+    }
+  }
+}
 
   Future<void> _addImageFromCamera(
     BuildContext context,
@@ -455,7 +486,7 @@ class ImageAttachmentWidget extends HookConsumerWidget {
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed ?? false) {
       isLoading.value = true;
       try {
         await imageAttachmentService.deleteAttachment(attachment);
@@ -519,9 +550,9 @@ class ImageAttachmentWidget extends HookConsumerWidget {
                     right: 0,
                     child: Container(
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         color: Colors.black54,
-                        borderRadius: const BorderRadius.only(
+                        borderRadius: BorderRadius.only(
                           bottomLeft: Radius.circular(8),
                           bottomRight: Radius.circular(8),
                         ),

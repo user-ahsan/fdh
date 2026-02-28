@@ -1,12 +1,4 @@
 class GarmentType {
-  final String id;
-  final String name;
-  final String displayName;
-  final List<String> measurementFields;
-  final Map<String, String> measurementLabels;
-  final bool isBuiltIn;
-  final bool isActive;
-  final int sortOrder;
 
   const GarmentType({
     required this.id,
@@ -18,6 +10,14 @@ class GarmentType {
     this.isActive = true,
     this.sortOrder = 0,
   });
+  final String id;
+  final String name;
+  final String displayName;
+  final List<String> measurementFields;
+  final Map<String, String> measurementLabels;
+  final bool isBuiltIn;
+  final bool isActive;
+  final int sortOrder;
 
   // Built-in garment types
   static const GarmentType sherwani = GarmentType(
@@ -145,8 +145,7 @@ class GarmentType {
     bool? isBuiltIn,
     bool? isActive,
     int? sortOrder,
-  }) {
-    return GarmentType(
+  }) => GarmentType(
       id: id ?? this.id,
       name: name ?? this.name,
       displayName: displayName ?? this.displayName,
@@ -156,7 +155,6 @@ class GarmentType {
       isActive: isActive ?? this.isActive,
       sortOrder: sortOrder ?? this.sortOrder,
     );
-  }
 
   static GarmentType fromString(String value) {
     final name = value.toLowerCase();
@@ -200,8 +198,7 @@ class GarmentType {
     }
   }
 
-  static GarmentType fromJson(Map<String, dynamic> json) {
-    return GarmentType(
+  static GarmentType fromJson(Map<String, dynamic> json) => GarmentType(
       id: json['id'] as String,
       name: json['name'] as String,
       displayName: json['displayName'] as String,
@@ -213,10 +210,8 @@ class GarmentType {
       isActive: json['isActive'] as bool? ?? true,
       sortOrder: json['sortOrder'] as int? ?? 0,
     );
-  }
 
-  Map<String, dynamic> toJson() {
-    return {
+  Map<String, dynamic> toJson() => {
       'id': id,
       'name': name,
       'displayName': displayName,
@@ -226,7 +221,6 @@ class GarmentType {
       'isActive': isActive,
       'sortOrder': sortOrder,
     };
-  }
 
   @override
   bool operator ==(Object other) {
@@ -238,14 +232,10 @@ class GarmentType {
   int get hashCode => id.hashCode;
 
   @override
-  String toString() {
-    return 'GarmentType(id: $id, name: $name, displayName: $displayName, isBuiltIn: $isBuiltIn)';
-  }
+  String toString() => 'GarmentType(id: $id, name: $name, displayName: $displayName, isBuiltIn: $isBuiltIn)';
 
-  // Simplified: Only return built-in values
-  static List<GarmentType> get values {
-    final list = List<GarmentType>.from(builtInValues)
-      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-    return list;
-  }
+  // Simplified: Only return built-in values (cached and sorted once)
+  static final List<GarmentType> values = List.unmodifiable(
+    [...builtInValues]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)),
+  );
 }

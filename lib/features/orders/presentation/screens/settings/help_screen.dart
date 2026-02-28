@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class HelpScreen extends StatelessWidget {
-  const HelpScreen({Key? key}) : super(key: key);
+  const HelpScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
+  Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: const Text('Help & Support')),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -65,7 +64,7 @@ class HelpScreen extends StatelessWidget {
                 ),
                 _buildFAQItem(
                   'Can I use the app offline?',
-                  'Yes, you can create and edit orders offline. Changes will sync when you\'re back online.',
+                  "Yes, you can create and edit orders offline. Changes will sync when you're back online.",
                 ),
                 _buildFAQItem(
                   'How do I backup my data?',
@@ -111,15 +110,15 @@ class HelpScreen extends StatelessWidget {
           Card(
             child: Column(
               children: [
-                ListTile(
-                  leading: const Icon(Icons.info),
-                  title: const Text('Version'),
-                  subtitle: const Text('1.0.0'),
+                const ListTile(
+                  leading: Icon(Icons.info),
+                  title: Text('Version'),
+                  subtitle: Text('1.0.0'),
                 ),
-                ListTile(
-                  leading: const Icon(Icons.update),
-                  title: const Text('Last Updated'),
-                  subtitle: const Text('January 2024'),
+                const ListTile(
+                  leading: Icon(Icons.update),
+                  title: Text('Last Updated'),
+                  subtitle: Text('January 2024'),
                 ),
                 ListTile(
                   leading: const Icon(Icons.privacy_tip),
@@ -141,10 +140,8 @@ class HelpScreen extends StatelessWidget {
         ],
       ),
     );
-  }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
+  Widget _buildSectionHeader(String title) => Padding(
       padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
       child: Text(
         title,
@@ -155,46 +152,39 @@ class HelpScreen extends StatelessWidget {
         ),
       ),
     );
-  }
 
   Widget _buildHelpTile(
     String title,
     String subtitle,
     IconData icon,
     VoidCallback onTap,
-  ) {
-    return ListTile(
+  ) => ListTile(
       leading: Icon(icon),
       title: Text(title),
       subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
     );
-  }
 
-  Widget _buildFAQItem(String question, String answer) {
-    return ExpansionTile(
+  Widget _buildFAQItem(String question, String answer) => ExpansionTile(
       title: Text(question),
       children: [
         Padding(padding: const EdgeInsets.all(16), child: Text(answer)),
       ],
     );
-  }
 
   Widget _buildContactTile(
     String title,
     String subtitle,
     IconData icon,
     VoidCallback onTap,
-  ) {
-    return ListTile(
+  ) => ListTile(
       leading: Icon(icon),
       title: Text(title),
       subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
     );
-  }
 
   Future<void> _showGettingStartedDialog(BuildContext context) async {
     await showDialog(
@@ -381,7 +371,7 @@ class HelpScreen extends StatelessWidget {
   }
 
   Future<void> _launchEmail(String email) async {
-    final Uri emailUri = Uri(
+    final emailUri = Uri(
       scheme: 'mailto',
       path: email,
       query: 'subject=DulhaHouse Support Request',
@@ -393,7 +383,7 @@ class HelpScreen extends StatelessWidget {
   }
 
   Future<void> _launchPhone(String phone) async {
-    final Uri phoneUri = Uri(scheme: 'tel', path: phone);
+    final phoneUri = Uri(scheme: 'tel', path: phone);
 
     if (await canLaunchUrl(phoneUri)) {
       await launchUrl(phoneUri);

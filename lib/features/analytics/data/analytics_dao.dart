@@ -21,7 +21,7 @@ class AnalyticsDao extends DatabaseAccessor<AppDatabase>
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final startOfWeek = today.subtract(Duration(days: today.weekday - 1));
-    final startOfMonth = DateTime(now.year, now.month, 1);
+    final startOfMonth = DateTime(now.year, now.month);
 
     // Get all non-deleted orders
     final allOrders = await (select(
@@ -30,12 +30,10 @@ class AnalyticsDao extends DatabaseAccessor<AppDatabase>
 
     // Filter by date range if provided
     final filteredOrders = (startDate != null && endDate != null)
-        ? allOrders.where((o) {
-            return o.createdAt.isAfter(
+        ? allOrders.where((o) => o.createdAt.isAfter(
                   startDate.subtract(const Duration(seconds: 1)),
                 ) &&
-                o.createdAt.isBefore(endDate.add(const Duration(days: 1)));
-          }).toList()
+                o.createdAt.isBefore(endDate.add(const Duration(days: 1)))).toList()
         : allOrders;
 
     // Calculate financial metrics
@@ -64,22 +62,18 @@ class AnalyticsDao extends DatabaseAccessor<AppDatabase>
     );
 
     // Week revenue
-    final weekOrders = allOrders.where((o) {
-      return o.createdAt.isAfter(
+    final weekOrders = allOrders.where((o) => o.createdAt.isAfter(
         startOfWeek.subtract(const Duration(seconds: 1)),
-      );
-    });
+      ));
     final weekRevenue = weekOrders.fold<double>(
       0,
       (sum, order) => sum + order.total,
     );
 
     // Month revenue
-    final monthOrders = allOrders.where((o) {
-      return o.createdAt.isAfter(
+    final monthOrders = allOrders.where((o) => o.createdAt.isAfter(
         startOfMonth.subtract(const Duration(seconds: 1)),
-      );
-    });
+      ));
     final monthRevenue = monthOrders.fold<double>(
       0,
       (sum, order) => sum + order.total,
@@ -92,9 +86,7 @@ class AnalyticsDao extends DatabaseAccessor<AppDatabase>
     final completedOrders = filteredOrders
         .where((o) => o.status == 'completed')
         .length;
-    final overdueOrders = allOrders.where((o) {
-      return o.status != 'completed' && o.deliveryDate.isBefore(now);
-    }).length;
+    final overdueOrders = allOrders.where((o) => o.status != 'completed' && o.deliveryDate.isBefore(now)).length;
 
     // Payment statistics
     final fullyPaidOrders = filteredOrders
@@ -112,7 +104,7 @@ class AnalyticsDao extends DatabaseAccessor<AppDatabase>
     final ordersByStatus = _getOrdersByStatus(filteredOrders);
 
     // Top customers
-    final topCustomers = _getTopCustomers(filteredOrders, limit: 10);
+    final topCustomers = _getTopCustomers(filteredOrders);
 
     // Average metrics
     final averageOrderValue = filteredOrders.isEmpty
@@ -157,17 +149,15 @@ class AnalyticsDao extends DatabaseAccessor<AppDatabase>
     final now = DateTime.now();
     final trendData = <DailyRevenue>[];
 
-    for (int i = days - 1; i >= 0; i--) {
+    for (var i = days - 1; i >= 0; i--) {
       final date = now.subtract(Duration(days: i));
       final dayStart = DateTime(date.year, date.month, date.day);
       final dayEnd = dayStart.add(const Duration(days: 1));
 
-      final dayOrders = orders.where((o) {
-        return o.createdAt.isAfter(
+      final dayOrders = orders.where((o) => o.createdAt.isAfter(
               dayStart.subtract(const Duration(seconds: 1)),
             ) &&
-            o.createdAt.isBefore(dayEnd);
-      }).toList();
+            o.createdAt.isBefore(dayEnd)).toList();
 
       final revenue = dayOrders.fold<double>(
         0,
@@ -256,7 +246,7 @@ class AnalyticsDao extends DatabaseAccessor<AppDatabase>
             .get();
 
     final monthlyRevenue = <int, double>{};
-    for (int month = 1; month <= 12; month++) {
+    for (var month = 1; month <= 12; month++) {
       monthlyRevenue[month] = 0;
     }
 

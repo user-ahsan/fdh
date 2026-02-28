@@ -3,11 +3,6 @@ import '../models/app_error.dart';
 
 /// State representing error information and retry status
 class ErrorState {
-  final AppError? error;
-  final bool isRetrying;
-  final int retryCount;
-  final DateTime? lastRetryAt;
-  final int maxRetries;
 
   const ErrorState({
     this.error,
@@ -16,6 +11,11 @@ class ErrorState {
     this.lastRetryAt,
     this.maxRetries = 3,
   });
+  final AppError? error;
+  final bool isRetrying;
+  final int retryCount;
+  final DateTime? lastRetryAt;
+  final int maxRetries;
 
   /// Check if retry limit has been reached
   bool get hasExceededRetryLimit => retryCount >= maxRetries;
@@ -24,12 +24,10 @@ class ErrorState {
   bool get hasError => error != null;
 
   /// Check if can retry
-  bool get canRetry {
-    return hasError &&
+  bool get canRetry => hasError &&
         !isRetrying &&
         !hasExceededRetryLimit &&
         (error?.shouldRetry ?? false);
-  }
 
   /// Get time since last retry
   Duration? get timeSinceLastRetry {
@@ -45,25 +43,21 @@ class ErrorState {
     DateTime? lastRetryAt,
     int? maxRetries,
     bool clearError = false,
-  }) {
-    return ErrorState(
+  }) => ErrorState(
       error: clearError ? null : (error ?? this.error),
       isRetrying: isRetrying ?? this.isRetrying,
       retryCount: retryCount ?? this.retryCount,
       lastRetryAt: lastRetryAt ?? this.lastRetryAt,
       maxRetries: maxRetries ?? this.maxRetries,
     );
-  }
 
   @override
-  String toString() {
-    return 'ErrorState(error: $error, isRetrying: $isRetrying, retryCount: $retryCount)';
-  }
+  String toString() => 'ErrorState(error: $error, isRetrying: $isRetrying, retryCount: $retryCount)';
 }
 
 /// Notifier for managing error state
 class ErrorNotifier extends StateNotifier<ErrorState> {
-  ErrorNotifier(Ref ref) : super(const ErrorState());
+  ErrorNotifier() : super(const ErrorState());
 
   /// Set an error
   void setError(AppError error) {
@@ -136,26 +130,16 @@ class ErrorNotifier extends StateNotifier<ErrorState> {
 /// Global error state provider
 final errorStateProvider = StateNotifierProvider<ErrorNotifier, ErrorState>((
   ref,
-) {
-  return ErrorNotifier(ref);
-});
+) => ErrorNotifier(ref));
 
 /// Provider for checking if there's an active error
-final hasErrorProvider = Provider<bool>((ref) {
-  return ref.watch(errorStateProvider).hasError;
-});
+final hasErrorProvider = Provider<bool>((ref) => ref.watch(errorStateProvider).hasError);
 
 /// Provider for checking if retry is in progress
-final isRetryingProvider = Provider<bool>((ref) {
-  return ref.watch(errorStateProvider).isRetrying;
-});
+final isRetryingProvider = Provider<bool>((ref) => ref.watch(errorStateProvider).isRetrying);
 
 /// Provider for checking if can retry
-final canRetryProvider = Provider<bool>((ref) {
-  return ref.watch(errorStateProvider).canRetry;
-});
+final canRetryProvider = Provider<bool>((ref) => ref.watch(errorStateProvider).canRetry);
 
 /// Provider for getting current error message
-final currentErrorMessageProvider = Provider<String?>((ref) {
-  return ref.watch(errorStateProvider).error?.userMessage;
-});
+final currentErrorMessageProvider = Provider<String?>((ref) => ref.watch(errorStateProvider).error?.userMessage);

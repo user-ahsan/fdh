@@ -1,24 +1,25 @@
-import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:io';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as path_pkg;
 
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:path/path.dart' as path_pkg;
+import 'package:path_provider/path_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../../shared/providers/providers.dart';
 import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/services/media/file_picker_service.dart';
 import '../../../../../shared/services/printing/image_header_analyzer.dart';
-import 'package:file_picker/file_picker.dart';
-import '../../../../../shared/providers/providers.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../settings/print_settings_screen.dart';
 // Import/Export moved to app drawer
 // Garment type management hidden (available for future use)
 // ignore: unused_import
 import '../garments/garment_type_management_screen.dart';
+import '../settings/print_settings_screen.dart';
 
 class ToolsScreen extends StatefulHookConsumerWidget {
-  const ToolsScreen({Key? key}) : super(key: key);
+  const ToolsScreen({super.key});
 
   @override
   ConsumerState<ToolsScreen> createState() => _ToolsScreenState();
@@ -52,8 +53,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
+  Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: const Text('Tools')),
       body: ListView(
         children: [
@@ -223,7 +223,6 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
         ],
       ),
     );
-  }
 
   Widget _section(String title) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -283,8 +282,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
           const SizedBox(height: 12),
           ValueListenableBuilder<String>(
             valueListenable: logoPath,
-            builder: (context, path, _) {
-              return Row(
+            builder: (context, path, _) => Row(
                 children: [
                   Container(
                     width: 56,
@@ -390,20 +388,17 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
                     ),
                   ),
                 ],
-              );
-            },
+              ),
           ),
           const SizedBox(height: 8),
           ValueListenableBuilder<bool>(
             valueListenable: jobSheetLogoEnabled,
-            builder: (context, enabled, _) {
-              return SwitchListTile(
+            builder: (context, enabled, _) => SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Show logo on job sheets'),
                 value: enabled,
                 onChanged: (v) => jobSheetLogoEnabled.value = v,
-              );
-            },
+              ),
           ),
           const SizedBox(height: 16),
           const Text(
@@ -413,8 +408,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
           const SizedBox(height: 8),
           ValueListenableBuilder<String>(
             valueListenable: headerPath,
-            builder: (context, path, _) {
-              return Column(
+            builder: (context, path, _) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (path.isNotEmpty)
@@ -462,7 +456,6 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
                             final result = await FilePicker.platform.pickFiles(
                               type: FileType.custom,
                               allowedExtensions: ['png', 'jpg', 'jpeg', 'svg'],
-                              allowMultiple: false,
                             );
 
                             if (result != null && result.files.isNotEmpty) {
@@ -568,8 +561,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
                     ],
                   ),
                 ],
-              );
-            },
+              ),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -657,18 +649,18 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
     }
   }
 
-  void _syncToCloudInBackground(
+  Future<void> _syncToCloudInBackground(
     ValueNotifier<String> logoPath,
     ValueNotifier<String> headerPath,
     BuildContext context,
   ) async {
-    bool logoSuccess = true;
-    bool headerSuccess = true;
+    var logoSuccess = true;
+    var headerSuccess = true;
 
     try {
       if (logoPath.value.isNotEmpty && !logoPath.value.startsWith('http')) {
         print('[ToolsScreen] Uploading logo to cloud in background');
-        final String? cloudUrl =
+        final cloudUrl =
             await SettingsService.uploadBusinessLogoToCloud(
               logoPath.value,
             ).timeout(const Duration(seconds: 30));
@@ -689,7 +681,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
 
       if (headerPath.value.isNotEmpty && !headerPath.value.startsWith('http')) {
         print('[ToolsScreen] Uploading header to cloud in background');
-        final String? cloudUrl = await SettingsService.uploadHeaderToCloud(
+        final cloudUrl = await SettingsService.uploadHeaderToCloud(
           headerPath.value,
         ).timeout(const Duration(seconds: 30));
         headerSuccess = cloudUrl != null;
@@ -726,7 +718,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
           ),
         );
       } else {
-        String errorMessage = 'Cloud sync incomplete';
+        var errorMessage = 'Cloud sync incomplete';
         if (!logoSuccess && !headerSuccess) {
           errorMessage = 'Failed to sync logo and header to cloud';
         } else if (!logoSuccess) {
@@ -739,7 +731,6 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
           SnackBar(
             content: Text('$errorMessage. Check storage bucket configuration.'),
             backgroundColor: Colors.orange,
-            duration: Duration(seconds: 4),
             action: SnackBarAction(
               label: 'Help',
               onPressed: () => _showStorageSetupHelp(context),
@@ -773,8 +764,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
   }
 
   // Build image widget for cloud URLs (shows loading state)
-  Widget _buildCloudImage(String cloudUrl) {
-    return Container(
+  Widget _buildCloudImage(String cloudUrl) => Container(
       width: 56,
       height: 56,
       alignment: Alignment.center,
@@ -796,7 +786,6 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
         ],
       ),
     );
-  }
 
   void _showImageAnalysisDialog(
     BuildContext context,

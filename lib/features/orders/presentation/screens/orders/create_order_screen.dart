@@ -1,33 +1,33 @@
+import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:drift/drift.dart' as drift;
-import '../../../../../shared/providers/providers.dart';
+
 import '../../../../../shared/models/order.dart' as models;
-import '../../../data/db/app_database.dart';
-import '../../../../../shared/widgets/image_attachment_widget.dart';
+import '../../../../../shared/providers/providers.dart';
 import '../../../../../shared/services/core/detailed_logger.dart';
 import '../../../../../shared/services/core/performance_logger.dart';
 import '../../../../../shared/services/notifications/timezone_helper.dart';
-
 // Import all the new widgets
 import '../../../../../shared/widgets/delivery_date_selector.dart';
+import '../../../../../shared/widgets/image_attachment_widget.dart';
 import '../../../../../shared/widgets/order_measurements_editor.dart';
 import '../../../../../shared/widgets/order_reminder_widget.dart';
+import '../../../data/db/app_database.dart';
 import '../../widgets/custom_order_number_field.dart';
 import '../../widgets/customer_info_section.dart';
-import '../../widgets/payment_info_section.dart';
-import '../../widgets/order_notes_field.dart';
 import '../../widgets/garment_selection_section.dart';
+import '../../widgets/order_notes_field.dart';
+import '../../widgets/payment_info_section.dart';
 
-class CreateOrderScreen extends HookConsumerWidget {
-  final String? orderId; // If provided, this is an edit operation
+class CreateOrderScreen extends HookConsumerWidget { // If provided, this is an edit operation
 
-  const CreateOrderScreen({Key? key, this.orderId}) : super(key: key);
+  const CreateOrderScreen({super.key, this.orderId});
+  final String? orderId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final formKey = useMemoized(() => GlobalKey<FormState>());
+    final formKey = useMemoized(GlobalKey<FormState>.new);
 
     // Controllers
     final customOrderNumberController = useTextEditingController();
@@ -50,7 +50,7 @@ class CreateOrderScreen extends HookConsumerWidget {
     final selectedGarmentIds = useState<Set<String>>({});
     final garmentQuantities = useState<Map<String, int>>({});
     final measurements = useState<Map<String, String>>({});
-    final remainingAmount = useState<double>(0.0);
+    final remainingAmount = useState<double>(0);
     final attachments = useState<List<Attachment>>([]);
     final isLoading = useState(false);
     final reminderEnabled = useState(false);
@@ -155,7 +155,7 @@ class CreateOrderScreen extends HookConsumerWidget {
             ),
         ],
       ),
-      body: Container(
+      body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -169,7 +169,7 @@ class CreateOrderScreen extends HookConsumerWidget {
         child: Form(
           key: formKey,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -290,34 +290,33 @@ class CreateOrderScreen extends HookConsumerWidget {
     WidgetRef ref,
     String tempOrderId,
     ValueNotifier<List<Attachment>> attachments,
-  ) {
-    return Card(
-      elevation: 1.0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+  ) => Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8.0),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(8.0),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
                     Icons.attach_file,
-                    size: 20.0,
+                    size: 20,
                     color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
-                const SizedBox(width: 12.0),
+                const SizedBox(width: 12),
                 Text(
                   'Attachments',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontSize: 18.0,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: Theme.of(context).colorScheme.primary,
                   ),
@@ -326,12 +325,12 @@ class CreateOrderScreen extends HookConsumerWidget {
                 if (attachments.value.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12.0,
-                      vertical: 4.0,
+                      horizontal: 12,
+                      vertical: 4,
                     ),
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.primary,
-                      borderRadius: BorderRadius.circular(9999.0),
+                      borderRadius: BorderRadius.circular(9999),
                     ),
                     child: Text(
                       '${attachments.value.length}',
@@ -343,7 +342,7 @@ class CreateOrderScreen extends HookConsumerWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 16.0),
+            const SizedBox(height: 16),
             ImageAttachmentWidget(
               orderId: tempOrderId,
               attachments: attachments.value,
@@ -367,13 +366,13 @@ class CreateOrderScreen extends HookConsumerWidget {
             Builder(
               builder: (context) {
                 final hasProcessing = attachments.value.any(
-                  (a) => a.syncStatus != 'synced' && a.syncStatus != 'local',
+                  (a) => a.syncStatus == 'uploading',
                 );
                 if (!hasProcessing) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: 8.0),
+                return const Padding(
+                  padding: EdgeInsets.only(top: 8),
                   child: Row(
-                    children: const [
+                    children: [
                       SizedBox(
                         width: 16,
                         height: 16,
@@ -390,7 +389,6 @@ class CreateOrderScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
   Widget _buildActionButtons(
     BuildContext context,
@@ -410,22 +408,21 @@ class CreateOrderScreen extends HookConsumerWidget {
     ValueNotifier<bool> isLoading,
     String tempOrderId,
     bool reminderEnabled,
-  ) {
-    return LayoutBuilder(
+  ) => LayoutBuilder(
       builder: (context, constraints) {
-        final bool narrow = constraints.maxWidth < 480;
+        final narrow = constraints.maxWidth < 480;
         if (narrow) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close, size: 20.0),
+                icon: const Icon(Icons.close, size: 20),
                 label: const Text('Cancel'),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16.0),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.0),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
               ),
@@ -463,13 +460,13 @@ class CreateOrderScreen extends HookConsumerWidget {
                       )
                     : Icon(
                         orderId != null ? Icons.update : Icons.check_circle,
-                        size: 20.0,
+                        size: 20,
                       ),
                 label: Text(orderId != null ? 'Update Order' : 'Create Order'),
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16.0),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.0),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
               ),
@@ -482,12 +479,12 @@ class CreateOrderScreen extends HookConsumerWidget {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close, size: 20.0),
+                icon: const Icon(Icons.close, size: 20),
                 label: const Text('Cancel'),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16.0),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.0),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
               ),
@@ -528,13 +525,13 @@ class CreateOrderScreen extends HookConsumerWidget {
                       )
                     : Icon(
                         orderId != null ? Icons.update : Icons.check_circle,
-                        size: 20.0,
+                        size: 20,
                       ),
                 label: Text(orderId != null ? 'Update Order' : 'Create Order'),
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16.0),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12.0),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
               ),
@@ -543,7 +540,6 @@ class CreateOrderScreen extends HookConsumerWidget {
         );
       },
     );
-  }
 
   Future<void> _loadOrderData(
     BuildContext context,
@@ -733,7 +729,6 @@ class CreateOrderScreen extends HookConsumerWidget {
             orderId: '', // Will be set by the service
             typeId: garmentTypeId, // Use typeId instead of type object
             quantity: quantity,
-            notes: null,
           ),
         );
       }
@@ -746,7 +741,6 @@ class CreateOrderScreen extends HookConsumerWidget {
               orderId: orderId,
               customerName: customerNameController.text.trim(),
               phone: phoneController.text.trim(),
-              address: null,
               deliveryDate: deliveryDate,
               notes: notesController.text.trim().isEmpty
                   ? null
@@ -775,7 +769,6 @@ class CreateOrderScreen extends HookConsumerWidget {
             .createOrder(
               customerName: customerNameController.text.trim(),
               phone: phoneController.text.trim(),
-              address: null,
               deliveryDate: deliveryDate,
               notes: notesController.text.trim().isEmpty
                   ? null
@@ -817,13 +810,17 @@ class CreateOrderScreen extends HookConsumerWidget {
 
       PerformanceLogger.endTiming('saveOrder');
       DetailedLogger.success('Order saved successfully');
-      Navigator.of(context).pop();
+      if (context.mounted) {
+        Navigator.of(context).pop();
+      }
     } catch (e) {
       PerformanceLogger.endTiming('saveOrder');
       DetailedLogger.error('Failed to save order', exception: e);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error saving order: $e')));
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error saving order: $e')));
+      }
     } finally {
       isLoading.value = false;
     }
@@ -854,14 +851,16 @@ class CreateOrderScreen extends HookConsumerWidget {
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed ?? false) {
       try {
         await ref.read(orderServiceProvider).deleteOrder(orderId);
+        if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Order deleted successfully')),
         );
         Navigator.of(context).pop();
       } catch (e) {
+        if (!context.mounted) return;
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Error deleting order: $e')));
@@ -877,7 +876,7 @@ class CreateOrderScreen extends HookConsumerWidget {
     try {
       final notificationService = ref.read(reminderNotificationServiceProvider);
 
-      int? notificationId = order.notificationId;
+      var notificationId = order.notificationId;
 
       if (reminderEnabled) {
         notificationId = await notificationService.scheduleOrderReminder(
@@ -895,8 +894,6 @@ class CreateOrderScreen extends HookConsumerWidget {
             total: order.total,
             paid: order.paid,
             remaining: order.remaining,
-            garments: const [],
-            attachments: const [],
             createdAt: order.createdAt,
             updatedAt: order.updatedAt,
             syncStatus: order.syncStatus,
@@ -929,7 +926,7 @@ class CreateOrderScreen extends HookConsumerWidget {
               id: drift.Value(order.id),
               reminderEnabled: drift.Value(reminderEnabled),
               notificationId: drift.Value(notificationId),
-              updatedAt: drift.Value(DateTime.now()),
+              updatedAt: drift.Value(DateTime.now().toUtc()),
             ),
           );
     } catch (e) {

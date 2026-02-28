@@ -3,11 +3,6 @@ import 'package:flutter/foundation.dart';
 
 /// Performance metric data
 class PerformanceMetric {
-  final String name;
-  final Duration duration;
-  final DateTime timestamp;
-  final Map<String, dynamic>? metadata;
-  final String? context;
 
   PerformanceMetric({
     required this.name,
@@ -16,6 +11,11 @@ class PerformanceMetric {
     this.metadata,
     this.context,
   });
+  final String name;
+  final Duration duration;
+  final DateTime timestamp;
+  final Map<String, dynamic>? metadata;
+  final String? context;
 
   /// Get duration in milliseconds
   int get durationMs => duration.inMilliseconds;
@@ -107,32 +107,22 @@ class PerformanceMonitor {
   }
 
   /// Get a specific metric
-  static PerformanceMetric? getMetric(String name) {
-    return _metrics[name];
-  }
+  static PerformanceMetric? getMetric(String name) => _metrics[name];
 
   /// Get all metrics
-  static List<PerformanceMetric> getAllMetrics() {
-    return _metrics.values.toList();
-  }
+  static List<PerformanceMetric> getAllMetrics() => _metrics.values.toList();
 
   /// Get slow operations (> 100ms)
-  static List<PerformanceMetric> getSlowOperations() {
-    return _metrics.values.where((m) => m.isSlow).toList()
+  static List<PerformanceMetric> getSlowOperations() => _metrics.values.where((m) => m.isSlow).toList()
       ..sort((a, b) => b.duration.compareTo(a.duration));
-  }
 
   /// Get very slow operations (> 500ms)
-  static List<PerformanceMetric> getVerySlowOperations() {
-    return _metrics.values.where((m) => m.isVerySlow).toList()
+  static List<PerformanceMetric> getVerySlowOperations() => _metrics.values.where((m) => m.isVerySlow).toList()
       ..sort((a, b) => b.duration.compareTo(a.duration));
-  }
 
   /// Get critical operations (> 1000ms)
-  static List<PerformanceMetric> getCriticalOperations() {
-    return _metrics.values.where((m) => m.isCritical).toList()
+  static List<PerformanceMetric> getCriticalOperations() => _metrics.values.where((m) => m.isCritical).toList()
       ..sort((a, b) => b.duration.compareTo(a.duration));
-  }
 
   /// Get metric history
   static List<PerformanceMetric> getHistory({int? limit}) {
@@ -142,9 +132,7 @@ class PerformanceMonitor {
   }
 
   /// Get metrics by name pattern
-  static List<PerformanceMetric> getMetricsByPattern(String pattern) {
-    return _history.where((m) => m.name.contains(pattern)).toList();
-  }
+  static List<PerformanceMetric> getMetricsByPattern(String pattern) => _history.where((m) => m.name.contains(pattern)).toList();
 
   /// Get average duration for a specific operation
   static Duration? getAverageDuration(String name) {
@@ -278,11 +266,6 @@ class PerformanceMonitor {
 
 /// Performance statistics
 class PerformanceStats {
-  final int totalOperations;
-  final int slowOperations;
-  final int verySlowOperations;
-  final int criticalOperations;
-  final int averageDurationMs;
 
   PerformanceStats({
     required this.totalOperations,
@@ -291,6 +274,11 @@ class PerformanceStats {
     required this.criticalOperations,
     required this.averageDurationMs,
   });
+  final int totalOperations;
+  final int slowOperations;
+  final int verySlowOperations;
+  final int criticalOperations;
+  final int averageDurationMs;
 
   /// Get percentage of slow operations
   double get slowPercentage {
@@ -311,7 +299,5 @@ class PerformanceStats {
   }
 
   @override
-  String toString() {
-    return 'PerformanceStats(total: $totalOperations, slow: $slowOperations, avg: ${averageDurationMs}ms, health: $healthScore)';
-  }
+  String toString() => 'PerformanceStats(total: $totalOperations, slow: $slowOperations, avg: ${averageDurationMs}ms, health: $healthScore)';
 }

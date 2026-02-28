@@ -1,32 +1,23 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../services/core/performance_monitor.dart';
+
 import '../services/core/memory_manager.dart';
+import '../services/core/performance_monitor.dart';
 
 /// Provider for performance metrics
-final performanceMetricsProvider = Provider<List<PerformanceMetric>>((ref) {
-  return PerformanceMonitor.getAllMetrics();
-});
+final performanceMetricsProvider = Provider<List<PerformanceMetric>>((ref) => PerformanceMonitor.getAllMetrics());
 
 /// Provider for slow operations
-final slowOperationsProvider = Provider<List<PerformanceMetric>>((ref) {
-  return PerformanceMonitor.getSlowOperations();
-});
+final slowOperationsProvider = Provider<List<PerformanceMetric>>((ref) => PerformanceMonitor.getSlowOperations());
 
 /// Provider for very slow operations
-final verySlowOperationsProvider = Provider<List<PerformanceMetric>>((ref) {
-  return PerformanceMonitor.getVerySlowOperations();
-});
+final verySlowOperationsProvider = Provider<List<PerformanceMetric>>((ref) => PerformanceMonitor.getVerySlowOperations());
 
 /// Provider for critical operations
-final criticalOperationsProvider = Provider<List<PerformanceMetric>>((ref) {
-  return PerformanceMonitor.getCriticalOperations();
-});
+final criticalOperationsProvider = Provider<List<PerformanceMetric>>((ref) => PerformanceMonitor.getCriticalOperations());
 
 /// Provider for performance statistics
-final performanceStatsProvider = Provider<PerformanceStats>((ref) {
-  return PerformanceMonitor.getStats();
-});
+final performanceStatsProvider = Provider<PerformanceStats>((ref) => PerformanceMonitor.getStats());
 
 /// Provider for performance health score
 final performanceHealthScoreProvider = Provider<int>((ref) {
@@ -47,7 +38,7 @@ final memoryUsageProvider = StreamProvider<MemoryStats>((ref) async* {
   }
 
   // Monitor every 30 seconds
-  yield* MemoryManager.monitorMemory(interval: const Duration(seconds: 30));
+  yield* MemoryManager.monitorMemory();
 });
 
 /// Provider for current memory usage
@@ -92,12 +83,6 @@ final systemHealthProvider = Provider<SystemHealth>((ref) {
 
 /// System health status
 class SystemHealth {
-  final int performanceScore;
-  final MemoryHealthStatus memoryStatus;
-  final double memoryUsageMB;
-  final int slowOperations;
-  final int criticalOperations;
-  final int averageDurationMs;
 
   SystemHealth({
     required this.performanceScore,
@@ -107,6 +92,12 @@ class SystemHealth {
     required this.criticalOperations,
     required this.averageDurationMs,
   });
+  final int performanceScore;
+  final MemoryHealthStatus memoryStatus;
+  final double memoryUsageMB;
+  final int slowOperations;
+  final int criticalOperations;
+  final int averageDurationMs;
 
   /// Get overall health status
   HealthStatus get overallStatus {
@@ -148,7 +139,7 @@ class SystemHealth {
   /// Get health summary
   String get summary {
     final buffer = StringBuffer();
-    buffer.writeln('Performance: ${performanceScore}/100');
+    buffer.writeln('Performance: $performanceScore/100');
     buffer.writeln(
       'Memory: ${memoryUsageMB.toStringAsFixed(1)}MB (${memoryStatus.name})',
     );
@@ -161,18 +152,14 @@ class SystemHealth {
   }
 
   @override
-  String toString() {
-    return 'SystemHealth(perf: $performanceScore, memory: ${memoryUsageMB.toStringAsFixed(1)}MB, status: ${overallStatus.name})';
-  }
+  String toString() => 'SystemHealth(perf: $performanceScore, memory: ${memoryUsageMB.toStringAsFixed(1)}MB, status: ${overallStatus.name})';
 }
 
 /// Overall health status
 enum HealthStatus { good, fair, warning, critical }
 
 /// Provider for performance report
-final performanceReportProvider = Provider<String>((ref) {
-  return PerformanceMonitor.generateReport();
-});
+final performanceReportProvider = Provider<String>((ref) => PerformanceMonitor.generateReport());
 
 /// Provider for memory report
 final memoryReportProvider = Provider<String>((ref) {

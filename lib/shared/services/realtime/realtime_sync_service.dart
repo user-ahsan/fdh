@@ -1,14 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
-import '../../../features/orders/data/db/orders_dao.dart';
-import '../../../features/orders/data/db/app_database.dart';
-import '../core/error_handling_service.dart';
-import '../core/detailed_logger.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../features/orders/data/db/app_database.dart';
+import '../../../features/orders/data/db/orders_dao.dart';
+import '../core/detailed_logger.dart';
+import '../core/error_handling_service.dart';
 
 class RealtimeSyncService {
+
+  RealtimeSyncService(this._ordersDao, this._supabase);
   final OrdersDao _ordersDao;
   final SupabaseClient _supabase;
 
@@ -31,8 +35,6 @@ class RealtimeSyncService {
   Stream<RealtimeStatus> get statusStream => _statusController.stream;
   bool get isConnected => _isConnected;
 
-  RealtimeSyncService(this._ordersDao, this._supabase);
-
   Future<void> initialize() async {
     if (_isInitialized) {
       DetailedLogger.info('Realtime already initialized');
@@ -52,7 +54,7 @@ class RealtimeSyncService {
 
       // Setup connectivity monitoring for automatic reconnection
       _connectivitySubscription = Connectivity().onConnectivityChanged.listen((
-        List<ConnectivityResult> results,
+        results,
       ) async {
         final hasConnection = results.any(
           (result) =>
@@ -89,7 +91,6 @@ class RealtimeSyncService {
       ErrorHandlingService.handleError(
         'Failed to initialize realtime: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'RealtimeSyncService.initialize',
       );
     }
@@ -116,7 +117,7 @@ class RealtimeSyncService {
               column: 'owner',
               value: userId,
             ),
-            callback: (payload) => _handleOrderInsert(payload),
+            callback: _handleOrderInsert,
           )
           .onPostgresChanges(
             event: PostgresChangeEvent.update,
@@ -127,7 +128,7 @@ class RealtimeSyncService {
               column: 'owner',
               value: userId,
             ),
-            callback: (payload) => _handleOrderUpdate(payload),
+            callback: _handleOrderUpdate,
           )
           .onPostgresChanges(
             event: PostgresChangeEvent.delete,
@@ -138,7 +139,7 @@ class RealtimeSyncService {
               column: 'owner',
               value: userId,
             ),
-            callback: (payload) => _handleOrderDelete(payload),
+            callback: _handleOrderDelete,
           )
           .subscribe((status, error) {
             _isConnecting = false;
@@ -521,13 +522,13 @@ class RealtimeSyncService {
 }
 
 class RealtimeStatus {
-  final bool isConnected;
-  final String channel;
-  final String status;
 
   RealtimeStatus({
     required this.isConnected,
     required this.channel,
     required this.status,
   });
+  final bool isConnected;
+  final String channel;
+  final String status;
 }

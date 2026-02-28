@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../network/network_operation_queue_service.dart';
-import '../network/bandwidth_estimator.dart';
+
 import '../core/error_handling_service.dart';
+import '../network/bandwidth_estimator.dart';
+import '../network/network_operation_queue_service.dart';
 
 class ResumableUploadService {
+
+  ResumableUploadService(this._queueService);
   final NetworkOperationQueueService _queueService;
   final SupabaseClient _supabase = Supabase.instance.client;
 
@@ -15,8 +19,6 @@ class ResumableUploadService {
       StreamController<UploadProgress>.broadcast();
 
   Stream<UploadProgress> get progressStream => _progressController.stream;
-
-  ResumableUploadService(this._queueService);
 
   Future<String> uploadFile({
     required String filePath,
@@ -33,7 +35,7 @@ class ResumableUploadService {
     final fileSize = await file.length();
 
     if (fileSize < _minFileSizeForChunking) {
-      return await _uploadDirect(
+      return _uploadDirect(
         file: file,
         remotePath: remotePath,
         bucket: bucket,
@@ -42,7 +44,7 @@ class ResumableUploadService {
       );
     }
 
-    return await _uploadChunked(
+    return _uploadChunked(
       file: file,
       remotePath: remotePath,
       bucket: bucket,
@@ -76,7 +78,6 @@ class ResumableUploadService {
             bytes,
             fileOptions: FileOptions(
               upsert: true,
-              cacheControl: '3600',
               contentType: mimeType ?? 'application/octet-stream',
             ),
           );
@@ -124,7 +125,7 @@ class ResumableUploadService {
       );
 
       final totalChunks = (fileSize / chunkSize).ceil();
-      int uploadedBytes = 0;
+      var uploadedBytes = 0;
 
       final fileBytes = await file.readAsBytes();
 
@@ -134,7 +135,7 @@ class ResumableUploadService {
         totalBytes: fileSize,
       );
 
-      for (int i = 0; i < totalChunks; i++) {
+      for (var i = 0; i < totalChunks; i++) {
         final start = i * chunkSize;
         final end = (start + chunkSize > fileSize)
             ? fileSize
@@ -149,7 +150,6 @@ class ResumableUploadService {
                 chunk,
                 fileOptions: FileOptions(
                   upsert: true,
-                  cacheControl: '3600',
                   contentType: mimeType ?? 'application/octet-stream',
                 ),
               );
@@ -161,7 +161,6 @@ class ResumableUploadService {
                 fileBytes.sublist(0, end),
                 fileOptions: FileOptions(
                   upsert: true,
-                  cacheControl: '3600',
                   contentType: mimeType ?? 'application/octet-stream',
                 ),
               );
@@ -215,11 +214,6 @@ class ResumableUploadService {
 }
 
 class UploadProgress {
-  final String operationId;
-  final int bytesUploaded;
-  final int totalBytes;
-  final int percentage;
-  final bool isComplete;
 
   const UploadProgress({
     required this.operationId,
@@ -228,4 +222,9 @@ class UploadProgress {
     required this.percentage,
     required this.isComplete,
   });
+  final String operationId;
+  final int bytesUploaded;
+  final int totalBytes;
+  final int percentage;
+  final bool isComplete;
 }

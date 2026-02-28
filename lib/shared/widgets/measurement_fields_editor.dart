@@ -4,18 +4,15 @@ import '../models/garment_type.dart';
 import '../services/core/detailed_logger.dart';
 
 class MeasurementFieldsEditor extends HookWidget {
+
+  const MeasurementFieldsEditor({
+    required this.garmentType, required this.measurements, required this.onMeasurementsChanged, super.key,
+    this.measurementUnits = 'inches',
+  });
   final GarmentType garmentType;
   final Map<String, String> measurements;
   final ValueChanged<Map<String, String>> onMeasurementsChanged;
   final String? measurementUnits;
-
-  const MeasurementFieldsEditor({
-    Key? key,
-    required this.garmentType,
-    required this.measurements,
-    required this.onMeasurementsChanged,
-    this.measurementUnits = 'inches',
-  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -54,13 +51,11 @@ class MeasurementFieldsEditor extends HookWidget {
     }, [garmentType.measurementFields, measurements]);
 
     // Dispose all controllers on unmount
-    useEffect(() {
-      return () {
+    useEffect(() => () {
         for (final controller in controllersRef.value.values) {
           controller.dispose();
         }
-      };
-    }, []);
+      }, []);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

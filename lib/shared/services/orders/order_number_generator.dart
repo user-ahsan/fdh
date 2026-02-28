@@ -37,9 +37,7 @@ class OrderNumberGenerator {
     return '$_shopCode-$dateStr-$counterStr';
   }
 
-  static Future<String> getNext() async {
-    return await generateNext();
-  }
+  static Future<String> getNext() async => generateNext();
 
   static Future<void> resetCounter() async {
     final prefs = await SharedPreferences.getInstance();
@@ -57,11 +55,9 @@ class OrderNumberGenerator {
     return prefs.getString(_dateKey);
   }
 
-  static bool _isSameDay(DateTime date1, DateTime date2) {
-    return date1.year == date2.year &&
+  static bool _isSameDay(DateTime date1, DateTime date2) => date1.year == date2.year &&
         date1.month == date2.month &&
         date1.day == date2.day;
-  }
 
   static String formatOrderNumber({
     required String shopCode,

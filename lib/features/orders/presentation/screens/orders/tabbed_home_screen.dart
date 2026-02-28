@@ -1,27 +1,28 @@
 import 'dart:async';
 import 'dart:developer' as developer;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+import '../../../../../shared/constants/ui_constants.dart';
 import '../../../../../shared/providers/providers.dart';
 import '../../../../../shared/services/core/settings_service.dart';
-import '../../../../../shared/constants/ui_constants.dart';
+import '../../../../../shared/services/notifications/notification_providers.dart';
+import '../../../../../shared/widgets/app_drawer.dart';
+import '../../../../../shared/widgets/network_operations_status_widget.dart';
+import '../../../../../shared/widgets/skeleton_loader_widget.dart';
 import '../../../data/db/app_database.dart' as app_db;
+import '../../widgets/bottom_dock_widget.dart';
+import '../../widgets/order_card_widget.dart';
+import '../notifications/notifications_screen.dart';
 import 'create_order_screen.dart';
 import 'order_detail_screen.dart';
-import '../../../../../shared/widgets/app_drawer.dart';
-import '../../widgets/order_card_widget.dart';
-import '../../widgets/bottom_dock_widget.dart';
-import '../../../../../shared/widgets/skeleton_loader_widget.dart';
-import '../../../../../shared/widgets/network_operations_status_widget.dart';
-import '../notifications/notifications_screen.dart';
-import '../../../../../shared/services/notifications/notification_providers.dart';
 
 class TabbedHomeScreen extends HookConsumerWidget {
-  final int initialTabIndex;
 
-  const TabbedHomeScreen({Key? key, this.initialTabIndex = 0})
-    : super(key: key);
+  const TabbedHomeScreen({super.key, this.initialTabIndex = 0});
+  final int initialTabIndex;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -245,13 +246,11 @@ class TabbedHomeScreen extends HookConsumerWidget {
     var filteredOrders = orders;
 
     if (searchQuery.isNotEmpty) {
-      filteredOrders = filteredOrders.where((order) {
-        return order.customerName.toLowerCase().contains(
+      filteredOrders = filteredOrders.where((order) => order.customerName.toLowerCase().contains(
               searchQuery.toLowerCase(),
             ) ||
             order.phone.contains(searchQuery) ||
-            order.orderNumber.toLowerCase().contains(searchQuery.toLowerCase());
-      }).toList();
+            order.orderNumber.toLowerCase().contains(searchQuery.toLowerCase())).toList();
     }
 
     if (statusFilter != null) {
@@ -293,9 +292,7 @@ class TabbedHomeScreen extends HookConsumerWidget {
         }).toList();
         break;
       case 'overdue':
-        filteredOrders = filteredOrders.where((order) {
-          return order.deliveryDate.isBefore(DateTime.now());
-        }).toList();
+        filteredOrders = filteredOrders.where((order) => order.deliveryDate.isBefore(DateTime.now())).toList();
         break;
     }
 
@@ -310,7 +307,7 @@ class TabbedHomeScreen extends HookConsumerWidget {
     final sortedOrders = List<app_db.Order>.from(orders);
 
     sortedOrders.sort((a, b) {
-      int comparison = 0;
+      var comparison = 0;
 
       switch (sortField) {
         case 'created_at':
@@ -433,11 +430,6 @@ class TabbedHomeScreen extends HookConsumerWidget {
 }
 
 class _ActiveOrdersTab extends StatefulWidget {
-  final WidgetRef ref;
-  final String debouncedSearchQuery;
-  final String selectedFilter;
-  final String currentSortField;
-  final String currentSortOrder;
 
   const _ActiveOrdersTab({
     required this.ref,
@@ -446,6 +438,11 @@ class _ActiveOrdersTab extends StatefulWidget {
     required this.currentSortField,
     required this.currentSortOrder,
   });
+  final WidgetRef ref;
+  final String debouncedSearchQuery;
+  final String selectedFilter;
+  final String currentSortField;
+  final String currentSortOrder;
 
   @override
   State<_ActiveOrdersTab> createState() => _ActiveOrdersTabState();
@@ -523,8 +520,7 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
     bool isCompleted,
     String sortField,
     String sortOrder,
-  ) {
-    return ordersAsync.when(
+  ) => ordersAsync.when(
       data: (orders) {
         final parent = context
             .findAncestorWidgetOfExactType<TabbedHomeScreen>();
@@ -549,7 +545,7 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
           isCompleted,
         );
       },
-      loading: () => const SkeletonListView(itemCount: 5),
+      loading: () => const SkeletonListView(),
       error: (error, stack) {
         developer.log(
           'Orders stream error: $error',
@@ -578,7 +574,6 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
         );
       },
     );
-  }
 
   Widget _buildOrdersListBody(
     BuildContext context,
@@ -640,8 +635,6 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
     return ListView.builder(
       padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
       itemCount: sortedOrders.length,
-      addAutomaticKeepAlives: true,
-      addRepaintBoundaries: true,
       itemBuilder: (context, index) {
         final order = sortedOrders[index];
         return RepaintBoundary(
@@ -655,7 +648,6 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
                 parent._handleSmartNavigation(context, order);
               }
             },
-            isCurrentTabActive: true,
           ),
         );
       },
@@ -664,11 +656,6 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
 }
 
 class _CompletedOrdersTab extends StatefulWidget {
-  final WidgetRef ref;
-  final String debouncedSearchQuery;
-  final String selectedFilter;
-  final String currentSortField;
-  final String currentSortOrder;
 
   const _CompletedOrdersTab({
     required this.ref,
@@ -677,6 +664,11 @@ class _CompletedOrdersTab extends StatefulWidget {
     required this.currentSortField,
     required this.currentSortOrder,
   });
+  final WidgetRef ref;
+  final String debouncedSearchQuery;
+  final String selectedFilter;
+  final String currentSortField;
+  final String currentSortOrder;
 
   @override
   State<_CompletedOrdersTab> createState() => _CompletedOrdersTabState();
@@ -754,8 +746,7 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
     bool isCompleted,
     String sortField,
     String sortOrder,
-  ) {
-    return ordersAsync.when(
+  ) => ordersAsync.when(
       data: (orders) {
         final parent = context
             .findAncestorWidgetOfExactType<TabbedHomeScreen>();
@@ -780,7 +771,7 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
           isCompleted,
         );
       },
-      loading: () => const SkeletonListView(itemCount: 5),
+      loading: () => const SkeletonListView(),
       error: (error, stack) {
         developer.log(
           'Orders stream error: $error',
@@ -809,7 +800,6 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
         );
       },
     );
-  }
 
   Widget _buildOrdersListBody(
     BuildContext context,
@@ -871,8 +861,6 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
     return ListView.builder(
       padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 120),
       itemCount: sortedOrders.length,
-      addAutomaticKeepAlives: true,
-      addRepaintBoundaries: true,
       itemBuilder: (context, index) {
         final order = sortedOrders[index];
         return RepaintBoundary(
@@ -895,10 +883,6 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
 }
 
 class _SearchBarWidget extends StatelessWidget {
-  final TextEditingController controller;
-  final ValueNotifier<String> searchQuery;
-  final FocusNode focusNode;
-  final bool canRequestFocus;
 
   const _SearchBarWidget({
     required this.controller,
@@ -906,10 +890,13 @@ class _SearchBarWidget extends StatelessWidget {
     required this.focusNode,
     required this.canRequestFocus,
   });
+  final TextEditingController controller;
+  final ValueNotifier<String> searchQuery;
+  final FocusNode focusNode;
+  final bool canRequestFocus;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
+  Widget build(BuildContext context) => Container(
       margin: const EdgeInsets.fromLTRB(
         UIConstants.spacing,
         UIConstants.spacingSm,
@@ -936,7 +923,6 @@ class _SearchBarWidget extends StatelessWidget {
         controller: controller,
         focusNode: focusNode,
         canRequestFocus: canRequestFocus,
-        autofocus: false,
         enableInteractiveSelection: true,
         style: TextStyle(
           fontSize: UIConstants.fontSizeMd,
@@ -1001,17 +987,15 @@ class _SearchBarWidget extends StatelessWidget {
         onChanged: (q) => searchQuery.value = q,
       ),
     );
-  }
 }
 
 class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
-  final WidgetRef ref;
 
   OrderSearchDelegate(this.ref);
+  final WidgetRef ref;
 
   @override
-  List<Widget> buildActions(BuildContext context) {
-    return [
+  List<Widget> buildActions(BuildContext context) => [
       IconButton(
         icon: const Icon(Icons.clear),
         onPressed: () {
@@ -1019,27 +1003,20 @@ class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
         },
       ),
     ];
-  }
 
   @override
-  Widget buildLeading(BuildContext context) {
-    return IconButton(
+  Widget buildLeading(BuildContext context) => IconButton(
       icon: const Icon(Icons.arrow_back),
       onPressed: () {
         close(context, null);
       },
     );
-  }
 
   @override
-  Widget buildResults(BuildContext context) {
-    return _buildSearchResults(context);
-  }
+  Widget buildResults(BuildContext context) => _buildSearchResults(context);
 
   @override
-  Widget buildSuggestions(BuildContext context) {
-    return _buildSearchResults(context);
-  }
+  Widget buildSuggestions(BuildContext context) => _buildSearchResults(context);
 
   Widget _buildSearchResults(BuildContext context) {
     final activeOrdersAsync = ref.watch(activeOrdersStreamProvider);
@@ -1071,16 +1048,13 @@ class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
   Widget _buildSearchResultsForOrders(
     BuildContext context,
     AsyncValue<List<app_db.Order>> ordersAsync,
-  ) {
-    return ordersAsync.when(
+  ) => ordersAsync.when(
       data: (orders) {
-        final filteredOrders = orders.where((order) {
-          return order.customerName.toLowerCase().contains(
+        final filteredOrders = orders.where((order) => order.customerName.toLowerCase().contains(
                 query.toLowerCase(),
               ) ||
               order.phone.contains(query) ||
-              order.orderNumber.toLowerCase().contains(query.toLowerCase());
-        }).toList();
+              order.orderNumber.toLowerCase().contains(query.toLowerCase())).toList();
 
         final sortedOrders = _sortOrders(
           filteredOrders,
@@ -1111,10 +1085,9 @@ class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
           },
         );
       },
-      loading: () => const SkeletonListView(itemCount: 5),
+      loading: () => const SkeletonListView(),
       error: (error, stack) => Center(child: Text('Error: $error')),
     );
-  }
 
   List<app_db.Order> _sortOrders(
     List<app_db.Order> orders,
@@ -1124,7 +1097,7 @@ class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
     final sortedOrders = List<app_db.Order>.from(orders);
 
     sortedOrders.sort((a, b) {
-      int comparison = 0;
+      var comparison = 0;
 
       switch (sortField) {
         case 'created_at':
@@ -1160,9 +1133,9 @@ class OrderSearchDelegate extends SearchDelegate<app_db.Order?> {
 }
 
 class _KeyboardAwareDock extends StatelessWidget {
-  final BuildContext tabContext;
 
   const _KeyboardAwareDock({required this.tabContext});
+  final BuildContext tabContext;
 
   @override
   Widget build(BuildContext context) {
@@ -1182,9 +1155,9 @@ class _KeyboardAwareDock extends StatelessWidget {
 }
 
 class _DockTabSelector extends StatefulWidget {
-  final BuildContext tabContext;
 
   const _DockTabSelector({required this.tabContext});
+  final BuildContext tabContext;
 
   @override
   State<_DockTabSelector> createState() => _DockTabSelectorState();
@@ -1192,11 +1165,13 @@ class _DockTabSelector extends StatefulWidget {
 
 class _DockTabSelectorState extends State<_DockTabSelector> {
   late TabController _tabController;
+  int _currentIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _tabController = DefaultTabController.of(widget.tabContext);
+    _currentIndex = _tabController.index;
     _tabController.addListener(_handleTabChange);
   }
 
@@ -1207,14 +1182,15 @@ class _DockTabSelectorState extends State<_DockTabSelector> {
   }
 
   void _handleTabChange() {
-    if (mounted) {
-      setState(() {});
+    if (mounted && _tabController.index != _currentIndex) {
+      setState(() {
+        _currentIndex = _tabController.index;
+      });
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return BottomDockWidget(
+  Widget build(BuildContext context) => BottomDockWidget(
       selectedIndex: _tabController.index == 0 ? 0 : 2,
       onTabSelected: (index) {
         FocusScope.of(context).unfocus();
@@ -1246,5 +1222,4 @@ class _DockTabSelectorState extends State<_DockTabSelector> {
         DockTab(icon: Icons.check_circle, label: 'Completed'),
       ],
     );
-  }
 }

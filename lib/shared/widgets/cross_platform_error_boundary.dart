@@ -1,23 +1,24 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
-import 'dart:ui' as ui;
 import 'dart:developer' as developer;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
 import '../services/core/error_handling_service.dart';
 
 /// Cross-platform error boundary widget that handles errors gracefully
 class CrossPlatformErrorBoundary extends StatefulWidget {
+
+  const CrossPlatformErrorBoundary({
+    required this.child, super.key,
+    this.fallback,
+    this.errorTitle,
+    this.errorMessage,
+  });
   final Widget child;
   final Widget? fallback;
   final String? errorTitle;
   final String? errorMessage;
-
-  const CrossPlatformErrorBoundary({
-    Key? key,
-    required this.child,
-    this.fallback,
-    this.errorTitle,
-    this.errorMessage,
-  }) : super(key: key);
 
   @override
   State<CrossPlatformErrorBoundary> createState() =>
@@ -39,7 +40,7 @@ class _CrossPlatformErrorBoundaryState
     // Set up error handling for different platforms
     if (kDebugMode) {
       _previousHandler = FlutterError.onError;
-      FlutterError.onError = (FlutterErrorDetails details) {
+      FlutterError.onError = (details) {
         if (!mounted) {
           _previousHandler?.call(details);
           return;
@@ -56,7 +57,6 @@ class _CrossPlatformErrorBoundaryState
           exception: details.exception,
           stackTrace: details.stack,
           context: 'CrossPlatformErrorBoundary',
-          type: ErrorType.application,
         );
         // Defer state update to avoid setState during build
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,7 +71,7 @@ class _CrossPlatformErrorBoundaryState
       // Capture uncaught async errors via PlatformDispatcher
       _prevPlatformOnError = ui.PlatformDispatcher.instance.onError;
       ui.PlatformDispatcher.instance.onError =
-          (Object error, StackTrace stack) {
+          (error, stack) {
             developer.log(
               'PlatformDispatcher error: $error',
               name: 'ErrorBoundary',
@@ -83,7 +83,6 @@ class _CrossPlatformErrorBoundaryState
               exception: error,
               stackTrace: stack,
               context: 'CrossPlatformErrorBoundary',
-              type: ErrorType.application,
             );
             if (mounted) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -133,10 +132,9 @@ class _CrossPlatformErrorBoundaryState
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(16),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const Icon(Icons.error_outline, size: 64, color: Colors.red),
               const SizedBox(height: 16),
@@ -197,19 +195,16 @@ class _CrossPlatformErrorBoundaryState
 
 /// Simple error boundary for specific widgets
 class ErrorBoundary extends StatelessWidget {
+
+  const ErrorBoundary({required this.child, super.key, this.errorBuilder});
   final Widget child;
   final Widget Function(String error)? errorBuilder;
 
-  const ErrorBoundary({Key? key, required this.child, this.errorBuilder})
-    : super(key: key);
-
   @override
-  Widget build(BuildContext context) {
-    return CrossPlatformErrorBoundary(
-      child: child,
+  Widget build(BuildContext context) => CrossPlatformErrorBoundary(
       fallback: errorBuilder != null
           ? Builder(builder: (context) => errorBuilder!('An error occurred'))
           : null,
+      child: child,
     );
-  }
 }

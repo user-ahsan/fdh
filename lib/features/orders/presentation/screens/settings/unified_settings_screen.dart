@@ -1,30 +1,32 @@
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:file_picker/file_picker.dart';
+
+import '../../../../../shared/models/garment_type.dart';
 import '../../../../../shared/providers/providers.dart';
 import '../../../../../shared/services/core/settings_service.dart';
-import '../../../../../shared/models/garment_type.dart';
-// export/import moved out of settings
-import '../garments/garment_type_management_screen.dart';
-import '../sync/sync_diagnostics_screen.dart';
 // Export/Import screen removed
 import '../analytics/analytics_dashboard_screen.dart';
 import '../auth/login_screen.dart';
+// export/import moved out of settings
+import '../garments/garment_type_management_screen.dart';
+import '../sync/sync_diagnostics_screen.dart';
 
 @deprecated
 class UnifiedSettingsScreen extends HookConsumerWidget {
-  const UnifiedSettingsScreen({Key? key}) : super(key: key);
+  const UnifiedSettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final syncStatus = ref.watch(syncStatusProvider);
     final lastSyncTime = ref.watch(lastSyncTimeProvider);
-    final connectivityStatus = ref.watch(connectivityStatusProvider);
+    final connectivityStatus = ref.watch(connectivityStatusProvider).valueOrNull ?? true;
 
     // Settings state
     final themeMode = useState(SettingsService.themeMode);
@@ -291,8 +293,7 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
+  Widget _buildSectionHeader(String title) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Text(
         title,
@@ -303,10 +304,8 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
         ),
       ),
     );
-  }
 
-  Widget _buildThemeModeTile(ValueNotifier<String> themeMode, WidgetRef ref) {
-    return ListTile(
+  Widget _buildThemeModeTile(ValueNotifier<String> themeMode, WidgetRef ref) => ListTile(
       leading: const Icon(Icons.palette),
       title: const Text('Theme Mode'),
       subtitle: Text(
@@ -332,10 +331,8 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
-  Widget _buildSortFieldTile(ValueNotifier<String> sortField) {
-    return ListTile(
+  Widget _buildSortFieldTile(ValueNotifier<String> sortField) => ListTile(
       leading: const Icon(Icons.sort),
       title: const Text('Default Sort Field'),
       subtitle: Text(sortField.value),
@@ -361,10 +358,8 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
-  Widget _buildSortOrderTile(ValueNotifier<String> sortOrder) {
-    return ListTile(
+  Widget _buildSortOrderTile(ValueNotifier<String> sortOrder) => ListTile(
       leading: const Icon(Icons.arrow_upward),
       title: const Text('Default Sort Order'),
       subtitle: Text(sortOrder.value),
@@ -382,15 +377,13 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
         ],
       ),
     );
-  }
 
   Widget _buildSliderTile(
     String title,
     ValueNotifier<dynamic> value,
     double min,
     double max,
-  ) {
-    return ListTile(
+  ) => ListTile(
       leading: const Icon(Icons.tune),
       title: Text(title),
       subtitle: Slider(
@@ -405,10 +398,8 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
       ),
       trailing: Text(value.value.toString()),
     );
-  }
 
-  Widget _buildSwitchTile(String title, ValueNotifier<bool> value) {
-    return SwitchListTile(
+  Widget _buildSwitchTile(String title, ValueNotifier<bool> value) => SwitchListTile(
       title: Text(title),
       value: value.value,
       onChanged: (newValue) {
@@ -416,14 +407,12 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
         _updateSetting(title, newValue);
       },
     );
-  }
 
   Widget _buildDropdownTile(
     String title,
     ValueNotifier<String> value,
     List<String> options,
-  ) {
-    return ListTile(
+  ) => ListTile(
       title: Text(title),
       subtitle: Text(value.value),
       trailing: DropdownButton<String>(
@@ -441,14 +430,12 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
             .toList(),
       ),
     );
-  }
 
   Widget _buildTextInputTile(
     BuildContext context,
     String title,
     ValueNotifier<String> value,
-  ) {
-    return ListTile(
+  ) => ListTile(
       title: Text(title),
       subtitle: Text(value.value),
       trailing: const Icon(Icons.edit),
@@ -456,14 +443,12 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
         _showTextInputDialog(context, title, value);
       },
     );
-  }
 
   Widget _buildImagePickerTile(
     BuildContext context,
     String title,
     ValueNotifier<String> value,
-  ) {
-    return ListTile(
+  ) => ListTile(
       title: Text(title),
       subtitle: Text(
         value.value.isEmpty ? 'No logo selected' : 'Logo selected',
@@ -481,9 +466,7 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
                 child: Image.file(
                   File(value.value),
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Icon(Icons.image_not_supported);
-                  },
+                  errorBuilder: (context, error, stackTrace) => const Icon(Icons.image_not_supported),
                 ),
               ),
             )
@@ -506,44 +489,38 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
         _showImagePickerDialog(context, title, value);
       },
     );
-  }
 
   Widget _buildNavigationTile(
     String title,
     String subtitle,
     IconData icon,
     VoidCallback onTap,
-  ) {
-    return ListTile(
+  ) => ListTile(
       leading: Icon(icon),
       title: Text(title),
       subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
     );
-  }
 
   Widget _buildActionTile(
     String title,
     String subtitle,
     IconData icon,
     VoidCallback onTap,
-  ) {
-    return ListTile(
+  ) => ListTile(
       leading: Icon(icon),
       title: Text(title),
       subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
     );
-  }
 
   Widget _buildSyncStatusTile(
     String syncStatus,
     DateTime? lastSyncTime,
     bool connectivityStatus,
-  ) {
-    return ListTile(
+  ) => ListTile(
       leading: Icon(
         connectivityStatus ? Icons.wifi : Icons.wifi_off,
         color: connectivityStatus ? Colors.green : Colors.red,
@@ -559,7 +536,6 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
         backgroundColor: _getSyncStatusColor(syncStatus),
       ),
     );
-  }
 
   Widget _buildAccountTile(WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
@@ -681,7 +657,7 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
     }
   }
 
-  void _showImagePickerDialog(
+  Future<void> _showImagePickerDialog(
     BuildContext context,
     String title,
     ValueNotifier<String> value,
@@ -698,7 +674,6 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['png', 'jpg', 'jpeg', 'svg', 'heif', 'heic'],
-        allowMultiple: false,
       );
 
       // Close loading dialog
@@ -965,7 +940,7 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
     if (settings.containsKey('customGarmentTypes')) {
       final typesJson = settings['customGarmentTypes'] as List<dynamic>;
       final types = typesJson
-          .map((json) => GarmentType.fromJson(json))
+          .map(GarmentType.fromJson)
           .toList();
       await SettingsService.setCustomGarmentTypes(types);
     }
@@ -993,7 +968,7 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed ?? false) {
       try {
         await SettingsService.resetToDefaults();
         if (context.mounted) {
@@ -1036,7 +1011,7 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
       final ordersDao = ref.read(ordersDaoProvider);
 
       final orders = await ordersDao.getAllOrders();
-      int uploadedCount = 0;
+      var uploadedCount = 0;
       for (final order in orders) {
         final attachments = await ordersDao.getAttachmentsForOrder(order.id);
         final pending = attachments.where((a) => !a.uploaded).toList();
@@ -1076,8 +1051,8 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
       final ordersDao = ref.read(ordersDaoProvider);
       final orders = await ordersDao.getAllOrders();
 
-      int total = 0;
-      int pendingCount = 0;
+      var total = 0;
+      var pendingCount = 0;
       final details = <String>[];
       for (final order in orders) {
         final attachments = await ordersDao.getAttachmentsForOrder(order.id);
@@ -1111,7 +1086,7 @@ class UnifiedSettingsScreen extends HookConsumerWidget {
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
-                    ...details.map((d) => Text(d)),
+                    ...details.map(Text.new),
                   ] else
                     const Text('No pending attachments found'),
                 ],

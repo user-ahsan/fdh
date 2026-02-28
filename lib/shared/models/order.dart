@@ -2,39 +2,13 @@ import 'package:uuid/uuid.dart';
 import 'garment_type.dart';
 
 class Order {
-  final String id;
-  final String orderNumber;
-  final String customerName;
-  final String phone;
-  final String? address;
-  final DateTime orderReceivedAt;
-  final DateTime deliveryDate;
-  final String status;
-  final String? notes;
-  final String? measurements;
-  final double total;
-  final double paid;
-  final double remaining;
-  final List<Garment> garments;
-  final List<Attachment> attachments;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-  final String syncStatus;
-  final String? remoteId;
-  final bool deleted;
-  final bool reminderEnabled;
-  final int reminderDaysBeforeDelivery;
-  final String reminderTime;
-  final int? notificationId;
 
   const Order({
     required this.id,
     required this.orderNumber,
     required this.customerName,
     required this.phone,
-    this.address,
-    required this.orderReceivedAt,
-    required this.deliveryDate,
+    required this.orderReceivedAt, required this.deliveryDate, required this.createdAt, required this.updatedAt, this.address,
     this.status = 'active',
     this.notes,
     this.measurements,
@@ -43,8 +17,6 @@ class Order {
     this.remaining = 0.0,
     this.garments = const [],
     this.attachments = const [],
-    required this.createdAt,
-    required this.updatedAt,
     this.syncStatus = 'pending',
     this.remoteId,
     this.deleted = false,
@@ -57,8 +29,7 @@ class Order {
   factory Order.create({
     required String customerName,
     required String phone,
-    String? address,
-    required DateTime deliveryDate,
+    required DateTime deliveryDate, String? address,
     String? notes,
     double total = 0.0,
     double paid = 0.0,
@@ -83,92 +54,7 @@ class Order {
     );
   }
 
-  Order copyWith({
-    String? id,
-    String? orderNumber,
-    String? customerName,
-    String? phone,
-    String? address,
-    DateTime? orderReceivedAt,
-    DateTime? deliveryDate,
-    String? status,
-    String? notes,
-    String? measurements,
-    double? total,
-    double? paid,
-    double? remaining,
-    List<Garment>? garments,
-    List<Attachment>? attachments,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-    String? syncStatus,
-    String? remoteId,
-    bool? deleted,
-    bool? reminderEnabled,
-    int? reminderDaysBeforeDelivery,
-    String? reminderTime,
-    int? notificationId,
-  }) {
-    return Order(
-      id: id ?? this.id,
-      orderNumber: orderNumber ?? this.orderNumber,
-      customerName: customerName ?? this.customerName,
-      phone: phone ?? this.phone,
-      address: address ?? this.address,
-      orderReceivedAt: orderReceivedAt ?? this.orderReceivedAt,
-      deliveryDate: deliveryDate ?? this.deliveryDate,
-      status: status ?? this.status,
-      notes: notes ?? this.notes,
-      measurements: measurements ?? this.measurements,
-      total: total ?? this.total,
-      paid: paid ?? this.paid,
-      remaining: remaining ?? this.remaining,
-      garments: garments ?? this.garments,
-      attachments: attachments ?? this.attachments,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-      syncStatus: syncStatus ?? this.syncStatus,
-      remoteId: remoteId ?? this.remoteId,
-      deleted: deleted ?? this.deleted,
-      reminderEnabled: reminderEnabled ?? this.reminderEnabled,
-      reminderDaysBeforeDelivery:
-          reminderDaysBeforeDelivery ?? this.reminderDaysBeforeDelivery,
-      reminderTime: reminderTime ?? this.reminderTime,
-      notificationId: notificationId ?? this.notificationId,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'order_number': orderNumber,
-      'customer_name': customerName,
-      'phone': phone,
-      'address': address,
-      'order_received_at': orderReceivedAt.toIso8601String(),
-      'delivery_date': deliveryDate.toIso8601String().split('T')[0],
-      'status': status,
-      'notes': notes,
-      'measurements': measurements,
-      'total': total,
-      'paid': paid,
-      'remaining': remaining,
-      'garments': garments.map((g) => g.toJson()).toList(),
-      'attachments': attachments.map((a) => a.toJson()).toList(),
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
-      'sync_status': syncStatus,
-      'remote_id': remoteId,
-      'deleted': deleted,
-      'reminder_enabled': reminderEnabled,
-      'reminder_days_before_delivery': reminderDaysBeforeDelivery,
-      'reminder_time': reminderTime,
-      'notification_id': notificationId,
-    };
-  }
-
-  factory Order.fromJson(Map<String, dynamic> json) {
-    return Order(
+  factory Order.fromJson(Map<String, dynamic> json) => Order(
       id: json['id'] as String,
       orderNumber: json['order_number'] as String,
       customerName: json['customer_name'] as String,
@@ -203,7 +89,110 @@ class Order {
       reminderTime: json['reminder_time'] as String? ?? '12:00',
       notificationId: json['notification_id'] as int?,
     );
-  }
+  final String id;
+  final String orderNumber;
+  final String customerName;
+  final String phone;
+  final String? address;
+  final DateTime orderReceivedAt;
+  final DateTime deliveryDate;
+  final String status;
+  final String? notes;
+  final String? measurements;
+  final double total;
+  final double paid;
+  final double remaining;
+  final List<Garment> garments;
+  final List<Attachment> attachments;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final String syncStatus;
+  final String? remoteId;
+  final bool deleted;
+  final bool reminderEnabled;
+  final int reminderDaysBeforeDelivery;
+  final String reminderTime;
+  final int? notificationId;
+
+  Order copyWith({
+    String? id,
+    String? orderNumber,
+    String? customerName,
+    String? phone,
+    String? address,
+    DateTime? orderReceivedAt,
+    DateTime? deliveryDate,
+    String? status,
+    String? notes,
+    String? measurements,
+    double? total,
+    double? paid,
+    double? remaining,
+    List<Garment>? garments,
+    List<Attachment>? attachments,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    String? syncStatus,
+    String? remoteId,
+    bool? deleted,
+    bool? reminderEnabled,
+    int? reminderDaysBeforeDelivery,
+    String? reminderTime,
+    int? notificationId,
+  }) => Order(
+      id: id ?? this.id,
+      orderNumber: orderNumber ?? this.orderNumber,
+      customerName: customerName ?? this.customerName,
+      phone: phone ?? this.phone,
+      address: address ?? this.address,
+      orderReceivedAt: orderReceivedAt ?? this.orderReceivedAt,
+      deliveryDate: deliveryDate ?? this.deliveryDate,
+      status: status ?? this.status,
+      notes: notes ?? this.notes,
+      measurements: measurements ?? this.measurements,
+      total: total ?? this.total,
+      paid: paid ?? this.paid,
+      remaining: remaining ?? ((total ?? this.total) - (paid ?? this.paid)),
+      garments: garments ?? this.garments,
+      attachments: attachments ?? this.attachments,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      remoteId: remoteId ?? this.remoteId,
+      deleted: deleted ?? this.deleted,
+      reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+      reminderDaysBeforeDelivery:
+          reminderDaysBeforeDelivery ?? this.reminderDaysBeforeDelivery,
+      reminderTime: reminderTime ?? this.reminderTime,
+      notificationId: notificationId ?? this.notificationId,
+    );
+
+  Map<String, dynamic> toJson() => {
+      'id': id,
+      'order_number': orderNumber,
+      'customer_name': customerName,
+      'phone': phone,
+      'address': address,
+      'order_received_at': orderReceivedAt.toIso8601String(),
+      'delivery_date': deliveryDate.toIso8601String().split('T')[0],
+      'status': status,
+      'notes': notes,
+      'measurements': measurements,
+      'total': total,
+      'paid': paid,
+      'remaining': remaining,
+      'garments': garments.map((g) => g.toJson()).toList(),
+      'attachments': attachments.map((a) => a.toJson()).toList(),
+      'created_at': createdAt.toIso8601String(),
+      'updated_at': updatedAt.toIso8601String(),
+      'sync_status': syncStatus,
+      'remote_id': remoteId,
+      'deleted': deleted,
+      'reminder_enabled': reminderEnabled,
+      'reminder_days_before_delivery': reminderDaysBeforeDelivery,
+      'reminder_time': reminderTime,
+      'notification_id': notificationId,
+    };
 
   @override
   bool operator ==(Object other) {
@@ -215,18 +204,10 @@ class Order {
   int get hashCode => id.hashCode;
 
   @override
-  String toString() {
-    return 'Order(id: $id, orderNumber: $orderNumber, customerName: $customerName, status: $status)';
-  }
+  String toString() => 'Order(id: $id, orderNumber: $orderNumber, customerName: $customerName, status: $status)';
 }
 
 class Garment {
-  final String id;
-  final String orderId;
-  final String typeId;  // Changed from GarmentType type to String typeId
-  final int quantity;
-  final double rate;
-  final String? notes;
 
   const Garment({
     required this.id,
@@ -237,24 +218,13 @@ class Garment {
     this.notes,
   });
 
-  // Helper method to get the GarmentType object from the type ID with error handling
-  GarmentType get type {
-    try {
-      return GarmentType.fromId(typeId);
-    } catch (e) {
-      // If any error occurs, return 'other' as safe fallback
-      return GarmentType.other;
-    }
-  }
-
   factory Garment.create({
     required String orderId,
     required GarmentType type,
     int quantity = 1,
     double rate = 0.0,
     String? notes,
-  }) {
-    return Garment(
+  }) => Garment(
       id: const Uuid().v4(),
       orderId: orderId,
       typeId: type.id,
@@ -262,41 +232,10 @@ class Garment {
       rate: rate,
       notes: notes,
     );
-  }
-
-  Garment copyWith({
-    String? id,
-    String? orderId,
-    String? typeId,
-    GarmentType? type,  // Keep for backward compatibility
-    int? quantity,
-    double? rate,
-    String? notes,
-  }) {
-    return Garment(
-      id: id ?? this.id,
-      orderId: orderId ?? this.orderId,
-      typeId: typeId ?? (type?.id) ?? this.typeId,
-      quantity: quantity ?? this.quantity,
-      rate: rate ?? this.rate,
-      notes: notes ?? this.notes,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'order_id': orderId,
-      'type_id': typeId,  // Store only the type ID
-      'quantity': quantity,
-      'rate': rate,
-      'notes': notes,
-    };
-  }
 
   factory Garment.fromJson(Map<String, dynamic> json) {
     // Handle both old format (full type object) and new format (type_id)
-    String typeId = GarmentType.other.id; // Default fallback
+    var typeId = GarmentType.other.id; // Default fallback
     
     try {
       if (json.containsKey('type_id')) {
@@ -334,6 +273,48 @@ class Garment {
       notes: json['notes'] as String?,
     );
   }
+  final String id;
+  final String orderId;
+  final String typeId;  // Changed from GarmentType type to String typeId
+  final int quantity;
+  final double rate;
+  final String? notes;
+
+  // Helper method to get the GarmentType object from the type ID with error handling
+  GarmentType get type {
+    try {
+      return GarmentType.fromId(typeId);
+    } catch (e) {
+      // If any error occurs, return 'other' as safe fallback
+      return GarmentType.other;
+    }
+  }
+
+  Garment copyWith({
+    String? id,
+    String? orderId,
+    String? typeId,
+    GarmentType? type,  // Keep for backward compatibility
+    int? quantity,
+    double? rate,
+    String? notes,
+  }) => Garment(
+      id: id ?? this.id,
+      orderId: orderId ?? this.orderId,
+      typeId: typeId ?? type?.id ?? this.typeId,
+      quantity: quantity ?? this.quantity,
+      rate: rate ?? this.rate,
+      notes: notes ?? this.notes,
+    );
+
+  Map<String, dynamic> toJson() => {
+      'id': id,
+      'order_id': orderId,
+      'type_id': typeId,  // Store only the type ID
+      'quantity': quantity,
+      'rate': rate,
+      'notes': notes,
+    };
 
   @override
   bool operator ==(Object other) {
@@ -345,12 +326,63 @@ class Garment {
   int get hashCode => id.hashCode;
 
   @override
-  String toString() {
-    return 'Garment(id: $id, typeId: $typeId, quantity: $quantity)';
-  }
+  String toString() => 'Garment(id: $id, typeId: $typeId, quantity: $quantity)';
 }
 
 class Attachment {
+
+  const Attachment({
+    required this.id,
+    required this.orderId,
+    required this.fileName,
+    required this.filePath,
+    required this.mimeType, required this.fileSize, required this.createdAt, this.thumbnailPath,
+    this.thumbnailSize,
+    this.uploaded = false,
+    this.thumbnailUploaded = false,
+    this.remoteUrl,
+    this.thumbnailRemoteUrl,
+    this.syncStatus = 'pending',
+    this.errorMessage,
+    this.retryCount = 0,
+  });
+
+  factory Attachment.create({
+    required String orderId,
+    required String fileName,
+    required String filePath,
+    required String mimeType, required int fileSize, String? thumbnailPath,
+    int? thumbnailSize,
+  }) => Attachment(
+      id: const Uuid().v4(),
+      orderId: orderId,
+      fileName: fileName,
+      filePath: filePath,
+      thumbnailPath: thumbnailPath,
+      mimeType: mimeType,
+      fileSize: fileSize,
+      thumbnailSize: thumbnailSize,
+      createdAt: DateTime.now().toUtc(),
+    );
+
+  factory Attachment.fromJson(Map<String, dynamic> json) => Attachment(
+      id: json['id'] as String,
+      orderId: json['order_id'] as String,
+      fileName: json['file_name'] as String,
+      filePath: json['file_path'] as String,
+      thumbnailPath: json['thumbnail_path'] as String?,
+      mimeType: json['mime_type'] as String,
+      fileSize: json['file_size'] as int,
+      thumbnailSize: json['thumbnail_size'] as int?,
+      createdAt: DateTime.parse(json['created_at'] as String),
+      uploaded: json['uploaded'] as bool? ?? false,
+      thumbnailUploaded: json['thumbnail_uploaded'] as bool? ?? false,
+      remoteUrl: json['remote_url'] as String?,
+      thumbnailRemoteUrl: json['thumbnail_remote_url'] as String?,
+      syncStatus: json['sync_status'] as String? ?? 'pending',
+      errorMessage: json['error_message'] as String?,
+      retryCount: json['retry_count'] as int? ?? 0,
+    );
   final String id;
   final String orderId;
   final String fileName;
@@ -367,47 +399,6 @@ class Attachment {
   final String syncStatus;
   final String? errorMessage;
   final int retryCount;
-
-  const Attachment({
-    required this.id,
-    required this.orderId,
-    required this.fileName,
-    required this.filePath,
-    this.thumbnailPath,
-    required this.mimeType,
-    required this.fileSize,
-    this.thumbnailSize,
-    required this.createdAt,
-    this.uploaded = false,
-    this.thumbnailUploaded = false,
-    this.remoteUrl,
-    this.thumbnailRemoteUrl,
-    this.syncStatus = 'pending',
-    this.errorMessage,
-    this.retryCount = 0,
-  });
-
-  factory Attachment.create({
-    required String orderId,
-    required String fileName,
-    required String filePath,
-    String? thumbnailPath,
-    required String mimeType,
-    required int fileSize,
-    int? thumbnailSize,
-  }) {
-    return Attachment(
-      id: const Uuid().v4(),
-      orderId: orderId,
-      fileName: fileName,
-      filePath: filePath,
-      thumbnailPath: thumbnailPath,
-      mimeType: mimeType,
-      fileSize: fileSize,
-      thumbnailSize: thumbnailSize,
-      createdAt: DateTime.now().toUtc(),
-    );
-  }
 
   Attachment copyWith({
     String? id,
@@ -426,8 +417,7 @@ class Attachment {
     String? syncStatus,
     String? errorMessage,
     int? retryCount,
-  }) {
-    return Attachment(
+  }) => Attachment(
       id: id ?? this.id,
       orderId: orderId ?? this.orderId,
       fileName: fileName ?? this.fileName,
@@ -445,10 +435,8 @@ class Attachment {
       errorMessage: errorMessage ?? this.errorMessage,
       retryCount: retryCount ?? this.retryCount,
     );
-  }
 
-  Map<String, dynamic> toJson() {
-    return {
+  Map<String, dynamic> toJson() => {
       'id': id,
       'order_id': orderId,
       'file_name': fileName,
@@ -466,28 +454,6 @@ class Attachment {
       'error_message': errorMessage,
       'retry_count': retryCount,
     };
-  }
-
-  factory Attachment.fromJson(Map<String, dynamic> json) {
-    return Attachment(
-      id: json['id'] as String,
-      orderId: json['order_id'] as String,
-      fileName: json['file_name'] as String,
-      filePath: json['file_path'] as String,
-      thumbnailPath: json['thumbnail_path'] as String?,
-      mimeType: json['mime_type'] as String,
-      fileSize: json['file_size'] as int,
-      thumbnailSize: json['thumbnail_size'] as int?,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      uploaded: json['uploaded'] as bool? ?? false,
-      thumbnailUploaded: json['thumbnail_uploaded'] as bool? ?? false,
-      remoteUrl: json['remote_url'] as String?,
-      thumbnailRemoteUrl: json['thumbnail_remote_url'] as String?,
-      syncStatus: json['sync_status'] as String? ?? 'pending',
-      errorMessage: json['error_message'] as String?,
-      retryCount: json['retry_count'] as int? ?? 0,
-    );
-  }
 
   @override
   bool operator ==(Object other) {
@@ -499,7 +465,5 @@ class Attachment {
   int get hashCode => id.hashCode;
 
   @override
-  String toString() {
-    return 'Attachment(id: $id, fileName: $fileName, uploaded: $uploaded, syncStatus: $syncStatus)';
-  }
+  String toString() => 'Attachment(id: $id, fileName: $fileName, uploaded: $uploaded, syncStatus: $syncStatus)';
 }

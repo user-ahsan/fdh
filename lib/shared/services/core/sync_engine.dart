@@ -7,10 +7,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
-import 'error_handling_service.dart';
-import 'sync_conflict.dart';
 import '../media/image_attachment_service.dart';
+import '../network/network_operation_queue_service.dart';
+import '../../models/network_operation.dart';
+import 'error_handling_service.dart';
 import 'performance_logger.dart';
+import 'sync_conflict.dart';
 
 /// Orchestrates two-way synchronization between local Drift and Supabase.
 class SyncEngine {
@@ -63,7 +65,7 @@ class SyncEngine {
     String? orderId,
     Map<String, Object?>? metadata,
   }) async {
-    final bool isError = status.contains('error') || status.contains('failed');
+    final isError = status.contains('error') || status.contains('failed');
 
     if (isError) {
       ErrorHandlingService.handleError(
@@ -75,12 +77,12 @@ class SyncEngine {
     }
   }
 
-  Future<void> syncAll() async {
+  Future<void> syncAll({bool syncAttachments = true}) async {
     // Skip if sync already in progress (mutex pattern)
     if (_globalInProgress) {
       await _log(
         status: 'sync_skipped',
-        message: 'Sync already in progress, skipping duplicate request',
+        message: 'A global sync is already in progress',
       );
       return;
     }
@@ -91,32 +93,32 @@ class SyncEngine {
         now.difference(_lastSyncTime!) < _syncDebounce) {
       await _log(
         status: 'sync_debounced',
-        message:
-            'Sync debounced: ${now.difference(_lastSyncTime!).inSeconds}s since last sync',
+        message: 'Sync requested too frequently, skipping',
       );
       return;
     }
 
-    _globalInProgress = true;
     _lastSyncTime = now;
+    _globalInProgress = true;
 
-    PerformanceLogger.startTiming('syncAll');
+    PerformanceLogger.startTiming('sync.total');
 
     try {
       final session = _sp.auth.currentSession;
       if (session == null) {
-        PerformanceLogger.endTiming('syncAll', context: 'not authenticated');
-        return;
+        throw Exception('User not authenticated');
       }
 
-      final DateTime batchStart = DateTime.now().toUtc();
+      await _log(status: 'sync_started', message: 'Starting global sync cycle');
 
-      PerformanceLogger.startTiming('syncAll.garmentTypes');
-      PerformanceLogger.startTiming('syncAll.ordersAndGarments');
+      final orderCursor = await _getCursor(_cursorOrders);
+      final garmentTypesCursor = await _getCursor(_cursorGarmentTypes);
+
+      final batchStart = DateTime.now().toUtc();
 
       // Run both sync operations in parallel for better performance
       await Future.wait([
-        _syncGarmentTypes()
+        _syncGarmentTypes(since: garmentTypesCursor)
             .catchError((e) {
               _log(
                 status: 'garment_types_sync_failed',
@@ -126,7 +128,7 @@ class SyncEngine {
             .whenComplete(() {
               PerformanceLogger.endTiming('syncAll.garmentTypes');
             }),
-        _syncOrdersAndGarments()
+        _syncOrdersAndGarments(since: orderCursor, syncAttachments: syncAttachments)
             .catchError((e) {
               _log(
                 status: 'orders_sync_failed',
@@ -136,31 +138,39 @@ class SyncEngine {
             .whenComplete(() {
               PerformanceLogger.endTiming('syncAll.ordersAndGarments');
             }),
-      ], eagerError: false);
+      ]);
 
-      await _setCursor('sync_cursor_last_batch', batchStart);
-      PerformanceLogger.endTiming('syncAll', context: 'completed');
-    } catch (e) {
+      await _setCursor(_cursorLastBatch, batchStart);
+      await _log(
+        status: 'sync_completed',
+        message: 'Global sync completed successfully',
+      );
+      PerformanceLogger.endTiming('sync.total', context: 'completed');
+    } catch (e, stack) {
       _log(status: 'sync_failed', message: 'Sync operation failed: $e');
-      PerformanceLogger.endTiming('syncAll', context: 'failed');
+      PerformanceLogger.endTiming('sync.total', context: 'failed');
+      ErrorHandlingService.handleError(
+        'Global sync failed: $e',
+        type: ErrorType.sync,
+        context: 'SyncEngine.syncAll',
+        stackTrace: stack,
+      );
     } finally {
       _globalInProgress = false;
     }
   }
 
-  Future<void> _yield() async {
-    return Future.value();
-  }
+  Future<void> _yield() async => Future.value();
 
   // Settings sync removed
 
   // ====================== Garment Types =========================
-  Future<void> _syncGarmentTypes() async {
+  Future<void> _syncGarmentTypes({DateTime? since}) async {
     final uid = _sp.auth.currentUser?.id;
     if (uid == null) return;
 
-    final since = await _getCursor(_cursorGarmentTypes);
-
+    // TODO: Implement actual garment type sync logic
+    // For now, just set the cursor if it's null to prevent repeated full fetches
     if (since != null) {
       return;
     }
@@ -169,42 +179,53 @@ class SyncEngine {
   }
 
   // ====================== Orders & Garments =========================
-  Future<void> _syncOrdersAndGarments() async {
+  Future<void> _syncOrdersAndGarments({DateTime? since, bool syncAttachments = true}) async {
     final uid = _sp.auth.currentUser?.id;
     if (uid == null) return;
 
+    await _log(
+      status: 'sync_orders_garments_started',
+      message: 'Since: ${since?.toIso8601String() ?? 'beginning'}',
+      metadata: {'since': since?.toIso8601String()},
+    );
+
     PerformanceLogger.startTiming('sync.fetchCursor');
-    final since = await _getCursor(_cursorOrders);
+    // final since = await _getCursor(_cursorOrders); // This is now passed as an argument
     PerformanceLogger.endTiming('sync.fetchCursor');
 
     PerformanceLogger.startTiming('sync.fetchRemoteOrders');
-    final List<dynamic> remoteOrders = <dynamic>[];
+    final remoteOrders = <dynamic>[];
 
     try {
-      // Optimize query to reduce RLS policy overhead
-      // Use indexed fields and limit result set
-      // NOTE: We now fetch both deleted and non-deleted orders to handle deletions properly
-      final results = await _sp
-          .from('orders')
-          .select(
-            'id, local_id, order_number, customer_name, phone, address, order_received_at, delivery_date, status, notes, measurements, garments, total, paid, remaining, created_at, updated_at, deleted',
-          )
-          .eq('owner', uid)
-          .order('updated_at', ascending: false) // Use indexed field
-          .limit(50) // Reduced batch size for better performance
-          .timeout(
-            const Duration(seconds: 5), // Increased timeout for slow devices
-            onTimeout: () {
-              PerformanceLogger.logNetworkOperation(
-                'Orders fetch',
-                const Duration(seconds: 5),
-                endpoint: 'orders',
-              );
-              return [];
-            },
-          );
+      // Paginated fetch: up to 5 pages of 50 orders each (250 max)
+      // Prevents silently missing older changes when >50 orders changed
+      const pageSize = 50;
+      const maxPages = 5;
+      var pagesFetched = 0;
 
-      if (results.isNotEmpty) {
+      while (pagesFetched < maxPages) {
+        final results = await _sp
+            .from('orders')
+            .select(
+              'id, local_id, order_number, customer_name, phone, address, order_received_at, delivery_date, status, notes, measurements, garments, total, paid, remaining, created_at, updated_at, deleted',
+            )
+            .eq('owner', uid)
+            .order('updated_at', ascending: false)
+            .range(pagesFetched * pageSize, (pagesFetched + 1) * pageSize - 1)
+            .timeout(
+              const Duration(seconds: 5),
+              onTimeout: () {
+                PerformanceLogger.logNetworkOperation(
+                  'Orders fetch page $pagesFetched',
+                  const Duration(seconds: 5),
+                  endpoint: 'orders',
+                );
+                return [];
+              },
+            );
+
+        if (results.isEmpty) break;
+
         if (since != null) {
           final filtered = results.where((row) {
             try {
@@ -215,9 +236,17 @@ class SyncEngine {
             }
           }).toList();
           remoteOrders.addAll(filtered);
+          // If this page had filtered results < page size, no more relevant pages
+          if (filtered.length < results.length) break;
         } else {
           remoteOrders.addAll(results);
         }
+
+        pagesFetched++;
+        // If we got fewer than pageSize, we've reached the end
+        if (results.length < pageSize) break;
+
+        await _yield();
       }
     } catch (e) {
       await _log(
@@ -232,12 +261,31 @@ class SyncEngine {
     );
 
     PerformanceLogger.startTiming('sync.fetchLocalOrders');
-    final List<Order> localAll = await _ordersDao.getAllOrders();
-    final List<Order> localChanged = localAll.where((o) {
+    final localAll = await _ordersDao.getAllOrders();
+    final localChanged = localAll.where((o) {
       final changedSince = since == null || o.updatedAt.isAfter(since);
       final pending = o.syncStatus != 'synced';
       final notDeleted = !o.deleted;
-      return (changedSince || pending) && notDeleted;
+      
+      bool needsPush = (changedSince || pending) && notDeleted;
+
+      // Fix "Echo Chamber" bug: If it was pulled via RealtimeSyncService, or is in the
+      // current `remoteOrders` fetch, we ensure we DO NOT push it back to the server.
+      if (needsPush && o.remoteId != null) {
+        final remoteRecord = remoteOrders.cast<Map<String, dynamic>>().firstWhere(
+           (r) => r['id'] == o.remoteId, 
+           orElse: () => <String, dynamic>{},
+        );
+        if (remoteRecord.isNotEmpty) {
+           final remoteTs = DateTime.tryParse(remoteRecord['updated_at'] as String? ?? '');
+           // If local timestamp is exactly equal to or older than remote timestamp, no need to push
+           if (remoteTs != null && !o.updatedAt.isAfter(remoteTs)) {
+             needsPush = false;
+           }
+        }
+      }
+
+      return needsPush;
     }).toList();
     PerformanceLogger.endTiming(
       'sync.fetchLocalOrders',
@@ -245,8 +293,8 @@ class SyncEngine {
     );
 
     // Index local by id and remoteId
-    final Map<String, Order> localById = {for (final o in localAll) o.id: o};
-    final Map<String, Order> localByRemoteId = <String, Order>{};
+    final localById = <String, Order>{for (final o in localAll) o.id: o};
+    final localByRemoteId = <String, Order>{};
     for (final o in localAll) {
       final rid = o.remoteId;
       if (rid != null) {
@@ -254,38 +302,38 @@ class SyncEngine {
       }
     }
 
-    double _asDouble(dynamic value) {
-      if (value == null) return 0.0;
+    double asDouble(dynamic value) {
+      if (value == null) return 0;
       if (value is num) return value.toDouble();
       if (value is String) {
         final parsed = double.tryParse(value);
         return parsed ?? 0.0;
       }
-      return 0.0;
+      return 0;
     }
 
     // Collect all database operations to batch them
-    final List<OrdersCompanion> ordersToInsert = [];
-    final List<OrdersCompanion> ordersToUpdate = [];
+    final ordersToInsert = <OrdersCompanion>[];
+    final ordersToUpdate = <OrdersCompanion>[];
 
     await _yield();
 
     // 1) Apply remote → local (collect operations)
-    int appliedCount = 0;
+    var appliedCount = 0;
     for (final r in remoteOrders) {
-      final String remoteId = r['id'] as String;
-      final String localId =
+      final remoteId = r['id'] as String;
+      final localId =
           (r['local_id'] as String?) ??
           localByRemoteId[remoteId]?.id ??
           remoteId;
-      final DateTime remoteUpdatedAt = DateTime.parse(
+      final remoteUpdatedAt = DateTime.parse(
         r['updated_at'] as String,
       );
 
-      final Order? local = localById[localId];
+      final local = localById[localId];
 
       // Only set remoteId if it's a valid UUID to avoid type mismatch errors
-      final bool isValidUuid = _looksLikeUuid(remoteId);
+      final isValidUuid = _looksLikeUuid(remoteId);
 
       // Log measurement sync for debugging
       if (r['measurements'] != null) {
@@ -345,9 +393,9 @@ class SyncEngine {
                     : jsonEncode(r['garments']))
               : null,
         ),
-        total: Value(_asDouble(r['total'])),
-        paid: Value(_asDouble(r['paid'])),
-        remaining: Value(_asDouble(r['remaining'])),
+        total: Value(asDouble(r['total'])),
+        paid: Value(asDouble(r['paid'])),
+        remaining: Value(asDouble(r['remaining'])),
         createdAt: Value(DateTime.parse(r['created_at'] as String)),
         updatedAt: Value(remoteUpdatedAt),
         syncStatus: const Value('synced'),
@@ -404,27 +452,46 @@ class SyncEngine {
       await _yield();
     }
 
-    // 2) Push local → remote
+    // Prepare batch fetching to avoid N+1 queries during local->remote sync
+    final localChangedIds = localChanged.map((o) => o.id).toList();
+    
+    // Batch fetch garments for changed orders
+    // The previous code used _ordersDao.getOrderByIdWithGarments(o.id) which caused N+1. 
+    // Wait, getOrderByIdWithGarments isn't directly exposed for batches yet, but we know garments are in the Order table as JSON. 
+    // Looking at the implementation of getOrderByIdWithGarments: 
+    // It basically queries the order, parses the garments JSON, and returns an OrderWithGarments object.
+    // If the garments are already on the `Order` object (as JSON string), we can decode them directly without a db query!
+    
+    // Batch fetch attachments to prevent N+1 queries
+    PerformanceLogger.startTiming('sync.fetchAttachmentsBatch');
+    final allAttachments = await _ordersDao.getAttachmentsForOrders(localChangedIds);
+    final attachmentsByOrder = <String, List<Attachment>>{};
+    for (var a in allAttachments) {
+      attachmentsByOrder.putIfAbsent(a.orderId, () => []).add(a);
+    }
+    PerformanceLogger.endTiming('sync.fetchAttachmentsBatch');
+
     PerformanceLogger.startTiming('sync.pushLocalToRemote');
-    int pushed = 0;
+    var pushed = 0;
     for (final o in localChanged) {
       try {
-        num _capMoney(num value) {
+        num capMoney(num value) {
           const num maxAbs = 99999999.99;
           if (value > maxAbs) return maxAbs;
           if (value < -maxAbs) return -maxAbs;
           return num.parse(value.toStringAsFixed(2));
         }
 
-        final cappedTotal = _capMoney(o.total);
-        final cappedPaid = _capMoney(o.paid);
-        final cappedRemaining = _capMoney(o.remaining);
-        final bool localIdIsUuid = _looksLikeUuid(o.id);
+        final cappedTotal = capMoney(o.total);
+        final cappedPaid = capMoney(o.paid);
+        final cappedRemaining = capMoney(o.remaining);
+        final localIdIsUuid = _looksLikeUuid(o.id);
 
-        final orderWithGarments = await _ordersDao.getOrderByIdWithGarments(
-          o.id,
-        );
-        final garments = orderWithGarments?.garments ?? [];
+        // Batch decoded Garments
+        // garments are stored on 'o.garments' directly as JSON
+        final decodedGarmentsResult = _ordersDao.decodeGarments(o.garments);
+        final garments = decodedGarmentsResult.hasCorruption ? [] : decodedGarmentsResult.getData();
+        
         final garmentsWithTypeInfo = <Map<String, dynamic>>[];
         for (final garment in garments) {
           try {
@@ -464,7 +531,7 @@ class SyncEngine {
           }
         }
 
-        final attachments = await _ordersDao.getAttachmentsForOrder(o.id);
+        final attachments = attachmentsByOrder[o.id] ?? [];
 
         // Log measurement push for debugging
         if (o.measurements != null && o.measurements!.isNotEmpty) {
@@ -519,54 +586,91 @@ class SyncEngine {
           payload.remove('local_id');
         }
 
+        // CRITICAL FIX: Do NOT send remote_id to RPC to avoid type-mismatch exceptions
+        payload.remove('remote_id');
+
         String? remoteId;
+        
+        // 1. Try RPC upsert if local_id is UUID
         if (localIdIsUuid) {
-          // REST upsert using local_id as conflict key
           try {
-            final row = await _sp
-                .from('orders')
-                .upsert(payload, onConflict: 'local_id')
-                .select('id')
-                .maybeSingle()
-                .timeout(const Duration(seconds: 10));
-            remoteId = row?['id']?.toString();
+            final rpcResp = await _sp.rpc('upsert_order', params: {'payload': payload})
+                .timeout(const Duration(seconds: 15));
+                
+            if (rpcResp is List && rpcResp.isNotEmpty) {
+              remoteId = (rpcResp.first['id'] as String?) ?? remoteId;
+            } else if (rpcResp is Map) {
+              remoteId = (rpcResp['id'] as String?) ?? remoteId;
+            }
           } catch (e) {
             await _log(
-              status: 'order_push_failed',
-              message: 'Failed to push order (timeout or network): $e',
+              status: 'rpc_upsert_failed',
+              message: 'RPC upsert_order failed: $e, falling back to REST',
               orderId: o.id,
-              metadata: {
-                'hasGarments': garments.isNotEmpty,
-                'hasMeasurements': o.measurements != null,
-                'attachmentsCount': attachments.length,
-                'payloadSize': jsonEncode(payload).length,
-              },
             );
-            continue;
           }
-        } else {
-          // Non-UUID: use upsert with order_number as conflict key
-          try {
-            final row = await _sp
-                .from('orders')
-                .upsert(payload, onConflict: 'order_number,owner')
-                .select('id')
-                .maybeSingle()
-                .timeout(const Duration(seconds: 10));
-            remoteId = row?['id']?.toString();
-          } catch (e) {
-            await _log(
-              status: 'order_push_failed',
-              message: 'Failed to push order (timeout or network): $e',
-              orderId: o.id,
-              metadata: {
-                'hasGarments': garments.isNotEmpty,
-                'hasMeasurements': o.measurements != null,
-                'attachmentsCount': attachments.length,
-                'payloadSize': jsonEncode(payload).length,
-              },
-            );
-            continue;
+        }
+
+        // 2. Fallback to direct upsert if RPC didn't yield an id
+        if (remoteId == null) {
+          if (localIdIsUuid) {
+            // REST upsert using local_id as conflict key
+            try {
+              final row = await _sp
+                  .from('orders')
+                  .upsert(payload, onConflict: 'local_id')
+                  .select('id')
+                  .maybeSingle()
+                  .timeout(const Duration(seconds: 10));
+              remoteId = row?['id']?.toString();
+            } catch (e) {
+              await _log(
+                status: 'order_push_failed',
+                message: 'Failed to push order (timeout or network): $e',
+                orderId: o.id,
+                metadata: {
+                  'hasGarments': garments.isNotEmpty,
+                  'hasMeasurements': o.measurements != null,
+                  'attachmentsCount': attachments.length,
+                  'payloadSize': jsonEncode(payload).length,
+                },
+              );
+              final queueService = NetworkOperationQueueService(_ordersDao);
+              await queueService.enqueue(
+                operationType: NetworkOperationType.orderSync,
+                entityId: o.id,
+              );
+              continue;
+            }
+          } else {
+            // Non-UUID: use upsert with order_number as conflict key
+            try {
+              final row = await _sp
+                  .from('orders')
+                  .upsert(payload, onConflict: 'order_number,owner')
+                  .select('id')
+                  .maybeSingle()
+                  .timeout(const Duration(seconds: 10));
+              remoteId = row?['id']?.toString();
+            } catch (e) {
+              await _log(
+                status: 'order_push_failed',
+                message: 'Failed to push order (timeout or network): $e',
+                orderId: o.id,
+                metadata: {
+                  'hasGarments': garments.isNotEmpty,
+                  'hasMeasurements': o.measurements != null,
+                  'attachmentsCount': attachments.length,
+                  'payloadSize': jsonEncode(payload).length,
+                },
+              );
+              final queueService = NetworkOperationQueueService(_ordersDao);
+              await queueService.enqueue(
+                operationType: NetworkOperationType.orderSync,
+                entityId: o.id,
+              );
+              continue;
+            }
           }
         }
 
@@ -594,6 +698,11 @@ class SyncEngine {
             message: 'No server id',
             orderId: o.id,
           );
+          final queueService = NetworkOperationQueueService(_ordersDao);
+          await queueService.enqueue(
+            operationType: NetworkOperationType.orderSync,
+            entityId: o.id,
+          );
           continue;
         }
 
@@ -608,13 +717,15 @@ class SyncEngine {
           );
         } catch (e) {}
 
-        try {
-          await _imageAttachmentService.uploadPendingAttachments(o.id);
-        } catch (e) {}
+        if (syncAttachments) {
+          try {
+            await _imageAttachmentService.uploadPendingAttachments(o.id);
+          } catch (e) {}
 
-        try {
-          await _pushUpdatedAttachmentsJson(o.id);
-        } catch (e) {}
+          try {
+            await _pushUpdatedAttachmentsJson(o.id);
+          } catch (e) {}
+        }
 
         pushed++;
         if (pushed % 5 == 0) {
@@ -625,6 +736,11 @@ class SyncEngine {
           status: 'order_push_failed',
           message: e.toString(),
           orderId: o.id,
+        );
+        final queueService = NetworkOperationQueueService(_ordersDao);
+        await queueService.enqueue(
+          operationType: NetworkOperationType.orderSync,
+          entityId: o.id,
         );
       }
     }
@@ -660,7 +776,7 @@ class SyncEngine {
       final session = _sp.auth.currentSession;
       // Prefer updating by server id if available
       final localOrder = await _ordersDao.getOrderById(localOrderId);
-      final String? remoteId = localOrder?.remoteId;
+      final remoteId = localOrder?.remoteId;
       if (remoteId != null && _looksLikeUuid(remoteId)) {
         await _sp
             .from('orders')
@@ -806,7 +922,7 @@ class SyncEngine {
               // 10KB limit
               await _log(
                 status: 'validation_failed',
-                message: 'Measurements too large: ${encodedSize} bytes',
+                message: 'Measurements too large: $encodedSize bytes',
                 metadata: {'size': encodedSize, 'limit': 10000},
               );
               return false;
@@ -853,7 +969,7 @@ class SyncEngine {
               // 50KB limit
               await _log(
                 status: 'validation_failed',
-                message: 'Garments data too large: ${encodedSize} bytes',
+                message: 'Garments data too large: $encodedSize bytes',
                 metadata: {'size': encodedSize, 'limit': 50000},
               );
               return false;
@@ -918,8 +1034,8 @@ class SyncEngine {
     List<OrdersCompanion> ordersUpdated,
   ) async {
     try {
-      int totalWithMeasurements = 0;
-      int totalVerified = 0;
+      var totalWithMeasurements = 0;
+      var totalVerified = 0;
 
       final allOrders = [...ordersInserted, ...ordersUpdated];
 

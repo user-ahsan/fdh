@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../../shared/services/core/detailed_logger.dart';
+
 import '../../../../shared/constants/ui_constants.dart';
+import '../../../../shared/services/core/detailed_logger.dart';
 
 /// Custom order number input field (optional)
 ///
@@ -11,16 +12,15 @@ import '../../../../shared/constants/ui_constants.dart';
 /// - Comprehensive logging
 /// - Professional card design with info badge
 class CustomOrderNumberField extends StatelessWidget {
+
+  const CustomOrderNumberField({
+    required this.controller, super.key,
+    this.focusNode,
+    this.onFieldSubmitted,
+  });
   final TextEditingController controller;
   final FocusNode? focusNode;
   final VoidCallback? onFieldSubmitted;
-
-  const CustomOrderNumberField({
-    Key? key,
-    required this.controller,
-    this.focusNode,
-    this.onFieldSubmitted,
-  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {

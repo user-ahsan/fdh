@@ -4,11 +4,11 @@ import 'providers.dart';
 
 /// Cache manager for providers with TTL (Time To Live)
 class ProviderCache<T> {
+
+  ProviderCache(this._ttl);
   T? _data;
   DateTime? _cacheTime;
   final Duration _ttl;
-
-  ProviderCache(this._ttl);
 
   bool get isValid {
     if (_data == null || _cacheTime == null) return false;
@@ -51,9 +51,7 @@ class OrderCacheNotifier
     state = ProviderCache(const Duration(minutes: 5));
   }
 
-  List<app_db.Order>? getCachedData() {
-    return state.data;
-  }
+  List<app_db.Order>? getCachedData() => state.data;
 
   bool get isValid => state.isValid;
 }
@@ -63,9 +61,7 @@ final orderCacheNotifierProvider =
     StateNotifierProvider<
       OrderCacheNotifier,
       ProviderCache<List<app_db.Order>>
-    >((ref) {
-      return OrderCacheNotifier();
-    });
+    >((ref) => OrderCacheNotifier());
 
 /// Smart cached orders provider - uses cache when valid, fetches fresh data otherwise
 final cachedOrdersProvider = FutureProvider.autoDispose<List<app_db.Order>>((
@@ -124,9 +120,7 @@ class StatsCacheNotifier
     state = ProviderCache(const Duration(minutes: 10));
   }
 
-  Map<String, int>? getCachedStats() {
-    return state.data;
-  }
+  Map<String, int>? getCachedStats() => state.data;
 
   bool get isValid => state.isValid;
 }
@@ -134,9 +128,7 @@ class StatsCacheNotifier
 final statsCacheNotifierProvider =
     StateNotifierProvider<StatsCacheNotifier, ProviderCache<Map<String, int>>>((
       ref,
-    ) {
-      return StatsCacheNotifier();
-    });
+    ) => StatsCacheNotifier());
 
 /// Cached order statistics
 final cachedOrderStatsProvider = FutureProvider.autoDispose<Map<String, int>>((

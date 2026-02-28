@@ -49,15 +49,15 @@ enum NetworkType {
 }
 
 class BandwidthEstimate {
-  final double mbps;
-  final NetworkQuality quality;
-  final DateTime measuredAt;
 
   const BandwidthEstimate({
     required this.mbps,
     required this.quality,
     required this.measuredAt,
   });
+  final double mbps;
+  final NetworkQuality quality;
+  final DateTime measuredAt;
 
   bool get isFast => mbps > 5.0;
   bool get isSlow => mbps < 1.0;
@@ -71,33 +71,31 @@ class BandwidthEstimate {
 }
 
 class NetworkTypeChange {
-  final NetworkType from;
-  final NetworkType to;
-  final DateTime timestamp;
 
   const NetworkTypeChange({
     required this.from,
     required this.to,
     required this.timestamp,
   });
+  final NetworkType from;
+  final NetworkType to;
+  final DateTime timestamp;
 
-  bool get isSignificant {
-    return (from == NetworkType.wifi && to == NetworkType.mobile) ||
+  bool get isSignificant => (from == NetworkType.wifi && to == NetworkType.mobile) ||
         (from == NetworkType.mobile && to == NetworkType.wifi) ||
         (from != NetworkType.unknown && to == NetworkType.unknown);
-  }
 }
 
 class NetworkQualityMetrics {
-  final int latencyMs;
-  final double packetLoss;
-  final DateTime measuredAt;
 
   const NetworkQualityMetrics({
     required this.latencyMs,
     required this.packetLoss,
     required this.measuredAt,
   });
+  final int latencyMs;
+  final double packetLoss;
+  final DateTime measuredAt;
 
   NetworkQuality toQuality() {
     if (latencyMs < 50 && packetLoss < 0.01) return NetworkQuality.excellent;

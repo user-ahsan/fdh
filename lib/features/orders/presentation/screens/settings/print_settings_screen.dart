@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../../../shared/services/core/settings_service.dart';
 
 class PrintSettingsScreen extends StatefulWidget {
-  const PrintSettingsScreen({Key? key}) : super(key: key);
+  const PrintSettingsScreen({super.key});
 
   @override
   State<PrintSettingsScreen> createState() => _PrintSettingsScreenState();
@@ -68,8 +68,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
+  Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(
         title: const Text('Print Settings'),
         actions: [
@@ -121,7 +120,6 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
               ),
             ),
     );
-  }
 
   Widget _buildWatermarkSection(
     String title,
@@ -132,8 +130,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
     ValueChanged<bool> onEnabledChanged,
     ValueChanged<String> onTextChanged,
     ValueChanged<double> onOpacityChanged,
-  ) {
-    return Card(
+  ) => Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -185,10 +182,8 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
         ),
       ),
     );
-  }
 
-  Widget _buildLogoSizeSection() {
-    return Card(
+  Widget _buildLogoSizeSection() => Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -228,10 +223,8 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
         ),
       ),
     );
-  }
 
-  Widget _buildPageSizeSection() {
-    return Card(
+  Widget _buildPageSizeSection() => Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -354,10 +347,8 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
         ),
       ),
     );
-  }
 
-  Widget _buildPreviewCard() {
-    return Card(
+  Widget _buildPreviewCard() => Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -386,10 +377,8 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
         ),
       ),
     );
-  }
 
-  Widget _buildConfigRow(String label, String value) {
-    return Padding(
+  Widget _buildConfigRow(String label, String value) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -399,7 +388,6 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
         ],
       ),
     );
-  }
 
   String _getPageSizeDescription() {
     switch (_pageSizeType) {

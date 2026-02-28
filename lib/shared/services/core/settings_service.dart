@@ -1,16 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as path;
+
+import '../../models/garment_type.dart';
+import '../printing/header_integrity_service.dart';
+import 'connectivity_service.dart';
 import 'error_handling_service.dart';
 import 'performance_logger.dart';
-import '../../models/garment_type.dart';
-import 'connectivity_service.dart';
-import '../printing/header_integrity_service.dart';
 
 class SettingsService {
   // Theme settings
@@ -231,7 +233,7 @@ class SettingsService {
   // Force pull files from remote (useful for debugging or manual sync)
   static Future<void> pullFilesFromRemote() async {
     print('[SettingsService] Force pulling files from remote');
-    await pullFromRemote(forceSync: true, skipFileDownloads: false);
+    await pullFromRemote(forceSync: true);
 
     // Ensure UI updates are triggered after file downloads
     if (businessLogo.startsWith('http') || pdfHeaderPath.startsWith('http')) {
@@ -579,7 +581,7 @@ class SettingsService {
           print(
             '[SettingsService] Waiting for ${downloadFutures.length} file downloads to complete',
           );
-          await Future.wait(downloadFutures, eagerError: false);
+          await Future.wait(downloadFutures);
           print('[SettingsService] All file downloads completed');
         } else {
           print('[SettingsService] No files to download from cloud');
@@ -647,7 +649,6 @@ class SettingsService {
           e.toString().contains('404')) {
         ErrorHandlingService.handleError(
           'Storage bucket "public" not found. Please create it in Supabase Dashboard > Storage.',
-          type: ErrorType.application,
           context: 'SettingsService._storageBucketsExist',
         );
       }
@@ -656,8 +657,7 @@ class SettingsService {
   }
 
   // Create storage buckets (this would need to be done manually in Supabase Dashboard)
-  static String getStorageSetupInstructions() {
-    return '''
+  static String getStorageSetupInstructions() => '''
 To set up storage for logos and headers:
 
 1. Go to your Supabase Dashboard
@@ -672,7 +672,6 @@ The policies ensure:
 - Files are organized by user ID
 - Public access for viewing
 ''';
-  }
 
   // Upload business logo to Supabase Storage and return cloud URL
   static Future<String?> uploadBusinessLogoToCloud(String localPath) async {
@@ -681,7 +680,6 @@ The policies ensure:
       if (!await _storageBucketsExist()) {
         ErrorHandlingService.handleError(
           'Storage buckets not configured. Please create "public" bucket in Supabase Storage.',
-          type: ErrorType.application,
           context: 'SettingsService.uploadBusinessLogoToCloud',
         );
         return null;
@@ -735,7 +733,7 @@ The policies ensure:
 
       // Find 'public' in the path and get everything after it
       String? storagePath;
-      for (int i = 0; i < pathSegments.length; i++) {
+      for (var i = 0; i < pathSegments.length; i++) {
         if (pathSegments[i] == 'public' && i + 1 < pathSegments.length) {
           storagePath = pathSegments.sublist(i + 1).join('/');
           break;
@@ -826,7 +824,7 @@ The policies ensure:
 
       // Find 'public' in the path and get everything after it
       String? storagePath;
-      for (int i = 0; i < pathSegments.length; i++) {
+      for (var i = 0; i < pathSegments.length; i++) {
         if (pathSegments[i] == 'public' && i + 1 < pathSegments.length) {
           storagePath = pathSegments.sublist(i + 1).join('/');
           break;
@@ -976,7 +974,7 @@ The policies ensure:
   static String formatTime(DateTime dateTime) {
     // Convert to local time if the datetime is in UTC
     final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;
-    int hour = localTime.hour;
+    var hour = localTime.hour;
     final minute = localTime.minute.toString().padLeft(2, '0');
     if (timeFormat == '12') {
       final suffix = hour >= 12 ? 'PM' : 'AM';
@@ -1027,7 +1025,7 @@ The policies ensure:
 
     // Discover existing columns to avoid unknown column errors.
     // Start with a minimal safe baseline and expand if a row exists.
-    Set<String> serverColumns = {'owner', 'updated_at'};
+    var serverColumns = <String>{'owner', 'updated_at'};
     try {
       final existing = await _sp
           .from('user_settings')
@@ -1042,7 +1040,7 @@ The policies ensure:
       }
     } catch (_) {}
 
-    Map<String, dynamic> filtered = {
+    final filtered = <String, dynamic>{
       for (final entry in enriched.entries)
         if (serverColumns.contains(entry.key)) entry.key: entry.value,
     };
@@ -1052,8 +1050,8 @@ The policies ensure:
     Future<void> tryDirectUpsertWithBackoff() async {
       // Attempt upsert and on 42703 remove the offending column and retry.
       // Limit retries to avoid infinite loops.
-      const int maxRetries = 6;
-      int attempt = 0;
+      const maxRetries = 6;
+      var attempt = 0;
       while (true) {
         attempt++;
         try {
@@ -1068,9 +1066,9 @@ The policies ensure:
           if (e.code == '42703') {
             final msg = e.message;
             final match = RegExp(
-              r"column\s+user_settings\.(\w+)\s+does not exist",
+              r'column\s+user_settings\.(\w+)\s+does not exist',
             ).firstMatch(msg);
-            final missing = match != null ? match.group(1) : null;
+            final missing = match?.group(1);
             if (missing != null && filtered.containsKey(missing)) {
               filtered.remove(missing);
               if (attempt < maxRetries) {
@@ -1199,7 +1197,7 @@ The policies ensure:
     if (jsonString == null) return [];
     try {
       final List<dynamic> jsonList = jsonDecode(jsonString);
-      return jsonList.map((json) => GarmentType.fromJson(json)).toList();
+      return jsonList.map(GarmentType.fromJson).toList();
     } catch (_) {
       return [];
     }
@@ -1224,7 +1222,7 @@ The policies ensure:
 
     try {
       final List<dynamic> jsonList = jsonDecode(jsonString);
-      return jsonList.map((json) => GarmentType.fromJson(json)).toList();
+      return jsonList.map(GarmentType.fromJson).toList();
     } catch (e) {
       return [];
     }
@@ -1564,7 +1562,6 @@ The policies ensure:
       if (!await _storageBucketsExist()) {
         ErrorHandlingService.handleError(
           'Storage buckets not configured. Please create "public" bucket in Supabase Storage.',
-          type: ErrorType.application,
           context: 'SettingsService.uploadHeaderToCloud',
         );
         PerformanceLogger.endTiming(
@@ -1697,15 +1694,11 @@ The policies ensure:
   // Removed: Custom garment type management not supported
 
   // Get all available garment types (built-in only)
-  static List<GarmentType> getAllGarmentTypes() {
-    return List<GarmentType>.from(GarmentType.values)
+  static List<GarmentType> getAllGarmentTypes() => List<GarmentType>.from(GarmentType.values)
       ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-  }
 
   // Get only active garment types (built-in only)
-  static List<GarmentType> getActiveGarmentTypes() {
-    return getAllGarmentTypes().where((type) => type.isActive).toList();
-  }
+  static List<GarmentType> getActiveGarmentTypes() => getAllGarmentTypes().where((type) => type.isActive).toList();
 
   // Helper methods - garment categories removed
 
@@ -1715,8 +1708,7 @@ The policies ensure:
   }
 
   // Export settings
-  static Map<String, dynamic> exportSettings() {
-    return {
+  static Map<String, dynamic> exportSettings() => {
       'themeMode': themeMode,
       'timeBasedTheme': timeBasedTheme,
       'defaultSortOrder': defaultSortOrder,
@@ -1742,7 +1734,6 @@ The policies ensure:
       'pdfHeaderPath': pdfHeaderPath,
       'orderStartCounters': orderStartCounters,
     };
-  }
 
   // Import settings
   static Future<void> importSettings(Map<String, dynamic> settings) async {
@@ -1771,7 +1762,7 @@ The policies ensure:
     // Garment settings
     if (settings.containsKey('customGarmentTypes')) {
       final types = (settings['customGarmentTypes'] as List)
-          .map((json) => GarmentType.fromJson(json))
+          .map(GarmentType.fromJson)
           .toList();
       await setCustomGarmentTypes(types);
     }
@@ -1850,34 +1841,26 @@ The policies ensure:
   }
 
   // Notification settings getters and setters
-  static bool get notificationsEnabled {
-    return _prefs?.getBool(_notificationsEnabledKey) ?? true;
-  }
+  static bool get notificationsEnabled => _prefs?.getBool(_notificationsEnabledKey) ?? true;
 
   static Future<void> setNotificationsEnabled(bool enabled) async {
     await _prefs?.setBool(_notificationsEnabledKey, enabled);
   }
 
-  static bool get soundEnabled {
-    return _prefs?.getBool(_soundEnabledKey) ?? true;
-  }
+  static bool get soundEnabled => _prefs?.getBool(_soundEnabledKey) ?? true;
 
   static Future<void> setSoundEnabled(bool enabled) async {
     await _prefs?.setBool(_soundEnabledKey, enabled);
   }
 
-  static bool get vibrationEnabled {
-    return _prefs?.getBool(_vibrationEnabledKey) ?? true;
-  }
+  static bool get vibrationEnabled => _prefs?.getBool(_vibrationEnabledKey) ?? true;
 
   static Future<void> setVibrationEnabled(bool enabled) async {
     await _prefs?.setBool(_vibrationEnabledKey, enabled);
   }
 
   // Language settings getters and setters
-  static String get language {
-    return _prefs?.getString(_languageKey) ?? 'en';
-  }
+  static String get language => _prefs?.getString(_languageKey) ?? 'en';
 
   static Future<void> setLanguage(String language) async {
     await _prefs?.setString(_languageKey, language);
@@ -1886,9 +1869,9 @@ The policies ensure:
 
 /// Event emitted when a setting changes
 class SettingsChangeEvent {
+
+  SettingsChangeEvent(this.key, this.value) : timestamp = DateTime.now();
   final String key;
   final dynamic value;
   final DateTime timestamp;
-
-  SettingsChangeEvent(this.key, this.value) : timestamp = DateTime.now();
 }

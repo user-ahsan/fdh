@@ -274,8 +274,8 @@ class HeaderIntegrityService {
         '[HeaderIntegrity] Found ${headerFiles.length} header file(s) to check',
       );
 
-      int corruptedCount = 0;
-      int validCount = 0;
+      var corruptedCount = 0;
+      var validCount = 0;
 
       for (final headerFile in headerFiles) {
         final isValid = await validateHeaderIntegrity(headerFile.path);

@@ -9,14 +9,14 @@ import '../database/database_integrity_service.dart';
 /// Comprehensive corruption recovery service that handles automatic healing,
 /// monitoring, and prevention of data corruption in the application
 class CorruptionRecoveryService {
-  final AppDatabase _database;
-  final DatabaseIntegrityService _integrityService;
-  late final OrdersDao _ordersDao;
 
   CorruptionRecoveryService(this._database)
     : _integrityService = DatabaseIntegrityService(_database) {
     _ordersDao = _database.ordersDao;
   }
+  final AppDatabase _database;
+  final DatabaseIntegrityService _integrityService;
+  late final OrdersDao _ordersDao;
 
   /// Comprehensive corruption recovery for the entire application
   Future<ComprehensiveRecoveryResult> performComprehensiveRecovery({
@@ -355,12 +355,6 @@ class CorruptionRecoveryService {
 
 // Result classes for corruption recovery
 class ComprehensiveRecoveryResult {
-  final bool isSuccessful;
-  final String message;
-  final List<String> recoveryActions;
-  final List<String> warnings;
-  final List<String> errors;
-  final CorruptionStatistics finalStatistics;
 
   ComprehensiveRecoveryResult._({
     required this.isSuccessful,
@@ -377,8 +371,7 @@ class ComprehensiveRecoveryResult {
     List<String> warnings,
     List<String> errors,
     CorruptionStatistics statistics,
-  ) {
-    return ComprehensiveRecoveryResult._(
+  ) => ComprehensiveRecoveryResult._(
       isSuccessful: true,
       message: message,
       recoveryActions: actions,
@@ -386,7 +379,6 @@ class ComprehensiveRecoveryResult {
       errors: errors,
       finalStatistics: statistics,
     );
-  }
 
   factory ComprehensiveRecoveryResult.failure(
     String message,
@@ -394,8 +386,7 @@ class ComprehensiveRecoveryResult {
     List<String> warnings,
     List<String> errors,
     CorruptionStatistics statistics,
-  ) {
-    return ComprehensiveRecoveryResult._(
+  ) => ComprehensiveRecoveryResult._(
       isSuccessful: false,
       message: message,
       recoveryActions: actions,
@@ -403,26 +394,27 @@ class ComprehensiveRecoveryResult {
       errors: errors,
       finalStatistics: statistics,
     );
-  }
+  final bool isSuccessful;
+  final String message;
+  final List<String> recoveryActions;
+  final List<String> warnings;
+  final List<String> errors;
+  final CorruptionStatistics finalStatistics;
 }
 
 class CorruptionMonitoringResult {
-  final CorruptionStatistics statistics;
-  final List<CorruptionAlert> alerts;
-  final bool isHealthy;
 
   CorruptionMonitoringResult({
     required this.statistics,
     required this.alerts,
     required this.isHealthy,
   });
+  final CorruptionStatistics statistics;
+  final List<CorruptionAlert> alerts;
+  final bool isHealthy;
 }
 
 class CorruptionAlert {
-  final CorruptionAlertType type;
-  final AlertSeverity severity;
-  final String message;
-  final Map<String, dynamic> metadata;
 
   CorruptionAlert({
     required this.type,
@@ -430,6 +422,10 @@ class CorruptionAlert {
     required this.message,
     required this.metadata,
   });
+  final CorruptionAlertType type;
+  final AlertSeverity severity;
+  final String message;
+  final Map<String, dynamic> metadata;
 }
 
 enum CorruptionAlertType {
@@ -443,6 +439,30 @@ enum CorruptionAlertType {
 enum AlertSeverity { info, warning, critical }
 
 class OrderCorruptionReport {
+
+  OrderCorruptionReport({
+    required this.orderId,
+    required this.hasCorruption, required this.corruptionIssues, required this.lastChecked, this.orderNumber,
+    this.customerName,
+    this.recoveryOptions,
+    this.error,
+  });
+
+  factory OrderCorruptionReport.notFound(String orderId) => OrderCorruptionReport(
+      orderId: orderId,
+      hasCorruption: false,
+      corruptionIssues: [],
+      lastChecked: DateTime.now(),
+      error: 'Order not found',
+    );
+
+  factory OrderCorruptionReport.error(String orderId, String error) => OrderCorruptionReport(
+      orderId: orderId,
+      hasCorruption: false,
+      corruptionIssues: [],
+      lastChecked: DateTime.now(),
+      error: error,
+    );
   final String orderId;
   final String? orderNumber;
   final String? customerName;
@@ -451,45 +471,9 @@ class OrderCorruptionReport {
   final CorruptionRecoveryOptions? recoveryOptions;
   final DateTime lastChecked;
   final String? error;
-
-  OrderCorruptionReport({
-    required this.orderId,
-    this.orderNumber,
-    this.customerName,
-    required this.hasCorruption,
-    required this.corruptionIssues,
-    this.recoveryOptions,
-    required this.lastChecked,
-    this.error,
-  });
-
-  factory OrderCorruptionReport.notFound(String orderId) {
-    return OrderCorruptionReport(
-      orderId: orderId,
-      hasCorruption: false,
-      corruptionIssues: [],
-      lastChecked: DateTime.now(),
-      error: 'Order not found',
-    );
-  }
-
-  factory OrderCorruptionReport.error(String orderId, String error) {
-    return OrderCorruptionReport(
-      orderId: orderId,
-      hasCorruption: false,
-      corruptionIssues: [],
-      lastChecked: DateTime.now(),
-      error: error,
-    );
-  }
 }
 
 class CorruptionIssue {
-  final String dataType;
-  final CorruptionSeverity severity;
-  final String description;
-  final bool canAutoHeal;
-  final List<CorruptionRecoveryOption> recoveryOptions;
 
   CorruptionIssue({
     required this.dataType,
@@ -498,6 +482,11 @@ class CorruptionIssue {
     required this.canAutoHeal,
     required this.recoveryOptions,
   });
+  final String dataType;
+  final CorruptionSeverity severity;
+  final String description;
+  final bool canAutoHeal;
+  final List<CorruptionRecoveryOption> recoveryOptions;
 }
 
 // Provider for the corruption recovery service

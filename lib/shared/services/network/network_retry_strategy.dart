@@ -130,9 +130,7 @@ class NetworkRetryStrategy {
     return RetryErrorType.permanent;
   }
 
-  static bool shouldPauseUntilBetterNetwork(NetworkQuality quality) {
-    return quality == NetworkQuality.offline || quality == NetworkQuality.poor;
-  }
+  static bool shouldPauseUntilBetterNetwork(NetworkQuality quality) => quality == NetworkQuality.offline || quality == NetworkQuality.poor;
 
   static Future<void> waitForBetterNetwork({
     required NetworkQuality currentQuality,

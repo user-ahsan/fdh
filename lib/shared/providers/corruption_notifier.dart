@@ -1,12 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class CorruptionIncident {
-  final String orderId;
-  final String orderNumber;
-  final String issueDescription;
-  final String resolution;
-  final DateTime detectedAt;
-  final bool wasAutoHealed;
 
   CorruptionIncident({
     required this.orderId,
@@ -16,6 +10,12 @@ class CorruptionIncident {
     required this.detectedAt,
     this.wasAutoHealed = false,
   });
+  final String orderId;
+  final String orderNumber;
+  final String issueDescription;
+  final String resolution;
+  final DateTime detectedAt;
+  final bool wasAutoHealed;
 }
 
 class CorruptionNotifier extends StateNotifier<List<CorruptionIncident>> {

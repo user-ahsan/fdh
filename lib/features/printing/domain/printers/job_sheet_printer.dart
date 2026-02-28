@@ -103,7 +103,7 @@ class JobSheetPrinter {
     final doc = pw.Document();
 
     // Calculate dynamic scale factor based on paper size
-    final double paperScale = _calculateScaleFactor(pageFormat);
+    final paperScale = _calculateScaleFactor(pageFormat);
 
     DetailedLogger.info(
       '📏 Job sheet page format calculated',
@@ -116,33 +116,33 @@ class JobSheetPrinter {
     );
 
     // Use minimal padding to maximize page space
-    final double horizontalPadding = 4.0 * paperScale;
-    final double contentWidth =
+    final horizontalPadding = 4.0 * paperScale;
+    final contentWidth =
         pageFormat.width -
         pageFormat.marginLeft -
         pageFormat.marginRight -
         (horizontalPadding * 2);
 
-    final double availableHeight =
+    final availableHeight =
         pageFormat.height - pageFormat.marginTop - pageFormat.marginBottom;
 
-    final double availableWrapWidth = contentWidth;
+    final availableWrapWidth = contentWidth;
 
     // Collect measurements for estimation (order-level only)
     final allMeasurements = order.orderMeasurements;
 
-    double _estimateTopInfo(double sc) {
+    double estimateTopInfo(double sc) {
       // Approximate three lines on left, two on right, with gaps and padding
-      final double leftCol =
+      final leftCol =
           (12 * sc) + (16 * sc) + (12 * sc) + (6 * sc) + (4 * sc);
-      final double rightCol = (12 * sc) + (12 * sc) + (4 * sc);
-      final double core = leftCol > rightCol ? leftCol : rightCol;
+      final rightCol = (12 * sc) + (12 * sc) + (4 * sc);
+      final core = leftCol > rightCol ? leftCol : rightCol;
       return core + (12 * sc);
     }
 
-    double pass1Scale = 1.0;
-    final double pass1Gaps = 16 * pass1Scale + 16 * pass1Scale;
-    final double pass1Garments = _estimatePillsHeight(
+    const pass1Scale = 1;
+    const pass1Gaps = 16 * pass1Scale + 16 * pass1Scale;
+    final pass1Garments = _estimatePillsHeight(
       itemCount: order.garments.length,
       availableWidth: availableWrapWidth,
       pillMinWidth: 120 * pass1Scale,
@@ -150,7 +150,7 @@ class JobSheetPrinter {
       runSpacing: 6 * pass1Scale,
       extraTop: 24 * pass1Scale,
     );
-    final double pass1Measurements = _estimatePillsHeight(
+    final pass1Measurements = _estimatePillsHeight(
       itemCount: allMeasurements.length,
       availableWidth: availableWrapWidth,
       pillMinWidth: 120 * pass1Scale,
@@ -158,30 +158,30 @@ class JobSheetPrinter {
       runSpacing: 6 * pass1Scale,
       extraTop: 24 * pass1Scale,
     );
-    final double pass1Top = _estimateTopInfo(pass1Scale);
-    final double estimatedContent =
+    final pass1Top = estimateTopInfo(pass1Scale);
+    final estimatedContent =
         pass1Top + pass1Gaps + pass1Garments + pass1Measurements;
 
     // On small pages (e.g., A5), allow slightly smaller notes area and lower minScale
-    final bool isSmallPage = pageFormat.width <= PdfPageFormat.a5.width + 1;
-    final double minNotesHeight = _clampDouble(
+    final isSmallPage = pageFormat.width <= PdfPageFormat.a5.width + 1;
+    final minNotesHeight = _clampDouble(
       availableHeight * (isSmallPage ? 0.16 : 0.20),
       isSmallPage ? 72 : 96,
       availableHeight,
     );
-    final double maxContentHeight = (availableHeight - minNotesHeight).clamp(
+    final maxContentHeight = (availableHeight - minNotesHeight).clamp(
       0,
       availableHeight,
     );
-    final double desiredScaleRaw = maxContentHeight > 0
+    final desiredScaleRaw = maxContentHeight > 0
         ? (maxContentHeight / (estimatedContent > 1 ? estimatedContent : 1))
         : 1.0;
-    final double minScale = isSmallPage ? 0.55 : 0.60;
-    final double scalePass1 = _clampDouble(desiredScaleRaw, minScale, 1.0);
+    final minScale = isSmallPage ? 0.55 : 0.60;
+    final scalePass1 = _clampDouble(desiredScaleRaw, minScale, 1);
 
     // Pass 2: recompute with the first scale to better match actual layout
-    final double pass2Gaps = 16 * scalePass1 + 16 * scalePass1;
-    final double pass2Garments = _estimatePillsHeight(
+    final pass2Gaps = 16 * scalePass1 + 16 * scalePass1;
+    final pass2Garments = _estimatePillsHeight(
       itemCount: order.garments.length,
       availableWidth: availableWrapWidth,
       pillMinWidth: 120 * scalePass1,
@@ -189,7 +189,7 @@ class JobSheetPrinter {
       runSpacing: 6 * scalePass1,
       extraTop: 24 * scalePass1,
     );
-    final double pass2Measurements = _estimatePillsHeight(
+    final pass2Measurements = _estimatePillsHeight(
       itemCount: allMeasurements.length,
       availableWidth: availableWrapWidth,
       pillMinWidth: 120 * scalePass1,
@@ -197,28 +197,27 @@ class JobSheetPrinter {
       runSpacing: 6 * scalePass1,
       extraTop: 24 * scalePass1,
     );
-    final double pass2Top = _estimateTopInfo(scalePass1);
-    final double estimatedContent2 =
+    final pass2Top = estimateTopInfo(scalePass1);
+    final estimatedContent2 =
         pass2Top + pass2Gaps + pass2Garments + pass2Measurements;
 
-    final double desiredScale2Raw = maxContentHeight > 0
+    final desiredScale2Raw = maxContentHeight > 0
         ? (maxContentHeight / (estimatedContent2 > 1 ? estimatedContent2 : 1))
         : 1.0;
-    final double safety = isSmallPage ? 0.96 : 0.98;
-    final double contentFitScale = _clampDouble(
+    final safety = isSmallPage ? 0.96 : 0.98;
+    final contentFitScale = _clampDouble(
       desiredScale2Raw * safety,
       minScale,
-      1.0,
+      1,
     );
 
     // Combine paper size scale with content fitting scale
-    final double finalScale = paperScale * contentFitScale;
+    final finalScale = paperScale * contentFitScale;
 
     doc.addPage(
       pw.Page(
         pageFormat: pageFormat,
-        build: (pw.Context context) {
-          return pw.Stack(
+        build: (context) => pw.Stack(
             children: [
               _buildWatermark(order, pageFormat, finalScale),
               pw.Column(
@@ -263,8 +262,7 @@ class JobSheetPrinter {
                 ],
               ),
             ],
-          );
-        },
+          ),
       ),
     );
 
@@ -334,12 +332,11 @@ class JobSheetPrinter {
     double scale = 1.0,
     String? logoPath,
   }) {
-    final double textSize = 14 * scale;
-    final double smallGap = 4 * scale;
-    final double logoSize = SettingsService.jobSheetLogoSize * scale;
+    final textSize = 14 * scale;
+    final smallGap = 4 * scale;
+    final logoSize = SettingsService.jobSheetLogoSize * scale;
 
     return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
         // Logo in center - only show if jobSheetLogo setting is enabled and logoPath is provided
         if (SettingsService.jobSheetLogo &&
@@ -355,7 +352,7 @@ class JobSheetPrinter {
             width: logoSize,
             height: logoSize,
             decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: PdfColors.grey300, width: 1),
+              border: pw.Border.all(color: PdfColors.grey300),
               borderRadius: pw.BorderRadius.circular(8 * scale),
             ),
             child: pw.Center(
@@ -427,7 +424,6 @@ class JobSheetPrinter {
           pw.MemoryImage(bytes),
           width: logoSize,
           height: logoSize,
-          fit: pw.BoxFit.contain,
         );
       } else {
         return _buildLogoPlaceholder(logoSize, scale, 'Unsupported\nFormat');
@@ -438,12 +434,11 @@ class JobSheetPrinter {
     }
   }
 
-  pw.Widget _buildLogoPlaceholder(double logoSize, double scale, String text) {
-    return pw.Container(
+  pw.Widget _buildLogoPlaceholder(double logoSize, double scale, String text) => pw.Container(
       width: logoSize,
       height: logoSize,
       decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: PdfColors.grey300, width: 1),
+        border: pw.Border.all(color: PdfColors.grey300),
         borderRadius: pw.BorderRadius.circular(8 * scale),
       ),
       child: pw.Center(
@@ -455,7 +450,6 @@ class JobSheetPrinter {
         ),
       ),
     );
-  }
 
   pw.Widget _buildGarmentsPills(
     OrderDetail order,
@@ -652,8 +646,7 @@ class JobSheetPrinter {
     );
   }
 
-  pw.Widget _buildNotesSection(double scale) {
-    return pw.Column(
+  pw.Widget _buildNotesSection(double scale) => pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       mainAxisSize: pw.MainAxisSize.min,
       children: [
@@ -667,5 +660,4 @@ class JobSheetPrinter {
         pw.SizedBox(height: 60 * scale),
       ],
     );
-  }
 }

@@ -1,9 +1,10 @@
 import 'dart:async';
-import '../../../features/sync/data/sync_service.dart';
-import '../../../features/orders/data/db/orders_dao.dart';
-import '../auth/auth_service.dart';
-import '../core/error_handling_service.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../features/orders/data/db/orders_dao.dart';
+import '../../../features/sync/data/sync_service.dart';
+import '../core/error_handling_service.dart';
 
 enum SyncErrorType {
   network,
@@ -16,11 +17,6 @@ enum SyncErrorType {
 }
 
 class SyncError {
-  final SyncErrorType type;
-  final String message;
-  final String? orderId;
-  final dynamic originalError;
-  final DateTime timestamp;
 
   SyncError({
     required this.type,
@@ -29,32 +25,36 @@ class SyncError {
     this.originalError,
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now();
+  final SyncErrorType type;
+  final String message;
+  final String? orderId;
+  final dynamic originalError;
+  final DateTime timestamp;
 }
 
 class SyncErrorRecovery {
-  final SyncService _syncService;
-  final OrdersDao _ordersDao;
 
   SyncErrorRecovery(
     this._syncService,
-    AuthService authService,
     this._ordersDao,
   );
+  final SyncService _syncService;
+  final OrdersDao _ordersDao;
 
   Future<bool> recoverFromError(SyncError error) async {
     switch (error.type) {
       case SyncErrorType.network:
-        return await _recoverFromNetworkError(error);
+        return _recoverFromNetworkError(error);
       case SyncErrorType.authentication:
-        return await _recoverFromAuthError(error);
+        return _recoverFromAuthError(error);
       case SyncErrorType.database:
-        return await _recoverFromDatabaseError(error);
+        return _recoverFromDatabaseError(error);
       case SyncErrorType.conflict:
-        return await _recoverFromConflict(error);
+        return _recoverFromConflict(error);
       case SyncErrorType.timeout:
-        return await _recoverFromTimeout(error);
+        return _recoverFromTimeout(error);
       case SyncErrorType.rateLimited:
-        return await _recoverFromRateLimit(error);
+        return _recoverFromRateLimit(error);
       case SyncErrorType.unknown:
         return false;
     }

@@ -31,7 +31,6 @@ class FilePickerService {
       ErrorHandlingService.handleError(
         'File picker error: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'FilePickerService.pickFiles',
       );
       return null;
@@ -41,21 +40,17 @@ class FilePickerService {
   // Pick images specifically
   static Future<FilePickerResult?> pickImages({
     bool allowMultiple = false,
-  }) async {
-    return await pickFiles(type: FileType.image, allowMultiple: allowMultiple);
-  }
+  }) async => pickFiles(type: FileType.image, allowMultiple: allowMultiple);
 
   // Pick documents
   static Future<FilePickerResult?> pickDocuments({
     List<String>? allowedExtensions,
     bool allowMultiple = false,
-  }) async {
-    return await pickFiles(
+  }) async => pickFiles(
       type: FileType.custom,
       allowedExtensions: allowedExtensions,
       allowMultiple: allowMultiple,
     );
-  }
 
   // Check if file picker is supported on current platform
   static bool get isSupported {
@@ -85,7 +80,6 @@ class FilePickerService {
       ErrorHandlingService.handleError(
         'Save file error: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'FilePickerService.saveFile',
       );
       return null;
@@ -103,7 +97,6 @@ class FilePickerService {
       ErrorHandlingService.handleError(
         'Pick directory error: $e',
         exception: e,
-        type: ErrorType.application,
         context: 'FilePickerService.pickDirectory',
       );
       return null;

@@ -6,11 +6,10 @@ import '../services/core/settings_service.dart';
 import 'app_logo_widget.dart';
 
 class SplashScreen extends StatefulWidget {
+
+  const SplashScreen({super.key, this.message, this.onComplete});
   final String? message;
   final VoidCallback? onComplete;
-
-  const SplashScreen({Key? key, this.message, this.onComplete})
-    : super(key: key);
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -47,11 +46,10 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    final String logoPath = SettingsService.businessLogo;
+    final logoPath = SettingsService.businessLogo;
 
     final Widget logo = AppLogoSplash(
       logoPath: logoPath.isNotEmpty ? logoPath : null,
-      size: 96,
     );
 
     final Widget body = Center(

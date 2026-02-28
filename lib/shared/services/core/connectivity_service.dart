@@ -1,19 +1,22 @@
 import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../features/orders/data/db/app_database.dart';
-import 'sync_engine.dart';
+import '../../../features/sync/data/sync_service.dart';
+import '../../config/supabase_config.dart';
+import '../../models/network_quality.dart';
+import '../network/bandwidth_estimator.dart';
+import '../network/network_quality_detector.dart';
 import 'error_handling_service.dart';
 import 'performance_logger.dart';
 import 'settings_service.dart';
-import '../../models/network_quality.dart';
-import '../network/network_quality_detector.dart';
-import '../network/bandwidth_estimator.dart';
 
 class ConnectivityService {
   static StreamSubscription<List<ConnectivityResult>>?
@@ -206,7 +209,8 @@ class ConnectivityService {
         context: 'completed',
       );
     } catch (e) {
-      _isConnected = true;
+      // Default to offline when initialization fails — avoids wasteful sync attempts
+      _isConnected = false;
       _lastConnectionTime = DateTime.now();
       _startPeriodicSync();
       _hasBeenInitialized = true;
@@ -268,9 +272,7 @@ class ConnectivityService {
   static Future<bool> _checkReachabilityInBackground() async {
     try {
       // Run in microtask to avoid blocking
-      return await Future.microtask(() async {
-        return await _probeReachability();
-      });
+      return await Future.microtask(() async => _probeReachability());
     } catch (e) {
       ErrorHandlingService.handleError(
         'Reachability check failed: $e',
@@ -296,8 +298,7 @@ class ConnectivityService {
       // Use lightweight HTTP ping to health endpoint instead of database query
       // This avoids triggering RLS policies and is much faster
       // Using hardcoded URL to avoid client property access issues
-      const healthUrl =
-          'https://wvyufvouxqhmzaakvaca.supabase.co/auth/v1/health';
+      const healthUrl = SupabaseConfig.healthEndpoint;
       final response = await http
           .head(Uri.parse(healthUrl))
           .timeout(
@@ -322,8 +323,8 @@ class ConnectivityService {
       }
     } catch (e) {
       final errorMsg = e.toString();
-      String errorCode = 'UNKNOWN_ERROR';
-      String userMessage = 'Connection test failed';
+      var errorCode = 'UNKNOWN_ERROR';
+      var userMessage = 'Connection test failed';
 
       if (errorMsg.contains('TimeoutException')) {
         errorCode = 'TIMEOUT';
@@ -468,12 +469,12 @@ class ConnectivityService {
   static void _startPeriodicSync() {
     _stopPeriodicSync();
 
-    final bool enabled = SettingsService.autoSyncEnabled;
-    final int minutes = SettingsService.syncIntervalMinutes;
+    final enabled = SettingsService.autoSyncEnabled;
+    final minutes = SettingsService.syncIntervalMinutes;
     if (!enabled) {
       return;
     }
-    final int clamped = minutes < 1 ? 1 : minutes;
+    final clamped = minutes < 1 ? 1 : minutes;
 
     _syncTimer = Timer.periodic(Duration(minutes: clamped), (timer) async {
       if (_isConnected) {
@@ -548,17 +549,19 @@ class ConnectivityService {
 
   static Future<void> _performSyncAsync() async {
     try {
-      // Move heavy sync operations to background isolate for better performance
+      // Use SyncService (unified sync path) instead of SyncEngine directly
+      // This prevents two parallel sync systems from racing each other
       await Future.microtask(() async {
         try {
           await AppDatabase.ensureInitialized();
           final database = AppDatabase.instance;
+          final ordersDao = database.ordersDao;
 
-          final engine = SyncEngine(
-            database: database,
-            client: Supabase.instance.client,
+          final syncService = SyncService(
+            ordersDao,
+            Supabase.instance.client,
           );
-          await engine.syncAll();
+          await syncService.syncPendingOrders();
 
           await SettingsService.pullFromRemote();
           await _setLastSyncTime(DateTime.now());
@@ -578,7 +581,7 @@ class ConnectivityService {
         type: ErrorType.sync,
         context: 'ConnectivityService._performSyncAsync',
       );
-      rethrow; // Re-throw to maintain existing error handling behavior
+      rethrow;
     }
   }
 
@@ -588,8 +591,8 @@ class ConnectivityService {
     if (lastSync == null) return true;
 
     final now = DateTime.now();
-    final int minutes = SettingsService.syncIntervalMinutes;
-    final int clamped = minutes < 1 ? 1 : minutes;
+    final minutes = SettingsService.syncIntervalMinutes;
+    final clamped = minutes < 1 ? 1 : minutes;
     return now.difference(lastSync) > Duration(minutes: clamped);
   }
 
@@ -798,10 +801,6 @@ class ConnectivityService {
 
 // Connection error class
 class ConnectionError {
-  final String message;
-  final String code;
-  final DateTime timestamp;
-  final String? technicalDetails;
 
   ConnectionError({
     required this.message,
@@ -809,6 +808,10 @@ class ConnectionError {
     required this.timestamp,
     this.technicalDetails,
   });
+  final String message;
+  final String code;
+  final DateTime timestamp;
+  final String? technicalDetails;
 }
 
 // Connection quality enum
@@ -816,10 +819,9 @@ enum ConnectionQuality { none, poor, good, excellent, unknown }
 
 // Connectivity status widget
 class ConnectivityStatusWidget extends StatefulWidget {
-  final Widget child;
 
-  const ConnectivityStatusWidget({Key? key, required this.child})
-    : super(key: key);
+  const ConnectivityStatusWidget({required this.child, super.key});
+  final Widget child;
 
   @override
   State<ConnectivityStatusWidget> createState() =>
@@ -849,8 +851,7 @@ class _ConnectivityStatusWidgetState extends State<ConnectivityStatusWidget> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Stack(
+  Widget build(BuildContext context) => Stack(
       children: [
         widget.child,
         if (!_isConnected)
@@ -861,15 +862,15 @@ class _ConnectivityStatusWidgetState extends State<ConnectivityStatusWidget> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
               color: Colors.red,
-              child: Row(
+              child: const Row(
                 children: [
-                  const Icon(Icons.wifi_off, color: Colors.white, size: 16),
-                  const SizedBox(width: 8),
-                  const Text(
+                  Icon(Icons.wifi_off, color: Colors.white, size: 16),
+                  SizedBox(width: 8),
+                  Text(
                     'No Internet Connection',
                     style: TextStyle(color: Colors.white, fontSize: 12),
                   ),
-                  const Spacer(),
+                  Spacer(),
                   Text(
                     'Data will sync when connection is restored',
                     style: TextStyle(color: Colors.white70, fontSize: 10),
@@ -886,19 +887,19 @@ class _ConnectivityStatusWidgetState extends State<ConnectivityStatusWidget> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
               color: Colors.orange,
-              child: Row(
+              child: const Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.signal_cellular_alt_1_bar,
                     color: Colors.white,
                     size: 16,
                   ),
-                  const SizedBox(width: 8),
-                  const Text(
+                  SizedBox(width: 8),
+                  Text(
                     'Poor Connection',
                     style: TextStyle(color: Colors.white, fontSize: 12),
                   ),
-                  const Spacer(),
+                  Spacer(),
                   Text(
                     'Sync may be slow',
                     style: TextStyle(color: Colors.white70, fontSize: 10),
@@ -909,5 +910,4 @@ class _ConnectivityStatusWidgetState extends State<ConnectivityStatusWidget> {
           ),
       ],
     );
-  }
 }

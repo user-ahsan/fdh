@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../../../shared/providers/providers.dart';
 
 class LoginScreen extends HookConsumerWidget {
-  const LoginScreen({Key? key}) : super(key: key);
+  const LoginScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -16,7 +16,7 @@ class LoginScreen extends HookConsumerWidget {
 
     final authService = ref.read(authServiceProvider);
 
-    Future<void> _handleAuth() async {
+    Future<void> handleAuth() async {
       if (emailController.text.isEmpty || passwordController.text.isEmpty) {
         errorMessage.value = 'Please fill in all fields';
         return;
@@ -45,7 +45,7 @@ class LoginScreen extends HookConsumerWidget {
       }
     }
 
-    Future<void> _handleMagicLink() async {
+    Future<void> handleMagicLink() async {
       if (emailController.text.isEmpty) {
         errorMessage.value = 'Please enter your email address';
         return;
@@ -75,7 +75,7 @@ class LoginScreen extends HookConsumerWidget {
       resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               minHeight:
@@ -142,7 +142,7 @@ class LoginScreen extends HookConsumerWidget {
                       ),
                     ),
                   ElevatedButton(
-                    onPressed: isLoading.value ? null : _handleAuth,
+                    onPressed: isLoading.value ? null : handleAuth,
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
@@ -156,7 +156,7 @@ class LoginScreen extends HookConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   TextButton(
-                    onPressed: _handleMagicLink,
+                    onPressed: handleMagicLink,
                     child: const Text('Send Magic Link'),
                   ),
                   const SizedBox(height: 16),
@@ -168,7 +168,7 @@ class LoginScreen extends HookConsumerWidget {
                     child: Text(
                       isSignUp.value
                           ? 'Already have an account? Sign In'
-                          : 'Don\'t have an account? Sign Up',
+                          : "Don't have an account? Sign Up",
                     ),
                   ),
                 ],

@@ -1,6 +1,4 @@
 import 'package:drift/drift.dart';
 import 'package:drift/web.dart';
 
-QueryExecutor openConnectionImpl() {
-  return WebDatabase('fdh_database');
-}
+QueryExecutor openConnectionImpl() => WebDatabase('fdh_database');

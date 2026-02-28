@@ -1,18 +1,19 @@
 import 'dart:convert';
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'dart:developer' as developer;
+import 'dart:io';
 
 import 'package:archive/archive_io.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
+
+import '../../../../shared/models/garment_type.dart';
 // supabase_flutter import removed with JSON/CSV removal
 
 import '../../../../shared/models/order.dart' as models;
-import '../../../../shared/models/garment_type.dart';
 import '../../../../shared/services/media/file_picker_service.dart';
 import '../db/app_database.dart';
 import '../db/orders_dao.dart';
@@ -116,7 +117,7 @@ class ExportImportService {
       String zipPath;
       // On mobile, saving via file picker requires bytes; instead, write to app storage
       if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-        final Directory baseDir = Platform.isAndroid
+        final baseDir = Platform.isAndroid
             ? (await getExternalStorageDirectory() ??
                   await getApplicationDocumentsDirectory())
             : await getApplicationDocumentsDirectory();
@@ -197,9 +198,9 @@ class ExportImportService {
 
       extractFileToDisk(zipFilePath, extractDir.path);
 
-      int importedOrders = 0;
-      int skippedOrders = 0;
-      int importedImages = 0;
+      var importedOrders = 0;
+      var skippedOrders = 0;
+      var importedImages = 0;
       final errors = <String>[];
 
       // Find all order.json files anywhere under extracted root
@@ -296,7 +297,7 @@ class ExportImportService {
           // Import attachments: read image files from disk and pass as base64 to reuse helper
           for (final raw in attachmentsData) {
             try {
-              final Map<String, dynamic> att = Map<String, dynamic>.from(raw);
+              final att = Map<String, dynamic>.from(raw);
 
               // Image
               final imageFileName = att['imageFileName'] as String?;
@@ -361,7 +362,6 @@ class ExportImportService {
 
       final result = await FilePickerService.pickDocuments(
         allowedExtensions: ['zip'],
-        allowMultiple: false,
       );
 
       if (result == null || result.files.isEmpty) {
@@ -394,7 +394,7 @@ class ExportImportService {
   String _generateImageFileName(String orderNumber, String originalFileName) {
     final timestamp = _getTimestamp();
     final extension = originalFileName.split('.').last.toLowerCase();
-    return '${orderNumber}_${timestamp}.$extension';
+    return '${orderNumber}_$timestamp.$extension';
   }
 
   // Generate standardized thumbnail file name
@@ -416,7 +416,7 @@ class ExportImportService {
 
   // Portable garment JSON normalizer: ensures types match app expectations
   Map<String, dynamic> _garmentToPortableJson(models.Garment g) {
-    Map<String, dynamic> json = g.toJson();
+    final json = g.toJson();
     // Ensure quantity is int
     final q = json['quantity'];
     if (q is double) json['quantity'] = q.toInt();
@@ -433,12 +433,14 @@ class ExportImportService {
     if (m.containsKey('orderId')) m['order_id'] = m['orderId'];
     if (m.containsKey('fileName')) m['file_name'] = m['fileName'];
     if (m.containsKey('filePath')) m['file_path'] = m['filePath'];
-    if (m.containsKey('thumbnailPath'))
+    if (m.containsKey('thumbnailPath')) {
       m['thumbnail_path'] = m['thumbnailPath'];
+    }
     if (m.containsKey('mimeType')) m['mime_type'] = m['mimeType'];
     if (m.containsKey('fileSize')) m['file_size'] = m['fileSize'];
-    if (m.containsKey('thumbnailSize'))
+    if (m.containsKey('thumbnailSize')) {
       m['thumbnail_size'] = m['thumbnailSize'];
+    }
     if (m.containsKey('remoteUrl')) m['remote_url'] = m['remoteUrl'];
     if (m.containsKey('thumbnailRemoteUrl')) {
       m['thumbnail_remote_url'] = m['thumbnailRemoteUrl'];
@@ -457,9 +459,7 @@ class ExportImportService {
     }
   }
 
-  String _sanitizeName(String input) {
-    return input.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-  }
+  String _sanitizeName(String input) => input.replaceAll(RegExp('[^A-Za-z0-9._-]'), '_');
 
   // Composite marker parsing removed
 
@@ -473,7 +473,7 @@ class ExportImportService {
   ) async {
     try {
       // Normalize attachment keys
-      final Map<String, dynamic> attMap = Map<String, dynamic>.from(
+      final attMap = Map<String, dynamic>.from(
         attachmentData,
       );
       _normalizeAttachmentMap(attMap);
@@ -540,18 +540,19 @@ class ExportImportService {
 
   void _normalizeOrderMap(Map<String, dynamic> raw, String? folderName) {
     // Map camelCase keys to snake_case expected by models.Order.fromJson
-    Map<String, dynamic> m = raw;
+    final m = raw;
     // Copy camelCase to snake_case if needed
     if (m.containsKey('orderNumber')) m['order_number'] = m['orderNumber'];
     if (m.containsKey('customerName')) m['customer_name'] = m['customerName'];
-    if (m.containsKey('orderReceivedAt'))
+    if (m.containsKey('orderReceivedAt')) {
       m['order_received_at'] = m['orderReceivedAt'];
+    }
     if (m.containsKey('deliveryDate')) m['delivery_date'] = m['deliveryDate'];
     if (m.containsKey('createdAt')) m['created_at'] = m['createdAt'];
     if (m.containsKey('updatedAt')) m['updated_at'] = m['updatedAt'];
 
     // Coerce epoch millis to ISO-8601 strings if values are ints
-    String _coerceTs(dynamic v) {
+    String coerceTs(dynamic v) {
       if (v is int) {
         // Some dumps use microseconds (very large numbers). Treat >= 1e12 as microseconds.
         if (v >= 1000000000000) {
@@ -567,16 +568,16 @@ class ExportImportService {
     }
 
     if (m['order_received_at'] != null) {
-      m['order_received_at'] = _coerceTs(m['order_received_at']);
+      m['order_received_at'] = coerceTs(m['order_received_at']);
     }
     if (m['delivery_date'] != null) {
-      m['delivery_date'] = _coerceTs(m['delivery_date']);
+      m['delivery_date'] = coerceTs(m['delivery_date']);
     }
     if (m['created_at'] != null) {
-      m['created_at'] = _coerceTs(m['created_at']);
+      m['created_at'] = coerceTs(m['created_at']);
     }
     if (m['updated_at'] != null) {
-      m['updated_at'] = _coerceTs(m['updated_at']);
+      m['updated_at'] = coerceTs(m['updated_at']);
     }
 
     // Default/derive order number if missing
@@ -605,10 +606,6 @@ class ExportImportService {
 }
 
 class ImportResult {
-  final int importedOrders;
-  final int skippedOrders;
-  final int importedImages;
-  final List<String> errors;
 
   ImportResult({
     required this.importedOrders,
@@ -616,6 +613,10 @@ class ImportResult {
     required this.importedImages,
     required this.errors,
   });
+  final int importedOrders;
+  final int skippedOrders;
+  final int importedImages;
+  final List<String> errors;
 
   bool get hasErrors => errors.isNotEmpty;
   bool get hasWarnings => skippedOrders > 0;

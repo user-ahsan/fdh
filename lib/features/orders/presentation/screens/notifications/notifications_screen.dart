@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import '../../../../../shared/services/notifications/notification_providers.dart';
-import '../../../../../shared/models/order.dart' as models;
+
 import '../../../../../shared/constants/ui_constants.dart';
+import '../../../../../shared/models/order.dart' as models;
+import '../../../../../shared/services/notifications/notification_providers.dart';
+import '../../../data/db/notification_logs_dao.dart';
 import '../../widgets/notification_item_widget.dart';
 import '../orders/order_detail_screen.dart';
-import '../../../data/db/notification_logs_dao.dart';
 
 class NotificationsScreen extends ConsumerWidget {
-  const NotificationsScreen({Key? key}) : super(key: key);
+  const NotificationsScreen({super.key});
 
   Future<void> _enableNotificationsForAllActiveOrders(
     BuildContext context,
@@ -70,8 +71,6 @@ class NotificationsScreen extends ConsumerWidget {
           total: order.total,
           paid: order.paid,
           remaining: order.remaining,
-          garments: const [],
-          attachments: const [],
           createdAt: order.createdAt,
           updatedAt: order.updatedAt,
           syncStatus: order.syncStatus,
@@ -156,7 +155,7 @@ class NotificationsScreen extends ConsumerWidget {
       ),
     );
 
-    if (confirmed == true && context.mounted) {
+    if (confirmed ?? false && context.mounted) {
       for (final notification in pastNotifications) {
         await dao.deleteLog(notification.log.id);
       }
@@ -287,13 +286,13 @@ class NotificationsScreen extends ConsumerWidget {
 }
 
 class _PastRemindersSection extends ConsumerWidget {
-  final List<NotificationLogWithOrder> reminders;
-  final VoidCallback onClearAll;
 
   const _PastRemindersSection({
     required this.reminders,
     required this.onClearAll,
   });
+  final List<NotificationLogWithOrder> reminders;
+  final VoidCallback onClearAll;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -368,13 +367,12 @@ class _PastRemindersSection extends ConsumerWidget {
 }
 
 class _ScheduledRemindersSection extends StatelessWidget {
-  final List<NotificationLogWithOrder> reminders;
 
   const _ScheduledRemindersSection({required this.reminders});
+  final List<NotificationLogWithOrder> reminders;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
+  Widget build(BuildContext context) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -427,17 +425,15 @@ class _ScheduledRemindersSection extends StatelessWidget {
           ),
       ],
     );
-  }
 }
 
 class _DismissibleNotificationItem extends ConsumerWidget {
-  final NotificationLogWithOrder notification;
 
   const _DismissibleNotificationItem({required this.notification});
+  final NotificationLogWithOrder notification;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Dismissible(
+  Widget build(BuildContext context, WidgetRef ref) => Dismissible(
       key: Key(notification.log.id),
       direction: DismissDirection.endToStart,
       background: Container(
@@ -476,17 +472,15 @@ class _DismissibleNotificationItem extends ConsumerWidget {
         },
       ),
     );
-  }
 }
 
 class _ScheduledNotificationItem extends ConsumerWidget {
-  final NotificationLogWithOrder notification;
 
   const _ScheduledNotificationItem({required this.notification});
+  final NotificationLogWithOrder notification;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return NotificationItemWidget(
+  Widget build(BuildContext context, WidgetRef ref) => NotificationItemWidget(
       log: notification.log,
       order: notification.order,
       onTap: () async {
@@ -504,5 +498,4 @@ class _ScheduledNotificationItem extends ConsumerWidget {
         }
       },
     );
-  }
 }

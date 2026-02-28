@@ -14,7 +14,7 @@ class InputValidationService {
   static const int maxErrorMessageLength = 1000;
 
   // Dangerous characters that should be removed
-  static const List<String> _dangerousChars = ['<', '>', '"', "'", ';', '\\'];
+  static const List<String> _dangerousChars = ['<', '>', '"', "'", ';', r'\'];
 
   // Basic SQL injection patterns
   static final List<String> _sqlKeywords = [
@@ -349,7 +349,7 @@ class InputValidationService {
   // Core sanitization method
   static String _sanitizeInput(String input) {
     // Remove null bytes
-    String sanitized = input.replaceAll('\x00', '');
+    var sanitized = input.replaceAll('\x00', '');
 
     // Remove dangerous characters
     for (final char in _dangerousChars) {

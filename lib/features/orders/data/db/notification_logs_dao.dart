@@ -8,7 +8,7 @@ part 'notification_logs_dao.g.dart';
 @DriftAccessor(tables: [NotificationLogs, Orders])
 class NotificationLogsDao extends DatabaseAccessor<AppDatabase>
     with _$NotificationLogsDaoMixin {
-  NotificationLogsDao(AppDatabase db) : super(db);
+  NotificationLogsDao(super.db);
 
   Future<void> insertLog(NotificationLogsCompanion log) async {
     await into(notificationLogs).insert(log);
@@ -37,13 +37,11 @@ class NotificationLogsDao extends DatabaseAccessor<AppDatabase>
       leftOuterJoin(orders, orders.id.equalsExp(notificationLogs.orderId)),
     ])..orderBy([OrderingTerm.desc(notificationLogs.scheduledAt)]);
 
-    return query.watch().map((rows) {
-      return rows.map((row) {
+    return query.watch().map((rows) => rows.map((row) {
         final log = row.readTable(notificationLogs);
         final order = row.readTableOrNull(orders);
         return NotificationLogWithOrder(log: log, order: order);
-      }).toList();
-    });
+      }).toList());
   }
 
   Future<List<NotificationLogWithOrder>> getAllLogs() async {
@@ -96,8 +94,8 @@ class NotificationLogsDao extends DatabaseAccessor<AppDatabase>
 }
 
 class NotificationLogWithOrder {
-  final NotificationLog log;
-  final Order? order;
 
   const NotificationLogWithOrder({required this.log, this.order});
+  final NotificationLog log;
+  final Order? order;
 }

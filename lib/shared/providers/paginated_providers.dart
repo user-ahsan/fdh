@@ -5,13 +5,6 @@ import 'providers.dart';
 
 /// State for paginated orders
 class PaginatedOrdersState {
-  final List<Order> orders;
-  final int page;
-  final bool hasMore;
-  final bool isLoading;
-  final bool isRefreshing;
-  final String? error;
-  final int totalCount;
 
   const PaginatedOrdersState({
     this.orders = const [],
@@ -22,6 +15,13 @@ class PaginatedOrdersState {
     this.error,
     this.totalCount = 0,
   });
+  final List<Order> orders;
+  final int page;
+  final bool hasMore;
+  final bool isLoading;
+  final bool isRefreshing;
+  final String? error;
+  final int totalCount;
 
   /// Check if this is the first page
   bool get isFirstPage => page == 1;
@@ -42,8 +42,7 @@ class PaginatedOrdersState {
     String? error,
     int? totalCount,
     bool clearError = false,
-  }) {
-    return PaginatedOrdersState(
+  }) => PaginatedOrdersState(
       orders: orders ?? this.orders,
       page: page ?? this.page,
       hasMore: hasMore ?? this.hasMore,
@@ -52,12 +51,9 @@ class PaginatedOrdersState {
       error: clearError ? null : (error ?? this.error),
       totalCount: totalCount ?? this.totalCount,
     );
-  }
 
   @override
-  String toString() {
-    return 'PaginatedOrdersState(page: $page, orders: ${orders.length}, hasMore: $hasMore, loading: $isLoading)';
-  }
+  String toString() => 'PaginatedOrdersState(page: $page, orders: ${orders.length}, hasMore: $hasMore, loading: $isLoading)';
 }
 
 /// Notifier for managing paginated orders
@@ -135,8 +131,6 @@ class PaginatedOrdersNotifier extends StateNotifier<PaginatedOrdersState> {
         orders: freshOrders,
         page: 2, // Next page to load is 2
         hasMore: freshOrders.length == _pageSize,
-        isLoading: false,
-        isRefreshing: false,
       );
 
       print('[PaginatedOrders] Refresh complete');
@@ -218,8 +212,6 @@ class FilteredPaginatedOrdersNotifier
         orders: freshOrders,
         page: 2,
         hasMore: freshOrders.length == _pageSize,
-        isLoading: false,
-        isRefreshing: false,
       );
     } catch (e) {
       state = state.copyWith(isRefreshing: false, error: e.toString());

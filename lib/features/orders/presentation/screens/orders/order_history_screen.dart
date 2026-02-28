@@ -84,7 +84,7 @@ class OrderHistoryScreen extends HookConsumerWidget {
         children: [
           // Search and filter bar
           Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.all(16),
             child: Column(
               children: [
                 // Search field
@@ -160,7 +160,7 @@ class OrderHistoryScreen extends HookConsumerWidget {
             child: allOrdersAsync.when(
               data: (orders) {
                 // Apply filters
-                var filteredOrders = orders.where((order) {
+                final filteredOrders = orders.where((order) {
                   // Status filter
                   if (selectedStatus.value != 'all' &&
                       order.status != selectedStatus.value) {
@@ -193,7 +193,7 @@ class OrderHistoryScreen extends HookConsumerWidget {
 
                 // Apply sorting
                 filteredOrders.sort((a, b) {
-                  int comparison = 0;
+                  var comparison = 0;
                   switch (sortBy.value) {
                     case 'created_at':
                       comparison = a.createdAt.compareTo(b.createdAt);
@@ -302,15 +302,13 @@ class OrderHistoryScreen extends HookConsumerWidget {
     );
   }
 
-  Widget _buildFilterChip(String label, bool isSelected, VoidCallback onTap) {
-    return FilterChip(
+  Widget _buildFilterChip(String label, bool isSelected, VoidCallback onTap) => FilterChip(
       label: Text(label),
       selected: isSelected,
       onSelected: (_) => onTap(),
       selectedColor: Colors.blue.withValues(alpha: 0.2),
       checkmarkColor: Colors.blue,
     );
-  }
 
   Future<void> _selectDateRange(
     BuildContext context,
@@ -331,14 +329,13 @@ class OrderHistoryScreen extends HookConsumerWidget {
 }
 
 class OrderHistoryCard extends StatelessWidget {
+
+  const OrderHistoryCard({required this.order, required this.onTap, super.key});
   final Order order;
   final VoidCallback onTap;
 
-  const OrderHistoryCard({super.key, required this.order, required this.onTap});
-
   @override
-  Widget build(BuildContext context) {
-    return Card(
+  Widget build(BuildContext context) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: ListTile(
         onTap: onTap,
@@ -392,7 +389,6 @@ class OrderHistoryCard extends StatelessWidget {
         isThreeLine: true,
       ),
     );
-  }
 
   Widget _buildStatusChip(String status) {
     Color color;
@@ -451,19 +447,16 @@ class OrderHistoryCard extends StatelessWidget {
     return '${localDate.day}/${localDate.month}/${localDate.year}';
   }
 
-  bool _isOverdue(DateTime deliveryDate) {
-    return deliveryDate.isBefore(DateTime.now());
-  }
+  bool _isOverdue(DateTime deliveryDate) => deliveryDate.isBefore(DateTime.now());
 }
 
 class OrderHistorySearchDelegate extends SearchDelegate<String> {
-  final WidgetRef ref;
 
   OrderHistorySearchDelegate(this.ref);
+  final WidgetRef ref;
 
   @override
-  List<Widget> buildActions(BuildContext context) {
-    return [
+  List<Widget> buildActions(BuildContext context) => [
       IconButton(
         icon: const Icon(Icons.clear),
         onPressed: () {
@@ -471,30 +464,22 @@ class OrderHistorySearchDelegate extends SearchDelegate<String> {
         },
       ),
     ];
-  }
 
   @override
-  Widget buildLeading(BuildContext context) {
-    return IconButton(
+  Widget buildLeading(BuildContext context) => IconButton(
       icon: const Icon(Icons.arrow_back),
       onPressed: () {
         close(context, '');
       },
     );
-  }
 
   @override
-  Widget buildResults(BuildContext context) {
-    return _buildSearchResults(context);
-  }
+  Widget buildResults(BuildContext context) => _buildSearchResults(context);
 
   @override
-  Widget buildSuggestions(BuildContext context) {
-    return _buildSearchResults(context);
-  }
+  Widget buildSuggestions(BuildContext context) => _buildSearchResults(context);
 
-  Widget _buildSearchResults(BuildContext context) {
-    return FutureBuilder<List<Order>>(
+  Widget _buildSearchResults(BuildContext context) => FutureBuilder<List<Order>>(
       future: ref.read(ordersDaoProvider).searchOrders(query),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -530,5 +515,4 @@ class OrderHistorySearchDelegate extends SearchDelegate<String> {
         );
       },
     );
-  }
 }

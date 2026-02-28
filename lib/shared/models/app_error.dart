@@ -3,13 +3,6 @@ import 'package:flutter/foundation.dart';
 /// Represents an application error with additional context
 @immutable
 class AppError {
-  final String message;
-  final String code;
-  final ErrorSeverity severity;
-  final Map<String, dynamic>? metadata;
-  final DateTime timestamp;
-  final StackTrace? stackTrace;
-  final String? context;
 
   AppError({
     required this.message,
@@ -28,8 +21,8 @@ class AppError {
     String? context,
     Map<String, dynamic>? metadata,
   }) {
-    String code = 'UNKNOWN_ERROR';
-    ErrorSeverity severity = ErrorSeverity.error;
+    var code = 'UNKNOWN_ERROR';
+    var severity = ErrorSeverity.error;
 
     // Determine error code and severity based on exception type
     if (e is FormatException) {
@@ -68,8 +61,7 @@ class AppError {
     String message, {
     String? context,
     Map<String, dynamic>? metadata,
-  }) {
-    return AppError(
+  }) => AppError(
       message: message,
       code: 'NETWORK_ERROR',
       severity: ErrorSeverity.warning,
@@ -77,15 +69,13 @@ class AppError {
       context: context,
       metadata: metadata,
     );
-  }
 
   /// Create a validation error
   factory AppError.validation(
     String message, {
     String? context,
     Map<String, dynamic>? metadata,
-  }) {
-    return AppError(
+  }) => AppError(
       message: message,
       code: 'VALIDATION_ERROR',
       severity: ErrorSeverity.warning,
@@ -93,50 +83,48 @@ class AppError {
       context: context,
       metadata: metadata,
     );
-  }
 
   /// Create a database error
   factory AppError.database(
     String message, {
     String? context,
     Map<String, dynamic>? metadata,
-  }) {
-    return AppError(
+  }) => AppError(
       message: message,
       code: 'DATABASE_ERROR',
-      severity: ErrorSeverity.error,
       timestamp: DateTime.now(),
       context: context,
       metadata: metadata,
     );
-  }
 
   /// Create an authentication error
   factory AppError.auth(
     String message, {
     String? context,
     Map<String, dynamic>? metadata,
-  }) {
-    return AppError(
+  }) => AppError(
       message: message,
       code: 'AUTH_ERROR',
-      severity: ErrorSeverity.error,
       timestamp: DateTime.now(),
       context: context,
       metadata: metadata,
     );
-  }
+  final String message;
+  final String code;
+  final ErrorSeverity severity;
+  final Map<String, dynamic>? metadata;
+  final DateTime timestamp;
+  final StackTrace? stackTrace;
+  final String? context;
 
   /// Check if this error is recoverable
   bool get isRecoverable => severity != ErrorSeverity.critical;
 
   /// Check if this error should be retried
-  bool get shouldRetry {
-    return isRecoverable &&
+  bool get shouldRetry => isRecoverable &&
         (code == 'NETWORK_ERROR' ||
             code == 'TIMEOUT_ERROR' ||
             code == 'DATABASE_ERROR');
-  }
 
   /// Get user-friendly error message
   String get userMessage {
@@ -165,8 +153,7 @@ class AppError {
     DateTime? timestamp,
     StackTrace? stackTrace,
     String? context,
-  }) {
-    return AppError(
+  }) => AppError(
       message: message ?? this.message,
       code: code ?? this.code,
       severity: severity ?? this.severity,
@@ -175,7 +162,6 @@ class AppError {
       stackTrace: stackTrace ?? this.stackTrace,
       context: context ?? this.context,
     );
-  }
 
   @override
   String toString() {

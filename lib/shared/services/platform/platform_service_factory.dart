@@ -25,21 +25,15 @@ class PlatformServiceFactory {
   // }
 
   /// Check if thermal printing is supported on current platform
-  static bool get isThermalPrintingSupported {
-    return !kIsWeb &&
+  static bool get isThermalPrintingSupported => !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
-  }
 
   /// Check if PDF printing is supported on current platform
-  static bool get isPdfPrintingSupported {
-    return !kIsWeb;
-  }
+  static bool get isPdfPrintingSupported => !kIsWeb;
 
   /// Check if web printing is supported on current platform
-  static bool get isWebPrintingSupported {
-    return kIsWeb;
-  }
+  static bool get isWebPrintingSupported => kIsWeb;
 
   /// Get the recommended print method for the current platform
   static String get recommendedPrintMethod {
@@ -73,8 +67,7 @@ class PlatformServiceFactory {
   }
 
   /// Get platform-specific capabilities
-  static Map<String, dynamic> getPlatformCapabilities() {
-    return {
+  static Map<String, dynamic> getPlatformCapabilities() => {
       'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
       'isWeb': kIsWeb,
       'isMobile':
@@ -92,7 +85,6 @@ class PlatformServiceFactory {
       'recommendedPrintMethod': recommendedPrintMethod,
       'availablePrintMethods': getAvailablePrintMethods(),
     };
-  }
 }
 
 

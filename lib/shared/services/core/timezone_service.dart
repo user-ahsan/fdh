@@ -2,10 +2,10 @@ import 'package:flutter/foundation.dart';
 
 /// Service for automatic timezone detection across all platforms
 class TimezoneService {
-  static String? _cachedTimezone;
 
   const TimezoneService._();
-  static final TimezoneService instance = TimezoneService._();
+  static String? _cachedTimezone;
+  static const TimezoneService instance = TimezoneService._();
 
   // Static API (keeps current call sites working)
   static String getCurrentTimezone() => instance._getCurrentTimezone();
@@ -94,8 +94,7 @@ class TimezoneService {
     _cachedTimezone = null;
   }
 
-  Map<String, dynamic> _getTimezoneInfo() {
-    return {
+  Map<String, dynamic> _getTimezoneInfo() => {
       'timezone': _getCurrentTimezone(),
       'name': _getTimezoneName(),
       'offsetHours': _getTimezoneOffsetHours(),
@@ -104,5 +103,4 @@ class TimezoneService {
       'isUTC': _isUTC(),
       'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
     };
-  }
 }

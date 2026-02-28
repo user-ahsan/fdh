@@ -1,8 +1,11 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../core/settings_service.dart';
+
 import '../../../features/orders/data/db/orders_dao.dart';
+import '../core/settings_service.dart';
 
 class OrderNumberingService {
+
+  OrderNumberingService(this._ordersDao, this._supabase);
   final OrdersDao _ordersDao;
   final SupabaseClient _supabase;
 
@@ -10,8 +13,6 @@ class OrderNumberingService {
   static String? _cachedNextOrderNumber;
   static DateTime? _cacheTimestamp;
   static const Duration _cacheDuration = Duration(minutes: 5);
-
-  OrderNumberingService(this._ordersDao, this._supabase);
 
   // Set custom starting number for order sequence
   Future<void> setCustomStartingNumber(int number) async {
@@ -77,7 +78,7 @@ class OrderNumberingService {
     try {
       // Use a direct query to get the maximum counter value
       final orders = await _ordersDao.getOrdersForYear(year);
-      int maxNumber = 0;
+      var maxNumber = 0;
 
       for (final order in orders) {
         final counter = _extractCounter(order.orderNumber, year);
@@ -103,7 +104,7 @@ class OrderNumberingService {
           .order('order_number', ascending: false)
           .limit(10); // Reduced limit for better performance
 
-      int maxNumber = 0;
+      var maxNumber = 0;
 
       for (final row in response) {
         final orderNumber = row['order_number'] as String;
@@ -246,9 +247,7 @@ class OrderNumberingService {
   }
 
   // Get next available order number without creating an order
-  Future<String> getNextOrderNumber() async {
-    return await generateOrderNumber();
-  }
+  Future<String> getNextOrderNumber() async => generateOrderNumber();
 
   // Reserve an order number (useful for preventing conflicts)
   Future<bool> reserveOrderNumber(String orderNumber) async {
@@ -285,13 +284,6 @@ class OrderNumberingService {
 
 // Order statistics for a year
 class OrderYearStats {
-  final int year;
-  final int totalOrders;
-  final int activeOrders;
-  final int completedOrders;
-  final int cancelledOrders;
-  final int localOrders;
-  final int serverOrders;
 
   OrderYearStats({
     required this.year,
@@ -302,6 +294,13 @@ class OrderYearStats {
     required this.localOrders,
     required this.serverOrders,
   });
+  final int year;
+  final int totalOrders;
+  final int activeOrders;
+  final int completedOrders;
+  final int cancelledOrders;
+  final int localOrders;
+  final int serverOrders;
 
   double get completionRate {
     if (totalOrders == 0) return 0;
@@ -313,8 +312,7 @@ class OrderYearStats {
     return cancelledOrders / totalOrders;
   }
 
-  Map<String, dynamic> toJson() {
-    return {
+  Map<String, dynamic> toJson() => {
       'year': year,
       'totalOrders': totalOrders,
       'activeOrders': activeOrders,
@@ -325,5 +323,4 @@ class OrderYearStats {
       'completionRate': completionRate,
       'cancellationRate': cancellationRate,
     };
-  }
 }

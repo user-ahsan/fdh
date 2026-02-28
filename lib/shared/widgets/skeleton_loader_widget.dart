@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 
 class SkeletonLoader extends StatefulWidget {
+
+  const SkeletonLoader({
+    required this.width, required this.height, super.key,
+    this.borderRadius,
+  });
   final double width;
   final double height;
   final BorderRadius? borderRadius;
-
-  const SkeletonLoader({
-    Key? key,
-    required this.width,
-    required this.height,
-    this.borderRadius,
-  }) : super(key: key);
 
   @override
   State<SkeletonLoader> createState() => _SkeletonLoaderState();
@@ -29,8 +27,8 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
       duration: const Duration(milliseconds: 1500),
     )..repeat();
     _animation = Tween<double>(
-      begin: -1.0,
-      end: 2.0,
+      begin: -1,
+      end: 2,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
@@ -47,16 +45,13 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
 
     return AnimatedBuilder(
       animation: _animation,
-      builder: (context, child) {
-        return Container(
+      builder: (context, child) => Container(
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
             color: baseColor,
             borderRadius: widget.borderRadius ?? BorderRadius.circular(4),
             gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
               colors: [baseColor, highlightColor, baseColor],
               stops: [
                 _animation.value - 0.3,
@@ -65,35 +60,30 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
               ].map((e) => e.clamp(0.0, 1.0)).toList(),
             ),
           ),
-        );
-      },
+        ),
     );
   }
 }
 
 class SkeletonLine extends StatelessWidget {
+
+  const SkeletonLine({super.key, this.width = double.infinity, this.height = 16});
   final double width;
   final double height;
 
-  const SkeletonLine({Key? key, this.width = double.infinity, this.height = 16})
-    : super(key: key);
-
   @override
-  Widget build(BuildContext context) {
-    return SkeletonLoader(
+  Widget build(BuildContext context) => SkeletonLoader(
       width: width,
       height: height,
       borderRadius: BorderRadius.circular(8),
     );
-  }
 }
 
 class SkeletonOrderCard extends StatelessWidget {
-  const SkeletonOrderCard({Key? key}) : super(key: key);
+  const SkeletonOrderCard({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Card(
+  Widget build(BuildContext context) => Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -112,9 +102,9 @@ class SkeletonOrderCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            const SkeletonLine(width: 150, height: 16),
+            const SkeletonLine(width: 150),
             const SizedBox(height: 8),
-            const SkeletonLine(width: 200, height: 16),
+            const SkeletonLine(width: 200),
             const SizedBox(height: 8),
             const SkeletonLine(width: 120, height: 14),
             const SizedBox(height: 12),
@@ -137,19 +127,16 @@ class SkeletonOrderCard extends StatelessWidget {
         ),
       ),
     );
-  }
 }
 
 class SkeletonListView extends StatelessWidget {
+
+  const SkeletonListView({super.key, this.itemCount = 5});
   final int itemCount;
 
-  const SkeletonListView({Key? key, this.itemCount = 5}) : super(key: key);
-
   @override
-  Widget build(BuildContext context) {
-    return ListView.builder(
+  Widget build(BuildContext context) => ListView.builder(
       itemCount: itemCount,
       itemBuilder: (context, index) => const SkeletonOrderCard(),
     );
-  }
 }

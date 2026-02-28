@@ -3,9 +3,9 @@ import '../../../features/orders/data/db/app_database.dart';
 import '../core/error_handling_service.dart';
 
 class DatabaseIntegrityService {
-  final AppDatabase _database;
 
   DatabaseIntegrityService(this._database);
+  final AppDatabase _database;
 
   Future<IntegrityCheckResult> checkIntegrity() async {
     final issues = <String>[];
@@ -209,7 +209,7 @@ class DatabaseIntegrityService {
           );
           if (repairResult.isSuccessful) {
             return CorruptionRecoveryResult.success(
-              recoveredData: repairResult.repairedData!,
+              recoveredData: repairResult.repairedData,
               recoveryType: recoveryType,
               message: 'Successfully repaired $dataType JSON',
             );
@@ -265,7 +265,7 @@ class DatabaseIntegrityService {
   ) async {
     try {
       // Basic JSON repair attempts
-      String repaired = corruptedData;
+      var repaired = corruptedData;
 
       // Attempt 1: Fix common JSON issues
       repaired = repaired
@@ -314,6 +314,14 @@ enum RecoveryType { manualInspection, attemptedRepair, dataRestoration }
 enum RiskLevel { low, medium, high, critical }
 
 class CorruptionRecoveryOption {
+
+  CorruptionRecoveryOption({
+    required this.backupId,
+    required this.dataType,
+    required this.recoveryType,
+    required this.description,
+    required this.canAutoRecover, required this.riskLevel, this.corruptedDataPreview,
+  });
   final String backupId;
   final String dataType;
   final RecoveryType recoveryType;
@@ -322,18 +330,7 @@ class CorruptionRecoveryOption {
   final bool canAutoRecover;
   final RiskLevel riskLevel;
 
-  CorruptionRecoveryOption({
-    required this.backupId,
-    required this.dataType,
-    required this.recoveryType,
-    required this.description,
-    this.corruptedDataPreview,
-    required this.canAutoRecover,
-    required this.riskLevel,
-  });
-
-  Map<String, dynamic> toJson() {
-    return {
+  Map<String, dynamic> toJson() => {
       'backupId': backupId,
       'dataType': dataType,
       'recoveryType': recoveryType.toString(),
@@ -342,14 +339,9 @@ class CorruptionRecoveryOption {
       'canAutoRecover': canAutoRecover,
       'riskLevel': riskLevel.toString(),
     };
-  }
 }
 
 class CorruptionRecoveryOptions {
-  final String orderId;
-  final List<CorruptionRecoveryOption> availableOptions;
-  final bool hasCriticalCorruption;
-  final int totalBackups;
 
   CorruptionRecoveryOptions({
     required this.orderId,
@@ -357,6 +349,10 @@ class CorruptionRecoveryOptions {
     required this.hasCriticalCorruption,
     required this.totalBackups,
   });
+  final String orderId;
+  final List<CorruptionRecoveryOption> availableOptions;
+  final bool hasCriticalCorruption;
+  final int totalBackups;
 
   bool get canRecover => availableOptions.isNotEmpty;
   bool get needsUserIntervention =>
@@ -365,51 +361,40 @@ class CorruptionRecoveryOptions {
 }
 
 class CorruptionRecoveryResult {
-  final bool isSuccessful;
-  final String? recoveredData;
-  final RecoveryType recoveryType;
-  final String message;
-  final String? error;
 
   CorruptionRecoveryResult._({
     required this.isSuccessful,
-    this.recoveredData,
-    required this.recoveryType,
-    required this.message,
+    required this.recoveryType, required this.message, this.recoveredData,
     this.error,
   });
 
   factory CorruptionRecoveryResult.success({
-    String? recoveredData,
-    required RecoveryType recoveryType,
-    required String message,
-  }) {
-    return CorruptionRecoveryResult._(
+    required RecoveryType recoveryType, required String message, String? recoveredData,
+  }) => CorruptionRecoveryResult._(
       isSuccessful: true,
       recoveredData: recoveredData,
       recoveryType: recoveryType,
       message: message,
     );
-  }
 
   factory CorruptionRecoveryResult.failure({
     required String error,
     required RecoveryType recoveryType,
     required String message,
-  }) {
-    return CorruptionRecoveryResult._(
+  }) => CorruptionRecoveryResult._(
       isSuccessful: false,
       recoveryType: recoveryType,
       message: message,
       error: error,
     );
-  }
+  final bool isSuccessful;
+  final String? recoveredData;
+  final RecoveryType recoveryType;
+  final String message;
+  final String? error;
 }
 
 class JsonRepairResult {
-  final bool isSuccessful;
-  final String? repairedData;
-  final String? error;
 
   JsonRepairResult._({
     required this.isSuccessful,
@@ -417,26 +402,25 @@ class JsonRepairResult {
     this.error,
   });
 
-  factory JsonRepairResult.success(String repairedData) {
-    return JsonRepairResult._(isSuccessful: true, repairedData: repairedData);
-  }
+  factory JsonRepairResult.success(String repairedData) => JsonRepairResult._(isSuccessful: true, repairedData: repairedData);
 
-  factory JsonRepairResult.failure(String error) {
-    return JsonRepairResult._(isSuccessful: false, error: error);
-  }
+  factory JsonRepairResult.failure(String error) => JsonRepairResult._(isSuccessful: false, error: error);
+  final bool isSuccessful;
+  final String? repairedData;
+  final String? error;
 }
 
 class IntegrityCheckResult {
-  final bool isHealthy;
-  final List<String> issues;
 
   IntegrityCheckResult({required this.isHealthy, required this.issues});
+  final bool isHealthy;
+  final List<String> issues;
 }
 
 class RepairResult {
+
+  RepairResult({required this.success, required this.repairs, this.error});
   final bool success;
   final List<String> repairs;
   final String? error;
-
-  RepairResult({required this.success, required this.repairs, this.error});
 }

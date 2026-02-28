@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../../shared/services/core/detailed_logger.dart';
+
 import '../../../../shared/constants/ui_constants.dart';
+import '../../../../shared/services/core/detailed_logger.dart';
 
 /// Order notes field with multiline support
 ///
@@ -12,11 +13,10 @@ import '../../../../shared/constants/ui_constants.dart';
 /// - Comprehensive logging
 /// - Professional card design with character count
 class OrderNotesField extends StatefulWidget {
+
+  const OrderNotesField({required this.controller, super.key, this.focusNode});
   final TextEditingController controller;
   final FocusNode? focusNode;
-
-  const OrderNotesField({Key? key, required this.controller, this.focusNode})
-    : super(key: key);
 
   @override
   State<OrderNotesField> createState() => _OrderNotesFieldState();

@@ -3,6 +3,54 @@ library;
 
 /// Represents comprehensive analytics data for the dashboard
 class AnalyticsData {
+
+  const AnalyticsData({
+    required this.totalRevenue,
+    required this.totalPaid,
+    required this.totalRemaining,
+    required this.todayRevenue,
+    required this.weekRevenue,
+    required this.monthRevenue,
+    required this.totalOrders,
+    required this.activeOrders,
+    required this.completedOrders,
+    required this.todayOrders,
+    required this.weekOrders,
+    required this.monthOrders,
+    required this.overdueOrders,
+    required this.fullyPaidOrders,
+    required this.partiallyPaidOrders,
+    required this.unpaidOrders,
+    required this.dailyRevenueTrend,
+    required this.ordersByStatus,
+    required this.topCustomers,
+    required this.averageOrderValue,
+    required this.averagePaymentReceived,
+  });
+
+  factory AnalyticsData.empty() => const AnalyticsData(
+      totalRevenue: 0,
+      totalPaid: 0,
+      totalRemaining: 0,
+      todayRevenue: 0,
+      weekRevenue: 0,
+      monthRevenue: 0,
+      totalOrders: 0,
+      activeOrders: 0,
+      completedOrders: 0,
+      todayOrders: 0,
+      weekOrders: 0,
+      monthOrders: 0,
+      overdueOrders: 0,
+      fullyPaidOrders: 0,
+      partiallyPaidOrders: 0,
+      unpaidOrders: 0,
+      dailyRevenueTrend: [],
+      ordersByStatus: [],
+      topCustomers: [],
+      averageOrderValue: 0,
+      averagePaymentReceived: 0,
+    );
   // Financial metrics
   final double totalRevenue;
   final double totalPaid;
@@ -34,56 +82,6 @@ class AnalyticsData {
   final double averageOrderValue;
   final double averagePaymentReceived;
 
-  const AnalyticsData({
-    required this.totalRevenue,
-    required this.totalPaid,
-    required this.totalRemaining,
-    required this.todayRevenue,
-    required this.weekRevenue,
-    required this.monthRevenue,
-    required this.totalOrders,
-    required this.activeOrders,
-    required this.completedOrders,
-    required this.todayOrders,
-    required this.weekOrders,
-    required this.monthOrders,
-    required this.overdueOrders,
-    required this.fullyPaidOrders,
-    required this.partiallyPaidOrders,
-    required this.unpaidOrders,
-    required this.dailyRevenueTrend,
-    required this.ordersByStatus,
-    required this.topCustomers,
-    required this.averageOrderValue,
-    required this.averagePaymentReceived,
-  });
-
-  factory AnalyticsData.empty() {
-    return const AnalyticsData(
-      totalRevenue: 0,
-      totalPaid: 0,
-      totalRemaining: 0,
-      todayRevenue: 0,
-      weekRevenue: 0,
-      monthRevenue: 0,
-      totalOrders: 0,
-      activeOrders: 0,
-      completedOrders: 0,
-      todayOrders: 0,
-      weekOrders: 0,
-      monthOrders: 0,
-      overdueOrders: 0,
-      fullyPaidOrders: 0,
-      partiallyPaidOrders: 0,
-      unpaidOrders: 0,
-      dailyRevenueTrend: [],
-      ordersByStatus: [],
-      topCustomers: [],
-      averageOrderValue: 0,
-      averagePaymentReceived: 0,
-    );
-  }
-
   /// Calculate collection rate (percentage of revenue collected)
   double get collectionRate {
     if (totalRevenue == 0) return 0;
@@ -105,10 +103,6 @@ class AnalyticsData {
 
 /// Daily revenue data for trend charts
 class DailyRevenue {
-  final DateTime date;
-  final double revenue;
-  final double paid;
-  final int orderCount;
 
   const DailyRevenue({
     required this.date,
@@ -116,32 +110,29 @@ class DailyRevenue {
     required this.paid,
     required this.orderCount,
   });
+  final DateTime date;
+  final double revenue;
+  final double paid;
+  final int orderCount;
 
-  String get dateLabel {
-    return '${date.day}/${date.month}';
-  }
+  String get dateLabel => '${date.day}/${date.month}';
 }
 
 /// Order count by status
 class OrderStatusCount {
-  final String status;
-  final int count;
-  final double totalValue;
 
   const OrderStatusCount({
     required this.status,
     required this.count,
     required this.totalValue,
   });
+  final String status;
+  final int count;
+  final double totalValue;
 }
 
 /// Customer order statistics
 class CustomerOrderCount {
-  final String customerName;
-  final String phone;
-  final int orderCount;
-  final double totalRevenue;
-  final double totalPaid;
 
   const CustomerOrderCount({
     required this.customerName,
@@ -150,6 +141,11 @@ class CustomerOrderCount {
     required this.totalRevenue,
     required this.totalPaid,
   });
+  final String customerName;
+  final String phone;
+  final int orderCount;
+  final double totalRevenue;
+  final double totalPaid;
 
   double get outstandingBalance => totalRevenue - totalPaid;
 }
@@ -205,7 +201,7 @@ enum AnalyticsDateRange {
         );
         return DateTimeRange(start: weekStart, end: now);
       case AnalyticsDateRange.month:
-        final monthStart = DateTime(now.year, now.month, 1);
+        final monthStart = DateTime(now.year, now.month);
         return DateTimeRange(start: monthStart, end: now);
       case AnalyticsDateRange.threeMonths:
         final threeMonthsAgo = DateTime(now.year, now.month - 3, now.day);
@@ -214,10 +210,10 @@ enum AnalyticsDateRange {
         final sixMonthsAgo = DateTime(now.year, now.month - 6, now.day);
         return DateTimeRange(start: sixMonthsAgo, end: now);
       case AnalyticsDateRange.year:
-        final yearStart = DateTime(now.year, 1, 1);
+        final yearStart = DateTime(now.year);
         return DateTimeRange(start: yearStart, end: now);
       case AnalyticsDateRange.all:
-        final allTimeStart = DateTime(2020, 1, 1);
+        final allTimeStart = DateTime(2020);
         return DateTimeRange(start: allTimeStart, end: now);
       case AnalyticsDateRange.custom:
         if (customStart != null && customEnd != null) {
@@ -230,13 +226,11 @@ enum AnalyticsDateRange {
 
 /// Date time range for custom filters
 class DateTimeRange {
+
+  const DateTimeRange({required this.start, required this.end});
   final DateTime start;
   final DateTime end;
 
-  const DateTimeRange({required this.start, required this.end});
-
-  bool contains(DateTime date) {
-    return date.isAfter(start.subtract(const Duration(seconds: 1))) &&
+  bool contains(DateTime date) => date.isAfter(start.subtract(const Duration(seconds: 1))) &&
         date.isBefore(end.add(const Duration(days: 1)));
-  }
 }

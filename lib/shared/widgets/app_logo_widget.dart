@@ -8,6 +8,17 @@ import '../services/core/settings_service.dart';
 /// A reusable logo widget that can display SVG or image files
 /// Falls back to the default app logo SVG if no custom logo is provided
 class AppLogoWidget extends StatelessWidget {
+
+  const AppLogoWidget({
+    super.key,
+    this.logoPath,
+    this.width,
+    this.height,
+    this.fit = BoxFit.contain,
+    this.backgroundColor,
+    this.borderRadius,
+    this.showBorder = false,
+  });
   final String? logoPath;
   final double? width;
   final double? height;
@@ -16,29 +27,18 @@ class AppLogoWidget extends StatelessWidget {
   final BorderRadius? borderRadius;
   final bool showBorder;
 
-  const AppLogoWidget({
-    Key? key,
-    this.logoPath,
-    this.width,
-    this.height,
-    this.fit = BoxFit.contain,
-    this.backgroundColor,
-    this.borderRadius,
-    this.showBorder = false,
-  }) : super(key: key);
-
   @override
   Widget build(BuildContext context) {
-    final double logoWidth = width ?? 96.0;
-    final double logoHeight = height ?? 96.0;
+    final logoWidth = width ?? 96.0;
+    final logoHeight = height ?? 96.0;
 
     // If no custom logo path provided, use default SVG
     if (logoPath == null || logoPath!.isEmpty) {
       return _buildDefaultLogo(logoWidth, logoHeight);
     }
 
-    final bool isCloudUrl = logoPath!.startsWith('http');
-    final bool isSvg = logoPath!.toLowerCase().endsWith('.svg');
+    final isCloudUrl = logoPath!.startsWith('http');
+    final isSvg = logoPath!.toLowerCase().endsWith('.svg');
 
     // For cloud URLs, show placeholders since we can't display them directly
     if (isCloudUrl) {
@@ -69,8 +69,8 @@ class AppLogoWidget extends StatelessWidget {
     }
 
     // For local files, check if they exist
-    final File logoFile = File(logoPath!);
-    final bool exists = logoFile.existsSync();
+    final logoFile = File(logoPath!);
+    final exists = logoFile.existsSync();
 
     if (!exists) {
       return _buildDefaultLogo(logoWidth, logoHeight);
@@ -116,8 +116,7 @@ class AppLogoWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildDefaultLogo(double width, double height) {
-    return Container(
+  Widget _buildDefaultLogo(double width, double height) => Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
@@ -135,25 +134,23 @@ class AppLogoWidget extends StatelessWidget {
         ),
       ),
     );
-  }
 }
 
 /// A simplified logo widget for small spaces like drawer headers
 class AppLogoSmall extends StatelessWidget {
+
+  const AppLogoSmall({
+    super.key,
+    this.logoPath,
+    this.size = 40.0,
+    this.backgroundColor,
+  });
   final String? logoPath;
   final double size;
   final Color? backgroundColor;
 
-  const AppLogoSmall({
-    Key? key,
-    this.logoPath,
-    this.size = 40.0,
-    this.backgroundColor,
-  }) : super(key: key);
-
   @override
-  Widget build(BuildContext context) {
-    return AppLogoWidget(
+  Widget build(BuildContext context) => AppLogoWidget(
       logoPath: logoPath,
       width: size,
       height: size,
@@ -161,25 +158,23 @@ class AppLogoSmall extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       showBorder: true,
     );
-  }
 }
 
 /// A logo widget specifically for splash screens
 class AppLogoSplash extends StatelessWidget {
+
+  const AppLogoSplash({
+    super.key,
+    this.logoPath,
+    this.size = 96.0,
+    this.backgroundColor,
+  });
   final String? logoPath;
   final double size;
   final Color? backgroundColor;
 
-  const AppLogoSplash({
-    Key? key,
-    this.logoPath,
-    this.size = 96.0,
-    this.backgroundColor,
-  }) : super(key: key);
-
   @override
-  Widget build(BuildContext context) {
-    return AppLogoWidget(
+  Widget build(BuildContext context) => AppLogoWidget(
       logoPath: logoPath,
       width: size,
       height: size,
@@ -187,16 +182,14 @@ class AppLogoSplash extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       showBorder: true,
     );
-  }
 }
 
 /// A reactive logo widget that automatically updates when business logo changes
 class AppLogoReactive extends StatefulWidget {
+
+  const AppLogoReactive({super.key, this.size = 96.0, this.backgroundColor});
   final double size;
   final Color? backgroundColor;
-
-  const AppLogoReactive({Key? key, this.size = 96.0, this.backgroundColor})
-    : super(key: key);
 
   @override
   State<AppLogoReactive> createState() => _AppLogoReactiveState();
@@ -229,8 +222,7 @@ class _AppLogoReactiveState extends State<AppLogoReactive> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return AppLogoWidget(
+  Widget build(BuildContext context) => AppLogoWidget(
       logoPath: logoPath.isNotEmpty ? logoPath : null,
       width: widget.size,
       height: widget.size,
@@ -238,5 +230,4 @@ class _AppLogoReactiveState extends State<AppLogoReactive> {
       borderRadius: BorderRadius.circular(16),
       showBorder: true,
     );
-  }
 }

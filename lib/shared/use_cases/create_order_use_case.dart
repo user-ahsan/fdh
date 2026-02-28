@@ -1,12 +1,24 @@
 import 'package:uuid/uuid.dart';
-import 'base_use_case.dart';
-import '../repositories/order_repository.dart';
+
 import '../../features/orders/data/db/app_database.dart';
 import '../../features/sync/data/sync_service.dart';
+import '../repositories/order_repository.dart';
 import '../services/orders/order_numbering_service.dart';
+import 'base_use_case.dart';
 
 /// Input data for creating an order
 class CreateOrderInput {
+
+  CreateOrderInput({
+    required this.customerName,
+    required this.phone,
+    required this.deliveryDate, this.address,
+    this.notes,
+    this.total = 0.0,
+    this.paid = 0.0,
+    this.garmentCount = 0,
+    this.measurements = const {},
+  });
   final String customerName;
   final String phone;
   final String? address;
@@ -16,18 +28,6 @@ class CreateOrderInput {
   final double paid;
   final int garmentCount;
   final Map<String, String> measurements;
-
-  CreateOrderInput({
-    required this.customerName,
-    required this.phone,
-    this.address,
-    required this.deliveryDate,
-    this.notes,
-    this.total = 0.0,
-    this.paid = 0.0,
-    this.garmentCount = 0,
-    this.measurements = const {},
-  });
 
   /// Validate the input data
   List<String> validate() {
@@ -70,15 +70,15 @@ class CreateOrderInput {
 /// 4. Saves to repository
 /// 5. Triggers background sync
 class CreateOrderUseCase implements BaseUseCase<CreateOrderInput, Order> {
-  final OrderRepository _repository;
-  final SyncService _syncService;
-  final OrderNumberingService _numberingService;
 
   CreateOrderUseCase(
     this._repository,
     this._syncService,
     this._numberingService,
   );
+  final OrderRepository _repository;
+  final SyncService _syncService;
+  final OrderNumberingService _numberingService;
 
   @override
   Future<Order> execute(CreateOrderInput input) async {
@@ -143,13 +143,11 @@ class CreateOrderUseCase implements BaseUseCase<CreateOrderInput, Order> {
 
 /// Exception thrown when order validation fails
 class OrderValidationException implements Exception {
+
+  OrderValidationException(this.message, {required this.errors});
   final String message;
   final List<String> errors;
 
-  OrderValidationException(this.message, {required this.errors});
-
   @override
-  String toString() {
-    return '$message: ${errors.join(", ")}';
-  }
+  String toString() => '$message: ${errors.join(", ")}';
 }

@@ -294,9 +294,7 @@ class ValidationService {
   }
 
   // Clean phone number
-  static String _cleanPhoneNumber(String phone) {
-    return phone.replaceAll(RegExp(r'[^\d+]'), '');
-  }
+  static String _cleanPhoneNumber(String phone) => phone.replaceAll(RegExp(r'[^\d+]'), '');
 
   // Format phone number as user types
   static String formatPhoneNumber(String value) {
@@ -304,26 +302,31 @@ class ValidationService {
 
     if (cleaned.startsWith('+92')) {
       if (cleaned.length <= 4) return cleaned;
-      if (cleaned.length <= 7)
+      if (cleaned.length <= 7) {
         return '${cleaned.substring(0, 4)}-${cleaned.substring(4)}';
-      if (cleaned.length <= 11)
+      }
+      if (cleaned.length <= 11) {
         return '${cleaned.substring(0, 4)}-${cleaned.substring(4, 7)}-${cleaned.substring(7)}';
+      }
       return '${cleaned.substring(0, 4)}-${cleaned.substring(4, 7)}-${cleaned.substring(7, 11)}';
     }
 
     if (cleaned.startsWith('92')) {
       if (cleaned.length <= 3) return cleaned;
-      if (cleaned.length <= 6)
+      if (cleaned.length <= 6) {
         return '${cleaned.substring(0, 3)}-${cleaned.substring(3)}';
-      if (cleaned.length <= 10)
+      }
+      if (cleaned.length <= 10) {
         return '${cleaned.substring(0, 3)}-${cleaned.substring(3, 6)}-${cleaned.substring(6)}';
+      }
       return '${cleaned.substring(0, 3)}-${cleaned.substring(3, 6)}-${cleaned.substring(6, 10)}';
     }
 
     if (cleaned.startsWith('03')) {
       if (cleaned.length <= 4) return cleaned;
-      if (cleaned.length <= 7)
+      if (cleaned.length <= 7) {
         return '${cleaned.substring(0, 4)}-${cleaned.substring(4)}';
+      }
       return '${cleaned.substring(0, 4)}-${cleaned.substring(4, 7)}-${cleaned.substring(7)}';
     }
 
@@ -358,7 +361,7 @@ class ValidationService {
   // Validate form
   static FormValidationResult validateForm(Map<FieldType, String> fields) {
     final errors = <FieldType, String>{};
-    bool isValid = true;
+    var isValid = true;
 
     for (final entry in fields.entries) {
       final result = validateField(
@@ -490,32 +493,44 @@ enum FieldType {
 
 // Validation result
 class ValidationResult {
-  final bool isValid;
-  final String? errorMessage;
 
   ValidationResult({required this.isValid, this.errorMessage});
+  final bool isValid;
+  final String? errorMessage;
 }
 
 // Form validation result
 class FormValidationResult {
+
+  FormValidationResult({required this.isValid, required this.fieldErrors});
   final bool isValid;
   final Map<FieldType, String> fieldErrors;
 
-  FormValidationResult({required this.isValid, required this.fieldErrors});
+  String? getError(FieldType fieldType) => fieldErrors[fieldType];
 
-  String? getError(FieldType fieldType) {
-    return fieldErrors[fieldType];
-  }
-
-  bool hasError(FieldType fieldType) {
-    return fieldErrors.containsKey(fieldType);
-  }
+  bool hasError(FieldType fieldType) => fieldErrors.containsKey(fieldType);
 
   List<FieldType> get errorFields => fieldErrors.keys.toList();
 }
 
 // Validated text form field
 class ValidatedTextFormField extends StatefulWidget {
+
+  const ValidatedTextFormField({
+    required this.fieldType, required this.controller, super.key,
+    this.isRequired = true,
+    this.label,
+    this.hint,
+    this.maxLines = 1,
+    this.keyboardType,
+    this.inputFormatters,
+    this.onChanged,
+    this.onTap,
+    this.readOnly = false,
+    this.suffixIcon,
+    this.prefixIcon,
+    this.customErrorMessage,
+  });
   final FieldType fieldType;
   final TextEditingController controller;
   final bool isRequired;
@@ -530,24 +545,6 @@ class ValidatedTextFormField extends StatefulWidget {
   final Widget? suffixIcon;
   final Widget? prefixIcon;
   final String? customErrorMessage;
-
-  const ValidatedTextFormField({
-    Key? key,
-    required this.fieldType,
-    required this.controller,
-    this.isRequired = true,
-    this.label,
-    this.hint,
-    this.maxLines = 1,
-    this.keyboardType,
-    this.inputFormatters,
-    this.onChanged,
-    this.onTap,
-    this.readOnly = false,
-    this.suffixIcon,
-    this.prefixIcon,
-    this.customErrorMessage,
-  }) : super(key: key);
 
   @override
   State<ValidatedTextFormField> createState() => _ValidatedTextFormFieldState();
@@ -584,8 +581,7 @@ class _ValidatedTextFormFieldState extends State<ValidatedTextFormField> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return TextFormField(
+  Widget build(BuildContext context) => TextFormField(
       controller: widget.controller,
       decoration: InputDecoration(
         labelText:
@@ -633,7 +629,6 @@ class _ValidatedTextFormFieldState extends State<ValidatedTextFormField> {
         return result.isValid ? null : result.errorMessage;
       },
     );
-  }
 
   TextInputType _getKeyboardType() {
     switch (widget.fieldType) {
@@ -664,7 +659,7 @@ class _ValidatedTextFormFieldState extends State<ValidatedTextFormField> {
         ];
       case FieldType.measurement:
         return [
-          FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+          FilteringTextInputFormatter.allow(RegExp('[0-9.]')),
           LengthLimitingTextInputFormatter(6),
         ];
       default:

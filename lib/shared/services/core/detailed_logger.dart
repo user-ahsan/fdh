@@ -1,8 +1,10 @@
 import 'dart:developer' as developer;
+
 import 'package:flutter/foundation.dart';
+
+import '../security/pii_sanitizer.dart';
 import 'error_handling_service.dart';
 import 'performance_logger.dart';
-import '../security/pii_sanitizer.dart';
 
 /// Comprehensive logging service for detailed process tracking
 class DetailedLogger {
@@ -119,7 +121,6 @@ class DetailedLogger {
       ErrorHandlingService.handleError(
         sanitizedMessage,
         exception: exception,
-        type: ErrorType.application,
         context: 'DetailedLogger.$category',
         metadata: sanitizedMetadata,
       );

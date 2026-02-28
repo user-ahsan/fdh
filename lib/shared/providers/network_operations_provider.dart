@@ -1,10 +1,12 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+
 import '../../features/orders/data/db/app_database.dart';
 import '../models/network_operation.dart';
 import '../models/network_quality.dart';
-import '../services/network/network_operation_queue_service.dart';
 import '../services/network/network_operation_processor.dart';
+import '../services/network/network_operation_queue_service.dart';
 import '../services/network/network_quality_detector.dart';
+import '../../shared/providers/providers.dart';
 
 final networkQueueServiceProvider = Provider<NetworkOperationQueueService>((
   ref,
@@ -16,11 +18,11 @@ final networkQueueServiceProvider = Provider<NetworkOperationQueueService>((
 final networkProcessorProvider = Provider<NetworkOperationProcessor>((ref) {
   final queueService = ref.watch(networkQueueServiceProvider);
   final dao = AppDatabase.instance.ordersDao;
-  final processor = NetworkOperationProcessor(queueService, dao);
+  final syncService = ref.watch(syncServiceProvider);
+  final attachmentService = ref.watch(imageAttachmentServiceProvider);
+  final processor = NetworkOperationProcessor(queueService, dao, syncService, attachmentService);
 
-  ref.onDispose(() {
-    processor.stop();
-  });
+  ref.onDispose(processor.stop);
 
   return processor;
 });
@@ -76,43 +78,33 @@ final networkQualityProvider = StreamProvider<NetworkQuality>((ref) async* {
   yield await NetworkQualityDetector.detect();
 
   await for (final quality in NetworkQualityDetector.monitorQuality(
-    interval: const Duration(minutes: 2),
+    
   )) {
     yield quality;
   }
 });
 
-final retryFailedOperationsProvider = Provider((ref) {
-  return () async {
+final retryFailedOperationsProvider = Provider((ref) => () async {
     final queueService = ref.read(networkQueueServiceProvider);
     await queueService.retryFailed();
-  };
-});
+  });
 
-final clearFailedOperationsProvider = Provider((ref) {
-  return () async {
+final clearFailedOperationsProvider = Provider((ref) => () async {
     final queueService = ref.read(networkQueueServiceProvider);
     await queueService.clearFailed();
-  };
-});
+  });
 
-final clearCompletedOperationsProvider = Provider((ref) {
-  return () async {
+final clearCompletedOperationsProvider = Provider((ref) => () async {
     final queueService = ref.read(networkQueueServiceProvider);
     await queueService.clearCompleted();
-  };
-});
+  });
 
-final pauseAllOperationsProvider = Provider((ref) {
-  return () async {
+final pauseAllOperationsProvider = Provider((ref) => () async {
     final queueService = ref.read(networkQueueServiceProvider);
     await queueService.pauseAllActive();
-  };
-});
+  });
 
-final resumeAllOperationsProvider = Provider((ref) {
-  return () async {
+final resumeAllOperationsProvider = Provider((ref) => () async {
     final queueService = ref.read(networkQueueServiceProvider);
     await queueService.resumePausedOperations();
-  };
-});
+  });

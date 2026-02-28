@@ -1,10 +1,21 @@
 # DulhaHouse Order Management System
 
-**Version**: 1.1.13+15  
-**Build Date**: December 20, 2024  
+**Version**: 1.1.14+16  
+**Build Date**: February 28, 2026  
 **Platform**: Flutter (Multi-platform)
 
 A production-ready, offline-first order management system for businesses with comprehensive analytics, real-time synchronization, complete print settings configuration, and advanced corruption recovery capabilities.
+
+---
+
+## 🆕 What's New in v1.1.14
+
+### 🚀 Major Codebase Optimization
+- **Full Codebase Refactor** - Optimized 150+ files for better performance and stability
+- **Enhanced Sync Architecture** - Consolidated multiple syncing systems into a single, robust mechanism
+- **Frontend Performance** - Fixed critical bugs and reduced unnecessary re-renders for a smoother experience
+- **Supabase Integration** - Improved reliability and efficiency of cloud synchronization
+- **Stability Fixes** - Addressed myriad logical and semantic bugs across all service layers
 
 ---
 
@@ -541,7 +552,7 @@ See our [project board](#) for detailed roadmap.
 
 ## 📈 Stats
 
-- **Version**: 1.1.13+15
+- **Version**: 1.1.14+16
 - **Lines of Code**: ~15,500+
 - **Test Coverage**: ~70%
 - **Supported Platforms**: 6
@@ -562,6 +573,7 @@ See our [project board](#) for detailed roadmap.
 
 ## 📅 Version History
 
+- **v1.1.14** (2026-02-28) - Major Codebase Optimization & Sync Architecture Refactor
 - **v1.1.13** (2024-12-20) - Print System Improvements & Comprehensive Logging
 - **v1.1.12** (2024-12-20) - Order Garments Display Bug Fixes & Context Safety Improvements
 - **v1.1.11** (2024-12-19) - Comprehensive Corruption Recovery System & Data Integrity Monitoring

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
+
 class UIConstants {
   // Spacing Scale (based on 8dp/16dp grid)
   static const double spacing2xs = 2;
@@ -30,10 +32,10 @@ class UIConstants {
   static const double elevationXl = 6;
 
   // Icon Sizes
-  static const double iconSizeXs = 16;
-  static const double iconSizeSm = 20;
-  static const double iconSize = 24;
-  static const double iconSizeLg = 32;
+  static const double iconSizeXs = 18;
+  static const double iconSizeSm = 24;
+  static const double iconSize = 28;
+  static const double iconSizeLg = 36;
   static const double iconSizeXl = 48;
 
   // Touch Targets
@@ -41,16 +43,16 @@ class UIConstants {
   static const double touchTargetSm = 40;
 
   // Typography Sizes
-  static const double fontSizeXs = 10;
-  static const double fontSizeSm = 12;
-  static const double fontSize = 14;
-  static const double fontSizeMd = 16;
-  static const double fontSizeLg = 18;
-  static const double fontSizeXl = 20;
-  static const double fontSize2xl = 22;
-  static const double fontSize3xl = 24;
-  static const double fontSize4xl = 28;
-  static const double fontSize5xl = 32;
+  static const double fontSizeXs = 11;
+  static const double fontSizeSm = 13;
+  static const double fontSize = 15;
+  static const double fontSizeMd = 17;
+  static const double fontSizeLg = 19;
+  static const double fontSizeXl = 21;
+  static const double fontSize2xl = 24;
+  static const double fontSize3xl = 26;
+  static const double fontSize4xl = 30;
+  static const double fontSize5xl = 34;
 
   // Font Weights
   static const FontWeight fontWeightLight = FontWeight.w300;
@@ -67,31 +69,34 @@ class UIConstants {
   static const Duration durationSlower = Duration(milliseconds: 400);
 
   // Semantic Colors (Material 3 compatible)
-  static const Color primaryBlue = Color(0xFF1976D2);
-  static const Color successGreen = Color(0xFF4CAF50);
-  static const Color warningOrange = Color(0xFFFF9800);
-  static const Color errorRed = Color(0xFFF44336);
-  static const Color infoBlue = Color(0xFF2196F3);
+  static const Color primaryBlue = FdhColors.primary;
+  static const Color successGreen = FdhColors.success;
+  static const Color warningOrange = FdhColors.warning;
+  static const Color errorRed = FdhColors.error;
+  static const Color infoBlue = FdhColors.primary;
 
   // Status Colors
-  static const Color statusActive = Color(0xFF2196F3);
-  static const Color statusCompleted = Color(0xFF4CAF50);
-  static const Color statusCancelled = Color(0xFF9E9E9E);
-  static const Color statusOverdue = Color(0xFFF44336);
-  static const Color statusPending = Color(0xFFFF9800);
+  static const Color statusActive = FdhColors.primary;
+  static const Color statusCompleted = FdhColors.success;
+  static const Color statusCancelled = FdhColors.muted;
+  static const Color statusOverdue = FdhColors.error;
+  static const Color statusPending = FdhColors.warning;
 
   // Sync Status Colors
-  static const Color syncSynced = Color(0xFF4CAF50);
-  static const Color syncSyncing = Color(0xFF2196F3);
-  static const Color syncFailed = Color(0xFFF44336);
-  static const Color syncPending = Color(0xFFFF9800);
+  static const Color syncSynced = FdhColors.success;
+  static const Color syncSyncing = FdhColors.primary;
+  static const Color syncFailed = FdhColors.error;
+  static const Color syncPending = FdhColors.warning;
 
   // Payment Status Colors
-  static const Color paymentPaid = Color(0xFF4CAF50);
-  static const Color paymentPending = Color(0xFFF44336);
-  static const Color paymentPartial = Color(0xFFFF9800);
+  static const Color paymentPaid = FdhColors.success;
+  static const Color paymentPending = FdhColors.error;
+  static const Color paymentPartial = FdhColors.warning;
 
   // Opacity
+  // Hint and placeholder text uses this opacity, so placeholders such
+  // as Advanced Amount read lighter than body text.
+  static const double hintOpacity = 0.45;
   static const double opacityDisabled = 0.38;
   static const double opacityMedium = 0.60;
   static const double opacityHigh = 0.87;

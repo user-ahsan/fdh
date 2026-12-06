@@ -45,32 +45,6 @@ class LoginScreen extends HookConsumerWidget {
       }
     }
 
-    Future<void> handleMagicLink() async {
-      if (emailController.text.isEmpty) {
-        errorMessage.value = 'Please enter your email address';
-        return;
-      }
-
-      isLoading.value = true;
-      errorMessage.value = null;
-
-      try {
-        await authService.signInWithMagicLink(emailController.text.trim());
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Magic link sent! Check your email.'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      } catch (e) {
-        errorMessage.value = e.toString();
-      } finally {
-        isLoading.value = false;
-      }
-    }
-
     return Scaffold(
       resizeToAvoidBottomInset: true,
       body: SafeArea(
@@ -153,11 +127,6 @@ class LoginScreen extends HookConsumerWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : Text(isSignUp.value ? 'Sign Up' : 'Sign In'),
-                  ),
-                  const SizedBox(height: 16),
-                  TextButton(
-                    onPressed: handleMagicLink,
-                    child: const Text('Send Magic Link'),
                   ),
                   const SizedBox(height: 16),
                   TextButton(

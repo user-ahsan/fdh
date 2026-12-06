@@ -3,6 +3,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../features/analytics/presentation/screens/analytics_dashboard_screen.dart';
+import '../../shared/constants/app_theme.dart';
 import '../../features/orders/presentation/screens/settings/profile_screen.dart';
 import '../../features/orders/presentation/screens/settings/settings_screen.dart';
 import '../../features/orders/presentation/screens/tools/tools_screen.dart';
@@ -11,11 +12,11 @@ import '../services/core/connectivity_service.dart';
 import '../services/core/settings_service.dart';
 import 'app_logo_widget.dart';
 import 'corruption_alert_widget.dart';
+
 // Removed ExportImportScreen navigation per request
 // No imports of screens that would create circular dependencies
 
 class AppDrawer extends HookConsumerWidget {
-
   const AppDrawer({
     super.key,
     this.onSelectActiveTab,
@@ -301,7 +302,7 @@ class AppDrawer extends HookConsumerWidget {
         );
       case 'syncing':
         // Use a non-blocking, non-spinning indicator to avoid jank
-        return const Icon(Icons.waves, color: Colors.orange, size: 18);
+        return const Icon(Icons.waves, color: FdhColors.warning, size: 28);
       case 'failed':
         return const Chip(
           label: Text('Failed'),

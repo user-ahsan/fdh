@@ -3,6 +3,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 // import 'package:charts_flutter/charts.dart' as charts;
 import '../../../../../shared/providers/providers.dart';
+import '../../../../../shared/constants/app_theme.dart';
 import '../../../../../shared/services/orders/order_numbering_service.dart';
 
 class AnalyticsDashboardScreen extends HookConsumerWidget {
@@ -102,7 +103,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
             error: (_, __) => 'Error',
           ),
           Icons.shopping_cart,
-          Colors.blue,
+          FdhColors.primary,
         ),
         _buildStatCard(
           'Active Orders',
@@ -112,7 +113,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
             error: (_, __) => 'Error',
           ),
           Icons.assignment,
-          Colors.orange,
+          FdhColors.warning,
         ),
         _buildStatCard(
           'Synced Orders',
@@ -122,7 +123,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
             error: (_, __) => 'Error',
           ),
           Icons.cloud_done,
-          Colors.green,
+          FdhColors.success,
         ),
         _buildStatCard(
           'Pending Sync',
@@ -132,7 +133,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
             error: (_, __) => 'Error',
           ),
           Icons.sync_problem,
-          Colors.red,
+          FdhColors.error,
         ),
       ],
     );
@@ -153,12 +154,12 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
             const SizedBox(height: 8),
             Text(
               value,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
             Text(
               title,
-              style: const TextStyle(fontSize: 14, color: Colors.grey),
+              style: const TextStyle(fontSize: 15, color: FdhColors.muted),
               textAlign: TextAlign.center,
             ),
           ],
@@ -188,7 +189,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                 child: Text(
                   'Chart visualization would go here\n(Charts package not available)',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey[600]),
+                  style: TextStyle(color: FdhColors.muted),
                 ),
               ),
             ),
@@ -216,6 +217,99 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
       ),
     );
 }
+
+  Widget _buildPerformanceMetrics(BuildContext context, WidgetRef ref) => Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Performance Metrics',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            _buildMetricItem(
+              'Database Sync Status',
+              ref
+                  .watch(databaseSyncStatusProvider)
+                  .when(
+                    data: _getSyncStatusText,
+                    loading: () => 'Checking...',
+                    error: (_, __) => 'Error',
+                  ),
+              _getSyncStatusIcon(
+                ref
+                    .watch(databaseSyncStatusProvider)
+                    .when(
+                      data: (status) => status,
+                      loading: () => 'loading',
+                      error: (_, __) => 'error',
+                    ),
+              ),
+            ),
+            _buildMetricItem(
+              'Last Sync',
+              ref.watch(cloudLastSyncProvider) != null
+                  ? '${ref.watch(cloudLastSyncProvider)!.day}/${ref.watch(cloudLastSyncProvider)!.month}/${ref.watch(cloudLastSyncProvider)!.year} ${ref.watch(cloudLastSyncProvider)!.hour}:${ref.watch(cloudLastSyncProvider)!.minute.toString().padLeft(2, '0')}'
+                  : 'Never',
+              Icons.access_time,
+            ),
+            _buildMetricItem(
+              'Connection Quality',
+              ref
+                  .watch(connectionQualityProvider)
+                  .when(
+                    data: (quality) =>
+                        quality.toString().split('.').last.toUpperCase(),
+                    loading: () => 'Checking...',
+                    error: (_, __) => 'Unknown',
+                  ),
+              Icons.signal_cellular_alt,
+            ),
+          ],
+        ),
+      ),
+    );
+
+  Widget _buildMetricItem(String label, String value, IconData icon) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 28, color: FdhColors.muted),
+          const SizedBox(width: 12),
+          Expanded(child: Text(label)),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+
+  String _getSyncStatusText(String status) {
+    switch (status) {
+      case 'connected':
+        return 'Connected';
+      case 'not_authenticated':
+        return 'Not Authenticated';
+      case 'error':
+        return 'Connection Error';
+      default:
+        return 'Unknown';
+    }
+  }
+
+  IconData _getSyncStatusIcon(String status) {
+    switch (status) {
+      case 'connected':
+        return Icons.cloud_done;
+      case 'not_authenticated':
+        return Icons.cloud_off;
+      case 'error':
+        return Icons.error;
+      default:
+        return Icons.help;
+    }
+  }
+
 
 class _OrderStatisticsWidget extends HookConsumerWidget {
 
@@ -295,97 +389,6 @@ class _OrderStatisticsWidget extends HookConsumerWidget {
       ),
     );
 
-  Widget _buildPerformanceMetrics(BuildContext context, WidgetRef ref) => Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Performance Metrics',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            _buildMetricItem(
-              'Database Sync Status',
-              ref
-                  .watch(databaseSyncStatusProvider)
-                  .when(
-                    data: _getSyncStatusText,
-                    loading: () => 'Checking...',
-                    error: (_, __) => 'Error',
-                  ),
-              _getSyncStatusIcon(
-                ref
-                    .watch(databaseSyncStatusProvider)
-                    .when(
-                      data: (status) => status,
-                      loading: () => 'loading',
-                      error: (_, __) => 'error',
-                    ),
-              ),
-            ),
-            _buildMetricItem(
-              'Last Sync',
-              ref.watch(cloudLastSyncProvider) != null
-                  ? '${ref.watch(cloudLastSyncProvider)!.day}/${ref.watch(cloudLastSyncProvider)!.month}/${ref.watch(cloudLastSyncProvider)!.year} ${ref.watch(cloudLastSyncProvider)!.hour}:${ref.watch(cloudLastSyncProvider)!.minute.toString().padLeft(2, '0')}'
-                  : 'Never',
-              Icons.access_time,
-            ),
-            _buildMetricItem(
-              'Connection Quality',
-              ref
-                  .watch(connectionQualityProvider)
-                  .when(
-                    data: (quality) =>
-                        quality.toString().split('.').last.toUpperCase(),
-                    loading: () => 'Checking...',
-                    error: (_, __) => 'Unknown',
-                  ),
-              Icons.signal_cellular_alt,
-            ),
-          ],
-        ),
-      ),
-    );
-
-  Widget _buildMetricItem(String label, String value, IconData icon) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: Colors.grey[600]),
-          const SizedBox(width: 12),
-          Expanded(child: Text(label)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.bold)),
-        ],
-      ),
-    );
-
-  String _getSyncStatusText(String status) {
-    switch (status) {
-      case 'connected':
-        return 'Connected';
-      case 'not_authenticated':
-        return 'Not Authenticated';
-      case 'error':
-        return 'Connection Error';
-      default:
-        return 'Unknown';
-    }
-  }
-
-  IconData _getSyncStatusIcon(String status) {
-    switch (status) {
-      case 'connected':
-        return Icons.cloud_done;
-      case 'not_authenticated':
-        return Icons.cloud_off;
-      case 'error':
-        return Icons.error;
-      default:
-        return Icons.help;
-    }
-  }
 }
 
 class TimeSeriesData {

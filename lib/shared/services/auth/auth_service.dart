@@ -1,11 +1,29 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/detailed_logger.dart';
 import '../validation/input_validation_service.dart';
+import 'session_manager.dart';
 
+export 'session_manager.dart'
+    show SessionError, SessionEnsureResult, SessionRefreshOutcome;
+
+/// AuthService owns sign in, sign up and explicit sign out.
+///
+/// Session lifetime is handled by [SessionManager]:
+/// - The session is refreshed on app start with retries.
+/// - A transient refresh failure never signs the user out and never
+///   clears the local session, so offline use keeps working.
+/// - Only a confirmed invalid refresh token ends the session, and a
+///   visible [SessionError] is emitted first so the logout is never
+///   silent. [signOut] is only ever called from an explicit user
+///   action (a logout button), never from an error path.
 class AuthService {
+  AuthService(this._supabase)
+      : _sessionManager = SessionManager(
+          SupabaseSessionRefreshPort(_supabase),
+        );
 
-  AuthService(this._supabase);
   final SupabaseClient _supabase;
+  final SessionManager _sessionManager;
 
   // Simple rate limiting - in production, this should be in Redis/database
   static final Map<String, _RateLimitEntry> _rateLimitCache = {};
@@ -50,6 +68,24 @@ class AuthService {
   User? get currentUser => _supabase.auth.currentUser;
 
   Stream<AuthState> get authStateChanges => _supabase.auth.onAuthStateChange;
+
+  /// Visible session problems. The UI listens to this and shows a
+  /// SnackBar or dialog. Sessions never expire silently.
+  Stream<SessionError> get sessionErrors => _sessionManager.sessionErrors;
+
+  /// Ensures a usable session at app start. Refreshes an expiring
+  /// token with retries. A transient failure keeps the local session
+  /// usable offline and never signs the user out.
+  Future<SessionEnsureResult> ensureSessionOnStartup() =>
+      _sessionManager.ensureSession();
+
+  /// Refreshes the session with exponential backoff retries.
+  Future<SessionEnsureResult> refreshSessionWithRetry() =>
+      _sessionManager.refreshWithRetry();
+
+  SessionManager get sessionManager => _sessionManager;
+
+  Future<void> dispose() => _sessionManager.dispose();
 
   Future<AuthResponse> signInWithEmail({
     required String email,
@@ -123,35 +159,6 @@ class AuthService {
 
       // Log error but don't expose details to caller
       DetailedLogger.error('Sign up failed', exception: e);
-      throw AuthException(_getUserFriendlyErrorMessage(e.toString()));
-    }
-  }
-
-  Future<void> signInWithMagicLink(String email) async {
-    try {
-      // Validate email before sending magic link
-      final validatedEmail = InputValidationService.validateEmail(email);
-
-      // Check rate limiting for magic links (stricter limit)
-      if (_isRateLimited('magiclink_$validatedEmail')) {
-        throw const AuthException(
-          'Too many magic links sent. Please wait 15 minutes before trying again.',
-        );
-      }
-
-      await _supabase.auth.signInWithOtp(
-        email: validatedEmail,
-        emailRedirectTo: 'io.supabase.fdh://login-callback/',
-      );
-    } catch (e) {
-      // Record failed attempt for rate limiting
-      if (e.toString().contains('rate limit') ||
-          e.toString().contains('too many')) {
-        _recordFailedAttempt('magiclink_$email');
-      }
-
-      // Log error but don't expose details to caller
-      DetailedLogger.error('Magic link failed', exception: e);
       throw AuthException(_getUserFriendlyErrorMessage(e.toString()));
     }
   }

@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../../shared/constants/notes_limits.dart';
 import '../../../../shared/constants/ui_constants.dart';
 import '../../../../shared/services/core/detailed_logger.dart';
 
 /// Order notes field with multiline support
 ///
 /// Features:
-/// - Multiline text input with no character limit
+/// - Multiline text input, capped at 500 characters (NotesLimits)
+/// - The cap is shown as a counter and enforced, never silently dropped
 /// - TextInputAction.newline for multiline support
 /// - No auto-focus on enter (user taps payment manually)
 /// - Focus management integration
 /// - Comprehensive logging
 /// - Professional card design with character count
 class OrderNotesField extends StatefulWidget {
-
   const OrderNotesField({required this.controller, super.key, this.focusNode});
   final TextEditingController controller;
   final FocusNode? focusNode;
@@ -56,22 +58,26 @@ class _OrderNotesFieldState extends State<OrderNotesField> {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(UIConstants.spacingSm),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(UIConstants.radius),
-                  ),
-                  child: Icon(
-                    Icons.notes,
-                    size: UIConstants.iconSizeSm,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                Icon(
+                  Icons.notes,
+                  size: 28,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: UIConstants.spacingMd),
                 Text(
                   'Additional Notes',
                   style: UITextStyles.sectionHeader(context),
+                ),
+                const Spacer(),
+                Text(
+                  NotesLimits.counterText(widget.controller.text.length),
+                  key: const ValueKey<String>('notes_counter'),
+                  style: UITextStyles.bodySmall(context).copyWith(
+                    color:
+                        widget.controller.text.length >= NotesLimits.maxLength
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -81,15 +87,21 @@ class _OrderNotesFieldState extends State<OrderNotesField> {
               focusNode: widget.focusNode,
               maxLines: 4,
               minLines: 3,
+              maxLength: NotesLimits.maxLength,
+              maxLengthEnforcement: MaxLengthEnforcement.enforced,
+              validator: NotesLimits.validate,
               keyboardType: TextInputType.multiline,
               textInputAction: TextInputAction.newline,
               style: UITextStyles.bodyMedium(context),
               decoration: InputDecoration(
                 hintText: 'Enter any additional notes or instructions...',
+                helperText: NotesLimits.limitMessage,
+                helperStyle: UITextStyles.bodySmall(context),
+                counterText: '',
                 hintStyle: UITextStyles.bodyMedium(context).copyWith(
                   color: Theme.of(
                     context,
-                  ).colorScheme.onSurfaceVariant.withOpacity(0.6),
+                  ).colorScheme.onSurfaceVariant.withOpacity(0.45),
                 ),
                 border: OutlineInputBorder(
                   borderRadius: UIConstants.fieldBorderRadius,

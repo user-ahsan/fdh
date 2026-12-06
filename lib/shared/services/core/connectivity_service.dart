@@ -209,7 +209,7 @@ class ConnectivityService {
         context: 'completed',
       );
     } catch (e) {
-      // Default to offline when initialization fails — avoids wasteful sync attempts
+      // Default to offline when initialization fails, avoids wasteful sync attempts
       _isConnected = false;
       _lastConnectionTime = DateTime.now();
       _startPeriodicSync();
@@ -704,14 +704,28 @@ class ConnectivityService {
   }
 
   // Dispose resources
+  static bool _disposed = false;
+
   static void dispose() {
+    // Idempotent: closing an already closed broadcast controller
+    // throws, so guard every close and never dispose twice.
+    if (_disposed) {
+      return;
+    }
+    _disposed = true;
     _connectivitySubscription?.cancel();
     _connectivitySubscription = null;
     _stopPeriodicSync();
     _stopPollingConnectivity();
-    _connectionController.close();
-    _networkTypeChangeController.close();
-    _errorController.close();
+    if (!_connectionController.isClosed) {
+      _connectionController.close();
+    }
+    if (!_networkTypeChangeController.isClosed) {
+      _networkTypeChangeController.close();
+    }
+    if (!_errorController.isClosed) {
+      _errorController.close();
+    }
   }
 
   static Future<NetworkQuality> detectNetworkQuality({

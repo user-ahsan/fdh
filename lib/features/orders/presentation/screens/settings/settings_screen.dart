@@ -4,7 +4,12 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../../../shared/providers/providers.dart';
 // SettingsService used only for sync info now
+import '../../../../../shared/constants/app_theme.dart';
+import '../../../../../shared/services/core/app_language.dart';
 import '../../../../../shared/services/core/settings_service.dart';
+import '../../../../../shared/services/notifications/reminder_notification_service.dart';
+import '../../../../../shared/services/notifications/reminder_settings.dart';
+
 // Connectivity and diagnostics UI moved to Tools
 // PDF Header moved to Tools > Business Profile
 
@@ -21,6 +26,21 @@ class SettingsScreen extends HookConsumerWidget {
     final dateFormat = useState<String>(SettingsService.dateFormat);
     final timeFormat = useState<String>(SettingsService.timeFormat);
     final syncOnStartup = useState<bool>(SettingsService.syncOnStartup);
+    final language = LanguageService.instance;
+    final reminderSettings = useState(const ReminderSettings());
+    final reminderStore = useState<ReminderSettingsStore?>(null);
+    final accountId = ref.watch(currentUserProvider)?.id ?? 'local';
+    final notificationDiagnosis = useState<NotificationDiagnosis?>(null);
+    useEffect(() {
+      ReminderSettingsStore.load().then((store) {
+        reminderStore.value = store;
+        reminderSettings.value = store.settingsFor(accountId);
+      });
+      ReminderNotificationService().diagnose().then((result) {
+        notificationDiagnosis.value = result;
+      });
+      return null;
+    }, [accountId]);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -165,6 +185,153 @@ class SettingsScreen extends HookConsumerWidget {
               ),
             ),
 
+            _buildSectionHeader('Language'),
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'App language, for measurements, dashboard, orders, and settings',
+                      style: TextStyle(fontSize: 15),
+                    ),
+                    const SizedBox(height: 12),
+                    ValueListenableBuilder<AppLanguage>(
+                      valueListenable: language.languageNotifier,
+                      builder: (context, current, _) =>
+                          SegmentedButton<AppLanguage>(
+                            segments: const [
+                              ButtonSegment<AppLanguage>(
+                                value: AppLanguage.english,
+                                label: Text('English'),
+                              ),
+                              ButtonSegment<AppLanguage>(
+                                value: AppLanguage.urdu,
+                                label: Text('اردو'),
+                              ),
+                            ],
+                            selected: {current},
+                            onSelectionChanged: (selection) {
+                              language.setLanguage(selection.first);
+                            },
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            _buildSectionHeader('Reminders'),
+            Card(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: const Text('Order reminders'),
+                    subtitle: const Text(
+                      'Remind before each delivery, on the days below',
+                    ),
+                    value: reminderSettings.value.enabled,
+                    onChanged: (value) async {
+                      final next = reminderSettings.value.copyWith(
+                        enabled: value,
+                      );
+                      reminderSettings.value = next;
+                      await reminderStore.value?.save(accountId, next);
+                    },
+                  ),
+                  if (reminderSettings.value.enabled)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final day in <int>[1, 3, 5, 7])
+                            FilterChip(
+                              key: ValueKey<String>('settings_reminder_$day'),
+                              label: Text('${day}d'),
+                              selected: reminderSettings
+                                  .value
+                                  .daysBeforeDelivery
+                                  .contains(day),
+                              onSelected: (selected) async {
+                                final days = Set<int>.of(
+                                  reminderSettings.value.daysBeforeDelivery,
+                                );
+                                if (selected) {
+                                  days.add(day);
+                                } else {
+                                  days.remove(day);
+                                }
+                                if (days.isEmpty) days.add(1);
+                                final next = reminderSettings.value.copyWith(
+                                  daysBeforeDelivery: days,
+                                );
+                                reminderSettings.value = next;
+                                await reminderStore.value?.save(
+                                  accountId,
+                                  next,
+                                );
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (reminderSettings.value.enabled)
+                    ListTile(
+                      leading: const Icon(Icons.access_time),
+                      title: const Text('Reminder time'),
+                      subtitle: Text(
+                        reminderSettings.value.timeOfDay.format(context),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: reminderSettings.value.timeOfDay,
+                        );
+                        if (picked != null) {
+                          final next = reminderSettings.value.copyWith(
+                            timeOfDay: picked,
+                          );
+                          reminderSettings.value = next;
+                          await reminderStore.value?.save(accountId, next);
+                        }
+                      },
+                    ),
+                  ListTile(
+                    leading: const Icon(Icons.notifications_active),
+                    title: const Text('Send test notification'),
+                    subtitle: Text(
+                      notificationDiagnosis.value == null
+                          ? 'Checking notification status...'
+                          : notificationDiagnosis.value!.healthy
+                          ? 'Notifications are working on this device'
+                          : 'Notifications are not working yet: ${notificationDiagnosis.value}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      final ok = await ReminderNotificationService()
+                          .showTestNotification();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              ok
+                                  ? 'Test notification sent'
+                                  : 'Test notification failed. Check notification permission in system settings.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+
             // Also show Sync status
             _buildSectionHeader('Sync'),
             _buildSyncInfo(context, syncStatus, lastSyncTime),
@@ -181,9 +348,9 @@ class SettingsScreen extends HookConsumerWidget {
     child: Text(
       title,
       style: const TextStyle(
-        fontSize: 18,
+        fontSize: 19,
         fontWeight: FontWeight.bold,
-        color: Colors.blue,
+        color: FdhColors.heading,
       ),
     ),
   );
@@ -227,24 +394,24 @@ class SettingsScreen extends HookConsumerWidget {
     String syncStatus,
     DateTime? lastSyncTime,
   ) => Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Column(
-        children: [
-          ListTile(
-            leading: const Icon(Icons.sync),
-            title: const Text('Sync Status'),
-            subtitle: Text(syncStatus),
+    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    child: Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.sync),
+          title: const Text('Sync Status'),
+          subtitle: Text(syncStatus),
+        ),
+        ListTile(
+          leading: const Icon(Icons.access_time),
+          title: const Text('Last Sync'),
+          subtitle: Text(
+            lastSyncTime != null ? _formatDateTime(lastSyncTime) : 'Never',
           ),
-          ListTile(
-            leading: const Icon(Icons.access_time),
-            title: const Text('Last Sync'),
-            subtitle: Text(
-              lastSyncTime != null ? _formatDateTime(lastSyncTime) : 'Never',
-            ),
-          ),
-        ],
-      ),
-    );
+        ),
+      ],
+    ),
+  );
 
   String _formatDateTime(DateTime dateTime) {
     final localTime = dateTime.isUtc ? dateTime.toLocal() : dateTime;

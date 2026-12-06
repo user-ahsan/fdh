@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../assets/fdh_svg.dart';
 import '../services/core/settings_service.dart';
+import 'logo_file_image.dart';
 
 /// A reusable logo widget that can display SVG or image files
 /// Falls back to the default app logo SVG if no custom logo is provided
@@ -40,6 +41,28 @@ class AppLogoWidget extends StatelessWidget {
     final isCloudUrl = logoPath!.startsWith('http');
     final isSvg = logoPath!.toLowerCase().endsWith('.svg');
 
+    // On web, dart:io files do not exist. Cloud URLs can still load
+    // over the network, local paths fall back to the default logo.
+    if (kIsWeb && isCloudUrl) {
+      if (isSvg) {
+        return SvgPicture.network(
+          logoPath!,
+          width: logoWidth,
+          height: logoHeight,
+          fit: fit,
+          placeholderBuilder: (context) =>
+              _buildDefaultLogo(logoWidth, logoHeight),
+        );
+      }
+      return Image.network(
+        logoPath!,
+        width: logoWidth,
+        height: logoHeight,
+        fit: fit,
+        errorBuilder: (_, __, ___) => _buildDefaultLogo(logoWidth, logoHeight),
+      );
+    }
+
     // For cloud URLs, show placeholders since we can't display them directly
     if (isCloudUrl) {
       return Container(
@@ -68,37 +91,31 @@ class AppLogoWidget extends StatelessWidget {
       );
     }
 
-    // For local files, check if they exist
-    final logoFile = File(logoPath!);
-    final exists = logoFile.existsSync();
-
-    if (!exists) {
+    // For local files, check if they exist. On web there is no local
+    // file system, so the default logo is used instead. The file
+    // handling itself lives behind a conditional import, so this file
+    // never imports dart:io and compiles for web.
+    if (kIsWeb) {
+      return _buildDefaultLogo(logoWidth, logoHeight);
+    }
+    if (!localLogoFileExists(logoPath!)) {
       return _buildDefaultLogo(logoWidth, logoHeight);
     }
 
     Widget logoWidget;
 
-    if (isSvg) {
-      try {
-        logoWidget = SvgPicture.file(
-          logoFile,
-          width: logoWidth,
-          height: logoHeight,
-          fit: fit,
-          placeholderBuilder: (context) =>
-              _buildDefaultLogo(logoWidth, logoHeight),
-        );
-      } catch (e) {
-        logoWidget = _buildDefaultLogo(logoWidth, logoHeight);
-      }
-    } else {
-      logoWidget = Image.file(
-        logoFile,
+    try {
+      logoWidget = buildLocalLogoImage(
+        logoPath: logoPath!,
+        isSvg: isSvg,
         width: logoWidth,
         height: logoHeight,
         fit: fit,
-        errorBuilder: (_, __, ___) => _buildDefaultLogo(logoWidth, logoHeight),
+        placeholderBuilder: (context) =>
+            _buildDefaultLogo(logoWidth, logoHeight),
       );
+    } catch (e) {
+      logoWidget = _buildDefaultLogo(logoWidth, logoHeight);
     }
 
     return Container(

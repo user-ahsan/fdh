@@ -8,6 +8,17 @@ A production-ready, offline-first order management system for businesses with co
 
 ---
 
+## Demo login (demo purposes only)
+
+Sign in to the app with this demo account:
+
+- **Email:** adil@fdh.com
+- **Password:** Adil1122
+
+This email is not a real email address. Email verification has been turned off in Supabase for this demo account, so no verification email is sent. Anyone with this README can sign in with these details, so this login is for demo purposes only and must not be used for real customer data.
+
+---
+
 ## 🆕 What's New in v1.1.14
 
 ### 🚀 Major Codebase Optimization

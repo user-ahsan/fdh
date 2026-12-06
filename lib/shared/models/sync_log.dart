@@ -24,6 +24,19 @@ class SyncLog {
       lastAttemptAt: DateTime.now().toUtc(),
     );
 
+  /// Creates a log entry for a resolved sync conflict, so every
+  /// conflict decision is recorded and auditable.
+  factory SyncLog.conflict({
+    required String orderId,
+    required String resolutionStatus,
+    required String description,
+  }) =>
+      SyncLog.create(
+        orderId: orderId,
+        status: resolutionStatus,
+        errorMessage: description,
+      );
+
   factory SyncLog.fromJson(Map<String, dynamic> json) => SyncLog(
       id: json['id'] as String,
       orderId: json['order_id'] as String,
@@ -83,6 +96,3 @@ class SyncLog {
   @override
   String toString() => 'SyncLog(id: $id, orderId: $orderId, status: $status, attemptCount: $attemptCount)';
 }
-
-
-

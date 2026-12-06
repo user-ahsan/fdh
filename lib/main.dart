@@ -14,9 +14,16 @@ import 'features/orders/presentation/screens/auth/login_screen.dart';
 import 'features/orders/presentation/screens/orders/tabbed_home_screen.dart';
 import 'features/orders/presentation/screens/tools/tools_screen.dart';
 import 'features/sync/data/background_sync_service.dart';
+import 'features/widget/presentation/screens/quick_add_screen.dart';
+import 'features/widget/quick_add_deep_link.dart';
+import 'features/widget/quick_add_widget_service.dart';
 import 'shared/config/supabase_config.dart';
+import 'shared/constants/app_theme.dart';
+import 'shared/services/core/app_language.dart';
 import 'shared/providers/network_operations_provider.dart';
 import 'shared/providers/providers.dart';
+import 'shared/services/auth/auth_service.dart';
+import 'shared/services/auth/session_manager.dart';
 import 'shared/services/core/app_initialization_service.dart';
 import 'shared/services/core/connectivity_service.dart';
 import 'shared/services/core/error_handling_service.dart';
@@ -25,25 +32,69 @@ import 'shared/services/core/settings_service.dart';
 import 'shared/services/core/user_action_logger.dart';
 import 'shared/services/notifications/notification_providers.dart';
 import 'shared/services/notifications/reminder_notification_service.dart';
+import 'shared/services/sync/unified_sync_service.dart';
 import 'shared/widgets/cross_platform_connectivity_widget.dart';
 import 'shared/widgets/cross_platform_error_boundary.dart';
 import 'shared/widgets/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   const supabaseUrl = SupabaseConfig.url;
   const supabaseAnonKey = SupabaseConfig.anonKey;
 
   _validateSupabaseKeyIsAnon(supabaseAnonKey);
 
-  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+  // Session persistence is explicit, never left to defaults: the
+  // session must survive app restarts and refresh itself, so opening
+  // the app never silently logs the user out. In supabase_flutter
+  // 2.10.3 there is no persistSession flag, persistence is the
+  // SharedPreferences default, and autoRefreshToken is set here.
+  await Supabase.initialize(
+    url: supabaseUrl,
+    anonKey: supabaseAnonKey,
+    authOptions: const FlutterAuthClientOptions(
+      autoRefreshToken: true,
+    ),
+  );
+
+  // Refresh an expiring session on app start, with retries. A
+  // transient failure keeps the local session usable offline and
+  // never signs the user out.
+  try {
+    final startupAuth = AuthService(Supabase.instance.client);
+    final sessionResult = await startupAuth.ensureSessionOnStartup();
+    if (sessionResult.outcome == SessionRefreshOutcome.invalidSession) {
+      ErrorHandlingService.handleError(
+        'Session expired on startup, user must sign in again',
+        type: ErrorType.authentication,
+        context: 'main.ensureSessionOnStartup',
+      );
+    }
+    await startupAuth.dispose();
+  } catch (e) {
+    ErrorHandlingService.handleError(
+      'Startup session refresh failed: $e',
+      exception: e,
+      type: ErrorType.authentication,
+      context: 'main.ensureSessionOnStartup',
+    );
+  }
+
+  // Load the saved language (English or Urdu) before the first frame,
+  // so the language switch starts from the user's last choice. A
+  // failure here never blocks startup.
+  try {
+    await LanguageService.load();
+  } catch (_) {
+    // LanguageService.instance falls back to English.
+  }
 
   await ErrorHandlingService.initialize();
 
   await SentryFlutter.init(
     (options) {
-      options.dsn = 'https://c6df84b77e4c321cce78088cea30f9c1@o4510428682715136.ingest.us.sentry.io/4510428683763712';
+      options.dsn =
+          'https://c6df84b77e4c321cce78088cea30f9c1@o4510428682715136.ingest.us.sentry.io/4510428683763712';
       // Set tracesSampleRate to 1.0 to capture 100% of transactions for tracing.
       // We recommend adjusting this value in production.
       options.tracesSampleRate = 1.0;
@@ -51,7 +102,9 @@ void main() async {
       // Setting to 1.0 will profile 100% of sampled transactions:
       options.profilesSampleRate = 1.0;
     },
-    appRunner: () => runApp(SentryWidget(child: const ProviderScope(child: DulhaHouseApp()))),
+    appRunner: () => runApp(
+      SentryWidget(child: const ProviderScope(child: DulhaHouseApp())),
+    ),
   );
 }
 
@@ -62,13 +115,20 @@ class DulhaHouseApp extends ConsumerStatefulWidget {
   ConsumerState<DulhaHouseApp> createState() => _DulhaHouseAppState();
 }
 
+/// The single sync entry point for the app, created once the
+/// database is ready and stopped on app dispose. Held at file scope
+/// so both the app state (lifecycle, dispose) and the auth wrapper
+/// (startup) can reach it.
+UnifiedSyncService? unifiedSyncService;
+
 /// Validate Supabase key role is 'anon' to avoid accidental service-role exposure in client apps.
 /// Supabase JWT payload contains a 'role' claim. We decode header.payload (base64url) safely.
 void _validateSupabaseKeyIsAnon(String key) {
   try {
     final parts = key.split('.');
     if (parts.length < 2) return; // Not a JWT-like string; skip
-    String normalize(String s) => base64.normalize(s.replaceAll('-', '+').replaceAll('_', '/'));
+    String normalize(String s) =>
+        base64.normalize(s.replaceAll('-', '+').replaceAll('_', '/'));
 
     final payloadJson = utf8.decode(base64.decode(normalize(parts[1])));
     final roleMatch = RegExp(r'"role"\s*:\s*"([^"]+)"').firstMatch(payloadJson);
@@ -93,6 +153,9 @@ void _validateSupabaseKeyIsAnon(String key) {
 
 class _DulhaHouseAppState extends ConsumerState<DulhaHouseApp>
     with WidgetsBindingObserver {
+  StreamSubscription<Uri?>? _widgetLaunchSubscription;
+  final _widgetService = const QuickAddWidgetService();
+
   @override
   void initState() {
     super.initState();
@@ -106,14 +169,26 @@ class _DulhaHouseAppState extends ConsumerState<DulhaHouseApp>
 
     // Start memory monitoring for better performance tracking
     PerformanceLogger.startMemoryMonitoring();
+
+    // Home widget launches: collect the launch URI and hold it in the
+    // launch queue until the app is past the login screen. AuthWrapper
+    // consumes it from there, so Quick Add never opens over login.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _widgetService.initialLaunchUri().then(QuickAddLaunchQueue.offer);
+      _widgetLaunchSubscription =
+          _widgetService.widgetLaunches.listen(QuickAddLaunchQueue.offer);
+    });
   }
 
   @override
   void dispose() {
+    _widgetLaunchSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     AppLifecycleManager.dispose();
     ConnectivityService.dispose();
     ErrorHandlingService.dispose();
+    unawaited(unifiedSyncService?.dispose());
+    unifiedSyncService = null;
 
     // Stop memory monitoring
     PerformanceLogger.stopMemoryMonitoring();
@@ -136,23 +211,43 @@ class _DulhaHouseAppState extends ConsumerState<DulhaHouseApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     AppLifecycleManager.handleAppLifecycleState(state);
+    // App lifecycle trigger for the single sync service: a sync
+    // runs when the app returns to the foreground.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(unifiedSyncService?.onAppResumed());
+    }
   }
 
   @override
   Widget build(BuildContext context) => Consumer(
-      builder: (context, ref, child) {
-        final theme = ref.watch(themeProvider);
-        return MaterialApp(
-          title: 'DulhaHouse Order Management',
-          theme: theme,
-          home: const CrossPlatformConnectivityWidget(
-            child: CrossPlatformErrorBoundary(child: AuthWrapper()),
-          ),
-          debugShowCheckedModeBanner: false,
-          navigatorObservers: [LoggingNavigatorObserver()],
-        );
-      },
-    );
+    builder: (context, ref, child) {
+      final theme = ref.watch(themeProvider);
+      return ValueListenableBuilder<AppLanguage>(
+        valueListenable: LanguageService.instance.languageNotifier,
+        builder: (context, language, _) {
+          // Urdu renders in the bundled Noto Nastaliq Urdu font. The
+          // language switch only changes text and font, never layout
+          // or element order.
+          final effectiveTheme = language.isUrdu
+              ? theme.copyWith(
+                  textTheme: theme.textTheme.apply(
+                    fontFamily: FdhText.urduFontFamily,
+                  ),
+                )
+              : theme;
+          return MaterialApp(
+            title: 'DulhaHouse Order Management',
+            theme: effectiveTheme,
+            home: const CrossPlatformConnectivityWidget(
+              child: CrossPlatformErrorBoundary(child: AuthWrapper()),
+            ),
+            debugShowCheckedModeBanner: false,
+            navigatorObservers: [LoggingNavigatorObserver()],
+          );
+        },
+      );
+    },
+  );
 }
 
 class AuthWrapper extends HookConsumerWidget {
@@ -174,6 +269,22 @@ class AuthWrapper extends HookConsumerWidget {
     // Setup initial delay and services
     useEffect(() {
       PerformanceLogger.startTiming('UI.initState');
+
+      // Session problems must be visible, never silent. When a
+      // refresh fails or the session expires, show a SnackBar so the
+      // user knows instead of being logged out with no message.
+      final sessionErrorSub = ref
+          .read(authServiceProvider)
+          .sessionErrors
+          .listen((error) {
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(error.message),
+                duration: const Duration(seconds: 5),
+              ),
+            );
+          });
 
       WidgetsBinding.instance.addPostFrameCallback((_) async { // Made callback async
         PerformanceLogger.endTiming('UI.initState');
@@ -218,7 +329,9 @@ class AuthWrapper extends HookConsumerWidget {
 
           // Auth check timer
           Future.delayed(const Duration(seconds: 2), () {
-            if (context.mounted && !hasInitialized.value && !isOfflineMode.value) {
+            if (context.mounted &&
+                !hasInitialized.value &&
+                !isOfflineMode.value) {
               showContinueOffline.value = true;
             }
           });
@@ -233,19 +346,68 @@ class AuthWrapper extends HookConsumerWidget {
         });
       });
 
-      return null;
+      return sessionErrorSub.cancel;
     }, const []);
 
     // Listen to Auth State
     ref.listen<AsyncValue<AuthState>>(authStateProvider, (prev, next) {
       next.whenData((state) {
-        if (state.session != null && !hasInitialized.value && !isOfflineMode.value) {
+        if (state.session != null &&
+            !hasInitialized.value &&
+            !isOfflineMode.value) {
           hasInitialized.value = true;
         } else if (state.session == null && hasInitialized.value) {
           hasInitialized.value = false;
         }
       });
     });
+
+    // Home widget deep links: once the home screen is showing (signed in
+    // or offline mode), consume any pending widget launch exactly once.
+    // A recognised link opens Quick Add. An unrecognised link shows a
+    // visible message instead of failing silently.
+    useEffect(() {
+      void handlePendingLaunch() {
+        if (!isAuthenticated && !isOfflineMode.value) return;
+        final uri = QuickAddLaunchQueue.take();
+        if (uri == null || !context.mounted) return;
+        final result = QuickAddDeepLink.parse(uri);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!context.mounted) return;
+          if (result.isQuickAdd) {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => QuickAddScreen(
+                  prefilledCustomerName: result.prefilledCustomerName,
+                ),
+              ),
+            );
+          } else if (result.isUnknown) {
+            showDialog<void>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text('Link could not be opened'),
+                content: Text(
+                  result.fallbackMessage ??
+                      'That link could not be opened, showing your orders instead.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('OK'),
+                  ),
+                ],
+              ),
+            );
+          }
+        });
+      }
+
+      QuickAddLaunchQueue.notifier.addListener(handlePendingLaunch);
+      handlePendingLaunch();
+      return () =>
+          QuickAddLaunchQueue.notifier.removeListener(handlePendingLaunch);
+    }, [isAuthenticated, isOfflineMode.value]);
 
     if (showSplash.value || !dbInitialized.value) {
       return const SplashScreen(message: 'Initializing...');
@@ -307,7 +469,11 @@ class AuthWrapper extends HookConsumerWidget {
     return const LoginScreen();
   }
 
-  Future<void> _initializeCriticalServices(WidgetRef ref, BuildContext context, bool isOfflineMode) async {
+  Future<void> _initializeCriticalServices(
+    WidgetRef ref,
+    BuildContext context,
+    bool isOfflineMode,
+  ) async {
     PerformanceLogger.startTiming('Services.initialization');
 
     final criticalFutures = <Future<void>>[];
@@ -441,6 +607,27 @@ class AuthWrapper extends HookConsumerWidget {
 
       backgroundFutures.add(
         Future.microtask(() async {
+          PerformanceLogger.startTiming('Services.unifiedSync');
+          // The single sync entry point: timer, connectivity and
+          // lifecycle triggers plus the offline queue, in one place.
+          unifiedSyncService ??= UnifiedSyncService.production();
+          unifiedSyncService!.start();
+          PerformanceLogger.endTiming('Services.unifiedSync');
+        }).catchError((e) {
+          PerformanceLogger.endTiming(
+            'Services.unifiedSync',
+            context: 'failed',
+          );
+          ErrorHandlingService.handleError(
+            'Unified sync service initialization failed: $e',
+            exception: e,
+            context: 'AuthWrapper._initializeBackgroundServices',
+          );
+        }),
+      );
+
+      backgroundFutures.add(
+        Future.microtask(() async {
           PerformanceLogger.startTiming('Services.backgroundSync');
           await BackgroundSyncService.initialize();
           PerformanceLogger.endTiming('Services.backgroundSync');
@@ -516,7 +703,10 @@ class AuthWrapper extends HookConsumerWidget {
     });
   }
 
-  void _initializeRealtimeAndIntegrityServices(WidgetRef ref, BuildContext context) {
+  void _initializeRealtimeAndIntegrityServices(
+    WidgetRef ref,
+    BuildContext context,
+  ) {
     Future.microtask(() async {
       if (!context.mounted) return;
 

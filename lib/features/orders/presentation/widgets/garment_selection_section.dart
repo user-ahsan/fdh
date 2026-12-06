@@ -57,18 +57,11 @@ class GarmentSelectionSection extends HookWidget {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(UIConstants.spacingSm),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(UIConstants.radius),
-                  ),
-                  child: Icon(
+                Icon(
                     Icons.checkroom,
-                    size: UIConstants.iconSizeSm,
+                    size: 28,
                     color: Theme.of(context).colorScheme.primary,
                   ),
-                ),
                 const SizedBox(width: UIConstants.spacingMd),
                 Text('Garments', style: UITextStyles.sectionHeader(context)),
                 const Spacer(),

@@ -83,7 +83,7 @@ class NetworkRetryStrategy {
   }
 
   static bool shouldRetry({
-    required Exception error,
+    required Object error,
     required int attemptCount,
     int maxRetries = _defaultMaxRetries,
   }) {
@@ -95,14 +95,39 @@ class NetworkRetryStrategy {
     return errorType != RetryErrorType.permanent;
   }
 
-  static RetryErrorType classifyError(Exception error) {
+  /// HTTP status codes that mean the session itself is rejected.
+  /// These must never be retried blindly: the session manager
+  /// refreshes the token instead, and a confirmed invalid token ends
+  /// the session with a visible error, never a silent logout.
+  static bool isAuthErrorStatus(int status) => status == 401 || status == 403;
+
+  /// Classifies an HTTP status code the same way [classifyError]
+  /// classifies exceptions, for callers that only have a status.
+  static RetryErrorType classifyHttpStatus(int status) {
+    if (isAuthErrorStatus(status)) {
+      return RetryErrorType.permanent;
+    }
+    if (status == 429) {
+      return RetryErrorType.rateLimit;
+    }
+    if (status == 500 || status == 502 || status == 503 || status == 504) {
+      return RetryErrorType.transient;
+    }
+    if (status >= 400 && status < 500) {
+      return RetryErrorType.permanent;
+    }
+    return RetryErrorType.transient;
+  }
+
+  static RetryErrorType classifyError(Object error) {
     if (error is PostgrestException) {
       final code = error.code;
 
       if (code == '42804' ||
           code == '42P01' ||
           code == '42703' ||
-          code == '42P07') {
+          code == '42P07' ||
+          code == '23505') {
         return RetryErrorType.permanent;
       }
 
@@ -110,10 +135,52 @@ class NetworkRetryStrategy {
         return RetryErrorType.rateLimit;
       }
 
+      if (code == '401' || code == '403') {
+        return RetryErrorType.permanent;
+      }
+
+      // A numeric 4xx Postgrest code is a client error, same as the
+      // matching HTTP status: permanent, retrying cannot help. This
+      // was a bug, code 404 used to fall through to transient.
+      final numericCode = int.tryParse(code ?? '');
+      if (numericCode != null &&
+          numericCode >= 400 &&
+          numericCode < 500) {
+        return RetryErrorType.permanent;
+      }
+
       if (code == '503' || code == '500' || code == '502') {
         return RetryErrorType.transient;
       }
 
+      return RetryErrorType.transient;
+    }
+
+    if (error is AuthException) {
+      final code = error.statusCode;
+      if (code == '401' || code == '403') {
+        return RetryErrorType.permanent;
+      }
+      return RetryErrorType.transient;
+    }
+
+    final text = error.toString().toLowerCase();
+    if (text.contains('bad state: cannot add new events after calling close') ||
+        text.contains('cannot add new events after calling close')) {
+      // A closed stream is a lifecycle bug, not a network failure.
+      // Never retry it, the emitter fix guards it instead.
+      return RetryErrorType.permanent;
+    }
+
+    if (text.contains('socketexception') ||
+        text.contains('timeoutexception') ||
+        text.contains('handshakeexception') ||
+        text.contains('failed host lookup') ||
+        text.contains('certificate') ||
+        text.contains('ssl') ||
+        text.contains('connection refused') ||
+        text.contains('connection reset') ||
+        text.contains('connection timed out')) {
       return RetryErrorType.transient;
     }
 
@@ -182,7 +249,7 @@ class NetworkRetryStrategy {
   }
 
   static String getUserFriendlyMessage({
-    required Exception error,
+    required Object error,
     required int attemptCount,
     required NetworkQuality quality,
   }) {

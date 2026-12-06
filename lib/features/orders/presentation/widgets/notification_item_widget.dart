@@ -4,9 +4,9 @@ import '../../../../shared/constants/ui_constants.dart';
 import '../../../orders/data/db/app_database.dart';
 
 class NotificationItemWidget extends StatelessWidget {
-
   const NotificationItemWidget({
-    required this.log, super.key,
+    required this.log,
+    super.key,
     this.order,
     this.onTap,
   });
@@ -110,14 +110,7 @@ class NotificationItemWidget extends StatelessWidget {
       color = theme.colorScheme.onSurface.withOpacity(0.5);
     }
 
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        shape: BoxShape.circle,
-      ),
-      child: Icon(icon, size: 24, color: color),
-    );
+    return Icon(icon, size: 28, color: color);
   }
 
   Widget _buildStatusBadge(BuildContext context, NotificationLog log) {

@@ -48,18 +48,11 @@ class CustomerInfoSection extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(UIConstants.spacingSm),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(UIConstants.radius),
-                  ),
-                  child: Icon(
+                Icon(
                     Icons.person_outline,
-                    size: UIConstants.iconSizeSm,
+                    size: 28,
                     color: Theme.of(context).colorScheme.primary,
                   ),
-                ),
                 const SizedBox(width: UIConstants.spacingMd),
                 Text(
                   'Customer Information',

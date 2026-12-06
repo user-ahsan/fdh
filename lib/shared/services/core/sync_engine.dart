@@ -7,9 +7,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
+import '../../models/network_operation.dart';
+import '../../models/sync_log.dart' as sync_log_models;
 import '../media/image_attachment_service.dart';
 import '../network/network_operation_queue_service.dart';
-import '../../models/network_operation.dart';
+import '../validation/input_validation_service.dart';
 import 'error_handling_service.dart';
 import 'performance_logger.dart';
 import 'sync_conflict.dart';
@@ -73,6 +75,37 @@ class SyncEngine {
         type: ErrorType.sync,
         context: 'SyncEngine:$status',
         metadata: metadata,
+      );
+    }
+  }
+
+  /// Records a resolved conflict in the sync log so every conflict
+  /// decision is auditable. Never throws: logging must not break a
+  /// sync cycle.
+  Future<void> _recordConflict(ResolvedConflict resolved) async {
+    try {
+      final log = sync_log_models.SyncLog.conflict(
+        orderId: resolved.orderId,
+        resolutionStatus: resolved.logStatus,
+        description: resolved.description,
+      );
+      await _ordersDao.insertSyncLog(
+        SyncLogsCompanion(
+          id: Value(InputValidationService.generateSafeId()),
+          orderId: Value(log.orderId),
+          status: Value(log.status),
+          errorMessage: Value(log.errorMessage),
+          attemptCount: const Value(0),
+          createdAt: Value(log.createdAt),
+          lastAttemptAt: Value(log.lastAttemptAt),
+        ),
+      );
+    } catch (e) {
+      ErrorHandlingService.handleError(
+        'Failed to record sync conflict: $e',
+        exception: e,
+        type: ErrorType.sync,
+        context: 'SyncEngine._recordConflict',
       );
     }
   }
@@ -415,18 +448,44 @@ class SyncEngine {
             metadata: {'remoteId': remoteId, 'validationFailed': true},
           );
         }
-      } else if (_conflict.prefersRemote(remoteUpdatedAt, local.updatedAt)) {
-        // Validate remote data before updating
-        if (await _validateRemoteOrderData(r)) {
-          ordersToUpdate.add(companion);
-        } else {
-          await _log(
-            status: 'remote_data_invalid',
-            message: 'Skipping update due to invalid remote data',
-            orderId: localId,
-            metadata: {'remoteId': remoteId, 'validationFailed': true},
-          );
+      } else {
+        // Both sides changed the same order: resolve the conflict
+        // and record the decision in the sync log so it is auditable.
+        // Server wins for deletions, last write wins for edits, and
+        // an exact timestamp tie goes to the server.
+        final remoteDeleted = r['deleted'] as bool? ?? false;
+        final resolved = remoteDeleted
+            ? _conflict.resolveDelete(
+                orderId: localId,
+                localUpdatedAt: local.updatedAt,
+                remoteUpdatedAt: remoteUpdatedAt,
+              )
+            : _conflict.resolveEdit(
+                orderId: localId,
+                localUpdatedAt: local.updatedAt,
+                remoteUpdatedAt: remoteUpdatedAt,
+              );
+        if (remoteUpdatedAt != local.updatedAt || remoteDeleted) {
+          await _recordConflict(resolved);
         }
+        if (resolved.resolution != ConflictResolution.localWins) {
+          // Server wins, including for deletions: the remote
+          // companion carries deleted=true, so applying it marks the
+          // local copy deleted while preserving the row. The local
+          // row is never hard deleted by a sync conflict.
+          if (await _validateRemoteOrderData(r)) {
+            ordersToUpdate.add(companion);
+          } else {
+            await _log(
+              status: 'remote_data_invalid',
+              message: 'Skipping update due to invalid remote data',
+              orderId: localId,
+              metadata: {'remoteId': remoteId, 'validationFailed': true},
+            );
+          }
+        }
+        // Local wins: the local copy is newer, the push phase below
+        // uploads it to the server.
       }
 
       appliedCount++;

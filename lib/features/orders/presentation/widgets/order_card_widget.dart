@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../../shared/constants/app_theme.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../../shared/constants/ui_constants.dart';
 import '../../../../shared/models/order_detail.dart';
@@ -59,7 +60,7 @@ class OrderCardWidget extends ConsumerWidget {
       background: Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.green,
+          color: FdhColors.success,
           borderRadius: UIConstants.cardBorderRadius,
         ),
         alignment: Alignment.centerLeft,
@@ -83,7 +84,7 @@ class OrderCardWidget extends ConsumerWidget {
       secondaryBackground: Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.blue,
+          color: FdhColors.primary,
           borderRadius: UIConstants.cardBorderRadius,
         ),
         alignment: Alignment.centerRight,
@@ -188,7 +189,7 @@ class OrderCardWidget extends ConsumerWidget {
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(true),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
+                backgroundColor: FdhColors.success,
                 foregroundColor: Colors.white,
               ),
               child: const Text('Complete'),
@@ -205,7 +206,7 @@ class OrderCardWidget extends ConsumerWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Order ${order.orderNumber} marked as complete'),
-              backgroundColor: Colors.green,
+              backgroundColor: FdhColors.success,
             ),
           );
         }
@@ -214,7 +215,7 @@ class OrderCardWidget extends ConsumerWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Error marking order complete: $e'),
-              backgroundColor: Colors.red,
+              backgroundColor: FdhColors.error,
             ),
           );
         }
@@ -244,15 +245,15 @@ class OrderCardWidget extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.orange,
+              color: FdhColors.warning,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.orange.shade700),
+              border: Border.all(color: FdhColors.warning),
             ),
             child: Text(
               isActive ? 'Active' : 'Completed',
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -262,7 +263,7 @@ class OrderCardWidget extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: isOverdue ? UIConstants.statusOverdue : Colors.blue,
+              color: isOverdue ? UIConstants.statusOverdue : FdhColors.primary,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: isOverdue
@@ -283,9 +284,9 @@ class OrderCardWidget extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.green,
+              color: FdhColors.success,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.green.shade700),
+              border: Border.all(color: FdhColors.success),
             ),
             child: const Text(
               'Completed',
@@ -322,14 +323,14 @@ class OrderCardWidget extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: Colors.blue,
+              color: FdhColors.primary,
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Text(
               'NEW',
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -457,7 +458,7 @@ class OrderCardWidget extends ConsumerWidget {
           context,
           'Advance',
           order.paid,
-          Colors.green,
+          FdhColors.success,
           Icons.check_circle,
         ),
         Divider(
@@ -469,7 +470,7 @@ class OrderCardWidget extends ConsumerWidget {
           context,
           'Balance',
           order.remaining,
-          order.remaining > 0 ? Colors.red : Colors.green,
+          order.remaining > 0 ? FdhColors.error : FdhColors.success,
           Icons.warning_amber_rounded,
         ),
         const SizedBox(height: 10),
@@ -477,7 +478,7 @@ class OrderCardWidget extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: paymentPercentage == 100
-                ? Colors.green.withOpacity(0.1)
+                ? FdhColors.success.withOpacity(0.1)
                 : Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.5),
             borderRadius: BorderRadius.circular(12),
           ),
@@ -490,7 +491,7 @@ class OrderCardWidget extends ConsumerWidget {
                     : Icons.info_outline,
                 size: 14,
                 color: paymentPercentage == 100
-                    ? Colors.green
+                    ? FdhColors.success
                     : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: 6),
@@ -500,7 +501,7 @@ class OrderCardWidget extends ConsumerWidget {
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: paymentPercentage == 100
-                      ? Colors.green
+                      ? FdhColors.success
                       : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -591,7 +592,7 @@ class OrderCardWidget extends ConsumerWidget {
             icon: const Icon(Icons.description, size: 18),
             label: const Text('Job Sheet'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blueGrey.shade600,
+              backgroundColor: FdhColors.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
               elevation: 0,
@@ -609,7 +610,7 @@ class OrderCardWidget extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Cannot make phone calls on this device'),
-            backgroundColor: Colors.red,
+            backgroundColor: FdhColors.error,
           ),
         );
       }
@@ -618,7 +619,7 @@ class OrderCardWidget extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error making call: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: FdhColors.error,
           ),
         );
       }
@@ -634,7 +635,7 @@ class OrderCardWidget extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error opening WhatsApp: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: FdhColors.error,
           ),
         );
       }
@@ -718,7 +719,7 @@ class OrderCardWidget extends ConsumerWidget {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Job sheet sent to printer'),
-                  backgroundColor: Colors.green,
+                  backgroundColor: FdhColors.success,
                 ),
               );
             }
@@ -746,7 +747,7 @@ class OrderCardWidget extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error loading order details: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: FdhColors.error,
           ),
         );
       }

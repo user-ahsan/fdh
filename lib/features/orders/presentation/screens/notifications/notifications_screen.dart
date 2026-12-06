@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../../../shared/constants/app_theme.dart';
 import '../../../../../shared/constants/ui_constants.dart';
 import '../../../../../shared/models/order.dart' as models;
 import '../../../../../shared/services/notifications/notification_providers.dart';
@@ -155,7 +156,7 @@ class NotificationsScreen extends ConsumerWidget {
       ),
     );
 
-    if (confirmed ?? false && context.mounted) {
+    if ((confirmed ?? false) && context.mounted) {
       for (final notification in pastNotifications) {
         await dao.deleteLog(notification.log.id);
       }
@@ -308,7 +309,7 @@ class _PastRemindersSection extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              Icon(Icons.history, size: 20, color: Colors.grey[600]),
+              Icon(Icons.history, size: 28, color: FdhColors.muted),
               const SizedBox(width: UIConstants.spacingSm),
               Text(
                 'Past Reminders',
@@ -322,7 +323,7 @@ class _PastRemindersSection extends ConsumerWidget {
                 const Spacer(),
                 TextButton.icon(
                   onPressed: onClearAll,
-                  icon: const Icon(Icons.clear_all, size: 18),
+                  icon: const Icon(Icons.clear_all, size: 28),
                   label: const Text('Clear All'),
                   style: TextButton.styleFrom(
                     foregroundColor: theme.colorScheme.error,
@@ -382,7 +383,7 @@ class _ScheduledRemindersSection extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(Icons.schedule, size: 20, color: Colors.grey[600]),
+              Icon(Icons.schedule, size: 28, color: FdhColors.muted),
               const SizedBox(width: UIConstants.spacingSm),
               Text(
                 'Scheduled Reminders',

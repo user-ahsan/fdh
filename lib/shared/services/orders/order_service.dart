@@ -25,7 +25,7 @@ class OrderService {
   final OrderNumberingService _orderNumberingService;
   final NotificationLogsDao? _notificationLogsDao;
 
-  /// Fire-and-forget sync trigger — does not block the calling method.
+  /// Fire-and-forget sync trigger, does not block the calling method.
   void _triggerBackgroundSync() {
     Future.microtask(
       _syncService.syncPendingOrdersWithResult,
@@ -501,7 +501,7 @@ class OrderService {
       // Perform complete deletion (removes all data)
       await _ordersDao.deleteOrder(orderId);
 
-      // Skip sync — the record no longer exists locally
+      // Skip sync, the record no longer exists locally
 
       DetailedLogger.success('Order permanently deleted: $orderId');
       DetailedLogger.methodExit(

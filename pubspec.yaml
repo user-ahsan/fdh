@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.1.14+16
+version: 1.1.15+17
 
 environment:
   sdk: ^3.8.1
@@ -86,6 +86,9 @@ dependencies:
   # URL launching for call/message
   url_launcher: ^6.2.5
 
+  # Contacts, for the Add to Contacts button on the order screen
+  flutter_contacts: ^1.1.9
+
   # Date and time
   intl: ^0.20.2
 
@@ -95,6 +98,7 @@ dependencies:
 
   # Charts and visualizations
   fl_chart: ^0.70.1
+  home_widget: ^0.10.0
 
 dev_dependencies:
   sentry_dart_plugin: ^3.2.0
@@ -124,6 +128,14 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/fonts/NotoNastaliqUrdu.ttf
+
+  fonts:
+    - family: NotoNastaliqUrdu
+      fonts:
+        - asset: assets/fonts/NotoNastaliqUrdu.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

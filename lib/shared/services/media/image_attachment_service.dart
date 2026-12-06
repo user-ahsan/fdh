@@ -13,9 +13,9 @@ import 'package:uuid/uuid.dart';
 import '../../../features/orders/data/db/app_database.dart';
 import '../../../features/orders/data/db/orders_dao.dart';
 import '../core/error_handling_service.dart';
+import 'image_limits.dart';
 
 class ImageAttachmentService {
-
   ImageAttachmentService(this._ordersDao);
   final OrdersDao _ordersDao;
   final ImagePicker _imagePicker = ImagePicker();
@@ -25,9 +25,6 @@ class ImageAttachmentService {
 
   // Storage bucket name for attachments (use existing Supabase bucket)
   static const String _storageBucketName = 'attachments';
-
-  // Maximum file size (10MB)
-  static const int _maxFileSize = 10 * 1024 * 1024;
 
   // Thumbnail dimensions
   static const int _thumbnailWidth = 300;
@@ -682,12 +679,14 @@ class ImageAttachmentService {
   }
 
   // Get temporary attachments (stored in memory or temp storage)
-  Future<List<Attachment>> _getTemporaryAttachments(String tempOrderId) async => List<Attachment>.unmodifiable(
-      _temporaryStore[tempOrderId] ?? const <Attachment>[],
-    );
+  Future<List<Attachment>> _getTemporaryAttachments(String tempOrderId) async =>
+      List<Attachment>.unmodifiable(
+        _temporaryStore[tempOrderId] ?? const <Attachment>[],
+      );
 
   // Public method to get temporary attachments
-  Future<List<Attachment>> getTemporaryAttachments(String tempOrderId) async => _getTemporaryAttachments(tempOrderId);
+  Future<List<Attachment>> getTemporaryAttachments(String tempOrderId) async =>
+      _getTemporaryAttachments(tempOrderId);
 
   // Push updated attachments JSON to server for an order
   Future<void> _pushUpdatedAttachmentsJson(String localOrderId) async {
@@ -779,14 +778,11 @@ class ImageAttachmentService {
     }
 
     final fileSize = await file.length();
-    if (fileSize > _maxFileSize) {
-      throw const ImageAttachmentException(
-        'Image file is too large. Maximum size is ${_maxFileSize ~/ (1024 * 1024)}MB',
-      );
-    }
 
-    if (fileSize == 0) {
-      throw const ImageAttachmentException('Image file is empty');
+    // Format and size limits, with a user visible error for each.
+    final limitError = ImageLimits.validateFile(file, fileSize);
+    if (limitError != null) {
+      throw ImageAttachmentException(limitError);
     }
 
     // Try to decode the image to validate it's a valid image
@@ -1049,7 +1045,6 @@ class ImageAttachmentService {
 
 // Custom exception class for image attachment errors
 class ImageAttachmentException implements Exception {
-
   const ImageAttachmentException(this.message, [this.code]);
   final String message;
   final String? code;
@@ -1091,7 +1086,9 @@ Future<String> _generateThumbnailIsolate(Map<String, String> args) async {
   final bytes = await File(imagePath).readAsBytes();
   final decoded = img.decodeImage(bytes);
   if (decoded == null) {
-    throw const ImageAttachmentException('Failed to decode image for thumbnail');
+    throw const ImageAttachmentException(
+      'Failed to decode image for thumbnail',
+    );
   }
   final thumb = img.copyResize(
     decoded,

@@ -12,6 +12,7 @@ import '../../features/printing/domain/printers/printer_interface.dart';
 import '../../features/sync/data/background_sync_service.dart';
 import '../../features/sync/data/sync_service.dart';
 import '../../features/sync/data/sync_status_service.dart';
+import '../constants/app_theme.dart';
 import '../models/garment_type.dart';
 import '../models/order.dart' as models;
 // Removed: PrioritySyncService and NetworkCostManager providers (unused dead infrastructure)
@@ -206,7 +207,7 @@ final lastBackgroundSyncProvider = FutureProvider<DateTime?>((ref) async => Back
 
 final syncNeededProvider = FutureProvider<bool>((ref) async => BackgroundSyncService.isSyncNeeded());
 
-// Connectivity providers — reactive via stream
+// Connectivity providers , reactive via stream
 final connectivityStatusProvider = StreamProvider<bool>((ref) {
   // Seed with the current value, then listen for changes
   return ConnectivityService.connectionStream;
@@ -554,56 +555,13 @@ final timeTickerProvider = StreamProvider<DateTime>((ref) async* {
 
 final darkThemeProvider = Provider<ThemeData>((ref) => _darkTheme);
 
-// Light theme
-final _lightTheme = ThemeData(
-  useMaterial3: true,
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: const Color(0xFF1976D2), // Blue
-  ),
-  appBarTheme: const AppBarTheme(centerTitle: true, elevation: 2),
-  cardTheme: CardThemeData(
-    elevation: 2,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-  ),
-  elevatedButtonTheme: ElevatedButtonThemeData(
-    style: ElevatedButton.styleFrom(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-    ),
-  ),
-  inputDecorationTheme: InputDecorationTheme(
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(width: 2),
-    ),
-  ),
-);
+// Light and dark themes come from the one visual system in
+// lib/shared/constants/app_theme.dart: one background, one header
+// treatment, one card colour, one inner container colour, and one
+// font scale. Nothing here defines its own colours any more.
+final _lightTheme = FdhTheme.light;
 
-// Dark theme
-final _darkTheme = ThemeData(
-  useMaterial3: true,
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: const Color(0xFF1976D2), // Blue
-    brightness: Brightness.dark,
-  ),
-  appBarTheme: const AppBarTheme(centerTitle: true, elevation: 2),
-  cardTheme: CardThemeData(
-    elevation: 2,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-  ),
-  elevatedButtonTheme: ElevatedButtonThemeData(
-    style: ElevatedButton.styleFrom(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-    ),
-  ),
-  inputDecorationTheme: InputDecorationTheme(
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(width: 2),
-    ),
-  ),
-);
+final _darkTheme = FdhTheme.dark;
 
 // PDF Printer Provider
 final pdfPrinterProvider = Provider<PrinterInterface>((ref) => PdfPrinter());
@@ -623,7 +581,7 @@ final realtimeSyncServiceProvider = Provider<RealtimeSyncService>((ref) {
 final syncCoordinatorProvider = Provider<SyncCoordinator>((ref) => SyncCoordinator());
 
 // Removed: adaptiveSyncServiceProvider, prioritySyncServiceProvider, networkCostManagerProvider, syncErrorRecoveryProvider
-// These were dead infrastructure — providers declared but never used by any code.
+// These were dead infrastructure , providers declared but never used by any code.
 // If adaptive or priority sync is needed in the future, re-add and wire into the sync pipeline.
 
 // Database integrity service provider (used in main.dart for daily integrity checks)

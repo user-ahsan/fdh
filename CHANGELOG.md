@@ -5,6 +5,58 @@ All notable changes to the FDH Order Management System will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.15] - 2026-12-06
+
+### UI overhaul (branch fix/fdh-ui-hci)
+- One shared order screen: create, edit, and view all render from
+  `SharedOrderScreen` with a mode, so the three can never drift apart.
+  `CreateOrderScreen` is a thin forwarder. View mode is the same layout
+  read-only with an Edit button in place of save.
+- One visual system in `lib/shared/constants/app_theme.dart`: one
+  background, one header treatment, one card colour, one inner container
+  colour, consistent heading and body colours, one font scale, calm low
+  saturation blue/green palette with one accent, no rainbow charts.
+  Visual audit in `docs/UI_VISUAL_AUDIT.md`. No element added, removed,
+  or reordered, except where the user explicitly ordered it.
+- Reminder pills (1d, 5d, 7d) are now small outlined square chips with a
+  bell mark, visually different from the large filled delivery date
+  pills. Reminder days, time, and enable are configurable per account
+  in Settings and on the order screen.
+- WhatsApp: proper drawn WhatsApp glyph (no emoji, no chat bubble),
+  extensive default welcome/update/question messages, staged flow with
+  four stages (initial, Welcome Message, Send Update, Ask a Question),
+  Send Welcome Message button right of the name, menu on icon tap and
+  on long press, sent detection by user confirmation after returning
+  to the app, stage persisted per order.
+- Add to Contacts in Order Details: opens the contacts app with the
+  customer name and Shop as surname, visible error when unavailable.
+  Adds the `flutter_contacts` dependency.
+- Push notifications fixed: timezone init and permissions are now
+  awaited before scheduling, exact alarm scheduling falls back to
+  inexact mode instead of silently failing, one reminder is scheduled
+  per chosen day, plus a diagnosis and a test notification in Settings.
+  WorkManager is not used for notifications and was not the cause.
+- Measurement diagrams: suit SVG highlights the part each field
+  measures while entering measurements.
+- English/Urdu switch with full strings for measurements, dashboard,
+  create order, settings, and errors. Noto Nastaliq Urdu bundled as a
+  font. Text is a bit larger everywhere, placeholders lighter (0.45).
+- Notes capped at 500 characters with a visible counter and message,
+  never silently dropped. Image limits (10 MB, JPG/PNG/WebP) enforced
+  with user visible errors.
+- Pull to refresh now shows a top centre pill, no bottom sheet.
+- Icon containers removed across owned screens and widgets, icons
+  enlarged to 28pt.
+- Fixed a pre-existing compile error: `_buildPerformanceMetrics` was
+  defined in `_OrderStatisticsWidget` but called from
+  `AnalyticsDashboardScreen`. It now lives in the dashboard screen.
+- App logo no longer uses `dart:io` files on web, cloud logos load
+  over the network, local paths fall back to the default logo. Web
+  build still fails on the pre-existing drift `dart:ffi` issue.
+- Blocked: removing the custom order number field from Create Order
+  is blocked under section 14 until the user confirms which
+  instruction wins. The field is kept exactly as it is.
+
 ## [1.1.14] - 2026-02-28
 
 ### 🚀 Major Codebase Optimization & Stability Update

@@ -18,8 +18,11 @@ import '../../../../../shared/widgets/image_attachment_widget.dart';
 import '../../../../printing/domain/printers/job_sheet_printer.dart';
 import '../../../../printing/domain/printers/pdf_printer.dart';
 import '../../../../printing/presentation/editable_print_preview_screen.dart';
-import '../../../data/db/app_database.dart';
-import 'create_order_screen.dart';
+import '../../widgets/whatsapp_stage_button.dart';
+import '../../../../../shared/services/core/app_language.dart';
+import '../../../../../shared/widgets/add_to_contacts_button.dart';
+import '../../../../../shared/widgets/whatsapp_icon.dart';
+import 'shared_order_screen.dart';
 
 class OrderDetailScreen extends HookConsumerWidget {
 
@@ -30,6 +33,13 @@ class OrderDetailScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final order = ref.watch(orderByIdProvider(orderId));
     final isLoading = useState(false);
+    final whatsappStore = useState<WhatsAppStageStore?>(null);
+    useEffect(() {
+      WhatsAppStageStore.load().then((store) {
+        whatsappStore.value = store;
+      });
+      return null;
+    }, []);
 
     return Scaffold(
       appBar: AppBar(
@@ -97,7 +107,7 @@ class OrderDetailScreen extends HookConsumerWidget {
       ),
       body: order.when(
         data: (orderData) => orderData != null
-            ? _buildOrderDetails(context, ref, orderData, isLoading)
+            ? _buildOrderDetails(context, ref, orderData, isLoading, whatsappStore.value)
             : const Center(child: Text('Order not found')),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(
@@ -124,6 +134,7 @@ class OrderDetailScreen extends HookConsumerWidget {
     WidgetRef ref,
     models.Order order,
     ValueNotifier<bool> isLoading,
+    WhatsAppStageStore? whatsappStore,
   ) {
     final measurements =
         order.measurements != null && order.measurements!.isNotEmpty
@@ -140,7 +151,7 @@ class OrderDetailScreen extends HookConsumerWidget {
           _buildOrderHeader(context, order),
           const SizedBox(height: 16),
 
-          _buildCustomerInfo(context, order),
+          _buildCustomerInfo(context, order, whatsappStore),
           const SizedBox(height: 16),
 
           _buildDeliveryDateSection(context, order),
@@ -227,7 +238,11 @@ class OrderDetailScreen extends HookConsumerWidget {
       ),
     );
 
-  Widget _buildCustomerInfo(BuildContext context, models.Order order) => Card(
+  Widget _buildCustomerInfo(
+    BuildContext context,
+    models.Order order,
+    WhatsAppStageStore? whatsappStore,
+  ) => Card(
       elevation: UIConstants.elevationSm,
       shape: RoundedRectangleBorder(borderRadius: UIConstants.cardBorderRadius),
       child: Padding(
@@ -237,17 +252,10 @@ class OrderDetailScreen extends HookConsumerWidget {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(UIConstants.spacingSm),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(UIConstants.radius),
-                  ),
-                  child: Icon(
-                    Icons.person,
-                    size: UIConstants.iconSizeSm,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                Icon(
+                  Icons.person,
+                  size: 28,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: UIConstants.spacingMd),
                 Text(
@@ -263,11 +271,44 @@ class OrderDetailScreen extends HookConsumerWidget {
             const SizedBox(height: UIConstants.spacing),
             _buildReadOnlyField(context, 'Name', order.customerName),
             const SizedBox(height: 16),
-            _buildPhoneFieldWithActions(context, order.phone),
+            _buildPhoneFieldWithActions(context, order),
+            if (whatsappStore != null) ...[
+              const SizedBox(height: 16),
+              _buildCustomerActions(context, order, whatsappStore),
+            ],
           ],
         ),
       ),
     );
+
+  /// Ordered additions, appended after the existing customer fields
+  /// without moving any of them: the staged WhatsApp button to the
+  /// right of the name area, and the Add to Contacts button.
+  Widget _buildCustomerActions(
+    BuildContext context,
+    models.Order order,
+    WhatsAppStageStore store,
+  ) => Wrap(
+    spacing: 12,
+    runSpacing: 12,
+    children: [
+      WhatsAppStageButton(
+        orderId: order.id,
+        customerName: order.customerName,
+        phone: order.phone,
+        orderNumber: order.orderNumber.toString(),
+        deliveryDate:
+            '${order.deliveryDate.day}/${order.deliveryDate.month}/${order.deliveryDate.year}',
+        shopName: SettingsService.businessName,
+        store: store,
+        language: LanguageService.instance.language,
+      ),
+      AddToContactsButton(
+        customerName: order.customerName,
+        phone: order.phone,
+      ),
+    ],
+  );
 
   Widget _buildReadOnlyField(BuildContext context, String label, String value) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,7 +329,8 @@ class OrderDetailScreen extends HookConsumerWidget {
       ],
     );
 
-  Widget _buildPhoneFieldWithActions(BuildContext context, String phone) {
+  Widget _buildPhoneFieldWithActions(BuildContext context, models.Order order) {
+    final phone = order.phone;
     final formattedPhone = ValidationService.formatPhoneNumberForDisplay(phone);
 
     return Column(
@@ -318,29 +360,22 @@ class OrderDetailScreen extends HookConsumerWidget {
             InkWell(
               onTap: () => _handleCall(context, formattedPhone),
               borderRadius: BorderRadius.circular(8),
-              child: Container(
+              child: Padding(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
+                child: Icon(
+                  Icons.phone,
+                  size: 28,
                   color: Theme.of(context).colorScheme.primary,
-                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.phone, size: 20, color: Colors.white),
               ),
             ),
             const SizedBox(width: 8),
             InkWell(
-              onTap: () => _handleWhatsApp(context, phone),
+              onTap: () => _showWhatsAppMenu(context, order),
               borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF25D366),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  '💬',
-                  style: TextStyle(fontSize: 20, color: Colors.white),
-                ),
+              child: const Padding(
+                padding: EdgeInsets.all(10),
+                child: WhatsAppIcon(size: 28),
               ),
             ),
           ],
@@ -376,32 +411,55 @@ class OrderDetailScreen extends HookConsumerWidget {
     }
   }
 
-  Future<void> _handleWhatsApp(BuildContext context, String phone) async {
-    final phoneNumber = phone.replaceAll(RegExp(r'\D'), '');
-
-    final whatsappUri = Uri.parse('whatsapp://send?phone=$phoneNumber');
-    final whatsappBusinessUri = Uri.parse(
-      'whatsapp://send?phone=$phoneNumber&type=phone_number&app_absent=0',
+  /// Tapping the WhatsApp icon shows a menu, it never goes straight to
+  /// WhatsApp. The menu offers the welcome message, an update, and a
+  /// question, and only the chosen one launches WhatsApp.
+  Future<void> _showWhatsAppMenu(
+    BuildContext context,
+    models.Order order,
+  ) async {
+    final language = LanguageService.instance.language;
+    final shopName = SettingsService.businessName;
+    final deliveryDate =
+        '${order.deliveryDate.day}/${order.deliveryDate.month}/${order.deliveryDate.year}';
+    final choice = await showMenu<WhatsAppStage>(
+      context: context,
+      position: const RelativeRect.fromLTRB(100, 100, 0, 0),
+      items: [
+        PopupMenuItem(
+          value: WhatsAppStage.initial,
+          child: Text(
+            AppStrings.text('send_welcome_message', language),
+          ),
+        ),
+        PopupMenuItem(
+          value: WhatsAppStage.welcome,
+          child: Text(AppStrings.text('send_update', language)),
+        ),
+        PopupMenuItem(
+          value: WhatsAppStage.update,
+          child: Text(AppStrings.text('ask_a_question', language)),
+        ),
+      ],
     );
-    final webWhatsappUri = Uri.parse('https://wa.me/$phoneNumber');
-
+    if (choice == null || !context.mounted) return;
+    final message = WhatsAppMessages.forStage(
+      choice,
+      shopName: shopName,
+      customerName: order.customerName,
+      orderNumber: order.orderNumber.toString(),
+      deliveryDate: deliveryDate,
+    );
     try {
-      if (await canLaunchUrl(whatsappUri)) {
-        await launchUrl(whatsappUri, mode: LaunchMode.externalApplication);
-        return;
-      }
-
-      if (await canLaunchUrl(whatsappBusinessUri)) {
-        await launchUrl(
-          whatsappBusinessUri,
-          mode: LaunchMode.externalApplication,
+      final launched = await launchWhatsAppWithMessage(order.phone, message);
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppStrings.text('whatsapp_not_installed', language),
+            ),
+          ),
         );
-        return;
-      }
-
-      // If WhatsApp is not installed, automatically use web version
-      if (context.mounted) {
-        await launchUrl(webWhatsappUri);
       }
     } catch (e) {
       if (context.mounted) {
@@ -432,18 +490,11 @@ class OrderDetailScreen extends HookConsumerWidget {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(UIConstants.spacingSm),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(UIConstants.radius),
-                  ),
-                  child: Icon(
+                Icon(
                     Icons.event_available,
-                    size: UIConstants.iconSizeSm,
+                    size: 28,
                     color: Theme.of(context).colorScheme.primary,
                   ),
-                ),
                 const SizedBox(width: UIConstants.spacingMd),
                 Text(
                   'Delivery Date',
@@ -597,18 +648,11 @@ class OrderDetailScreen extends HookConsumerWidget {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(UIConstants.spacingSm),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(UIConstants.radius),
-                  ),
-                  child: Icon(
+                Icon(
                     Icons.note_outlined,
-                    size: UIConstants.iconSizeSm,
+                    size: 28,
                     color: Theme.of(context).colorScheme.primary,
                   ),
-                ),
                 const SizedBox(width: UIConstants.spacingMd),
                 Text(
                   'Notes',
@@ -642,18 +686,11 @@ class OrderDetailScreen extends HookConsumerWidget {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(UIConstants.spacingSm),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(UIConstants.radius),
-                  ),
-                  child: Icon(
+                Icon(
                     Icons.payments_outlined,
-                    size: UIConstants.iconSizeSm,
+                    size: 28,
                     color: Theme.of(context).colorScheme.primary,
                   ),
-                ),
                 const SizedBox(width: UIConstants.spacingMd),
                 Text(
                   'Payment Information',
@@ -873,17 +910,10 @@ class OrderDetailScreen extends HookConsumerWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(UIConstants.spacingSm),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(UIConstants.radius),
-                    ),
-                    child: Icon(
-                      Icons.attach_file,
-                      size: UIConstants.iconSizeSm,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                  Icon(
+                    Icons.attach_file,
+                    size: 28,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(width: UIConstants.spacingMd),
                   Expanded(
@@ -958,17 +988,10 @@ class OrderDetailScreen extends HookConsumerWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(UIConstants.spacingSm),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(UIConstants.radius),
-                    ),
-                    child: Icon(
-                      Icons.checkroom,
-                      size: UIConstants.iconSizeSm,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                  Icon(
+                    Icons.checkroom,
+                    size: 28,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(width: UIConstants.spacingMd),
                   Text(
@@ -1111,17 +1134,10 @@ class OrderDetailScreen extends HookConsumerWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(UIConstants.spacingSm),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(UIConstants.radius),
-                    ),
-                    child: Icon(
-                      Icons.straighten,
-                      size: UIConstants.iconSizeSm,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                  Icon(
+                    Icons.straighten,
+                    size: 28,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(width: UIConstants.spacingMd),
                   Text(
@@ -1365,7 +1381,10 @@ class OrderDetailScreen extends HookConsumerWidget {
   void _editOrder(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => CreateOrderScreen(orderId: orderId),
+        builder: (context) => SharedOrderScreen(
+          orderId: orderId,
+          mode: OrderScreenMode.edit,
+        ),
       ),
     );
   }
@@ -1780,18 +1799,11 @@ class OrderDetailScreen extends HookConsumerWidget {
           padding: UIConstants.padding,
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(UIConstants.spacingSm),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(UIConstants.radius),
-                ),
-                child: Icon(
-                  Icons.notifications_outlined,
-                  size: UIConstants.iconSizeSm,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
+              Icon(
+                    Icons.notifications_outlined,
+                    size: 28,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
               const SizedBox(width: UIConstants.spacingMd),
               Expanded(
                 child: Column(

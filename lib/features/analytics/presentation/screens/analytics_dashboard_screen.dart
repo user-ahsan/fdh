@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../shared/constants/ui_constants.dart';
+import '../../../../shared/constants/app_theme.dart';
 import '../../../../shared/models/analytics_data.dart';
 import '../../../../shared/services/core/performance_logger.dart';
 import '../../providers/analytics_providers.dart';
@@ -125,7 +126,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                     const Icon(
                       Icons.error_outline,
                       size: 64,
-                      color: Colors.red,
+                      color: FdhColors.error,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -247,7 +248,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                 title: 'Total',
                 value: currencyFormat.format(analytics.totalRevenue),
                 icon: Icons.attach_money,
-                color: Colors.blue,
+                color: FdhColors.primary,
               ),
             ),
             const SizedBox(width: UIConstants.spacingSm),
@@ -257,7 +258,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                 title: 'Total Advance',
                 value: currencyFormat.format(analytics.totalPaid),
                 icon: Icons.payment,
-                color: Colors.green,
+                color: FdhColors.success,
               ),
             ),
           ],
@@ -271,7 +272,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                 title: 'Total Balance',
                 value: currencyFormat.format(analytics.totalRemaining),
                 icon: Icons.pending_actions,
-                color: Colors.orange,
+                color: FdhColors.warning,
               ),
             ),
             const SizedBox(width: UIConstants.spacingSm),
@@ -281,7 +282,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                 title: 'Avg Order',
                 value: currencyFormat.format(analytics.averageOrderValue),
                 icon: Icons.analytics,
-                color: Colors.purple,
+                color: FdhColors.chartShades[1],
               ),
             ),
           ],
@@ -336,7 +337,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                 title: 'Total Orders',
                 value: analytics.totalOrders.toString(),
                 icon: Icons.shopping_bag,
-                color: Colors.indigo,
+                color: FdhColors.chartShades[2],
               ),
             ),
             const SizedBox(width: UIConstants.spacingSm),
@@ -346,7 +347,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                 title: 'Active',
                 value: analytics.activeOrders.toString(),
                 icon: Icons.pending,
-                color: Colors.amber,
+                color: FdhColors.chartShades[3],
               ),
             ),
           ],
@@ -360,7 +361,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                 title: 'Completed',
                 value: analytics.completedOrders.toString(),
                 icon: Icons.check_circle,
-                color: Colors.teal,
+                color: FdhColors.chartShades[1],
               ),
             ),
             const SizedBox(width: UIConstants.spacingSm),
@@ -370,7 +371,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                 title: 'Overdue',
                 value: analytics.overdueOrders.toString(),
                 icon: Icons.warning,
-                color: Colors.red,
+                color: FdhColors.error,
               ),
             ),
           ],
@@ -399,7 +400,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                       const SizedBox(height: 4),
                       LinearProgressIndicator(
                         value: analytics.completionRate / 100,
-                        backgroundColor: Colors.grey[300],
+                        backgroundColor: FdhColors.innerContainer,
                         minHeight: 8,
                       ),
                     ],
@@ -444,7 +445,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
               title,
               style: Theme.of(
                 context,
-              ).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
+              ).textTheme.bodyMedium?.copyWith(color: FdhColors.muted),
             ),
             const SizedBox(height: 4),
             Text(
@@ -476,7 +477,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
               title,
               style: Theme.of(
                 context,
-              ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+              ).textTheme.bodySmall?.copyWith(color: FdhColors.muted),
             ),
             const SizedBox(height: 4),
             Text(
@@ -526,7 +527,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                             style: Theme.of(context).textTheme.headlineMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.green,
+                                  color: FdhColors.success,
                                 ),
                           ),
                         ],
@@ -550,19 +551,19 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                       context,
                       'Fully Paid',
                       analytics.fullyPaidOrders.toString(),
-                      Colors.green,
+                      FdhColors.success,
                     ),
                     _buildPaymentStat(
                       context,
                       'Partial',
                       analytics.partiallyPaidOrders.toString(),
-                      Colors.orange,
+                      FdhColors.warning,
                     ),
                     _buildPaymentStat(
                       context,
                       'Unpaid',
                       analytics.unpaidOrders.toString(),
-                      Colors.red,
+                      FdhColors.error,
                     ),
                   ],
                 ),
@@ -592,7 +593,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
           label,
           style: Theme.of(
             context,
-          ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+          ).textTheme.bodySmall?.copyWith(color: FdhColors.muted),
         ),
       ],
     );
@@ -660,8 +661,8 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                       Text(
                         'Pending: ${currencyFormat.format(customer.outstandingBalance)}',
                         style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.orange[700],
+                          fontSize: 13,
+                          color: FdhColors.warning,
                         ),
                       ),
                   ],
@@ -712,7 +713,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                 ),
                 subtitle: LinearProgressIndicator(
                   value: percentage / 100,
-                  backgroundColor: Colors.grey[200],
+                  backgroundColor: FdhColors.innerContainer,
                   color: _getStatusColor(status.status),
                 ),
                 trailing: Column(
@@ -728,7 +729,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
                     ),
                     Text(
                       '${percentage.toStringAsFixed(1)}%',
-                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                      style: TextStyle(fontSize: 13, color: FdhColors.muted),
                     ),
                   ],
                 ),
@@ -756,13 +757,13 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'completed':
-        return Colors.green;
+        return FdhColors.success;
       case 'active':
-        return Colors.blue;
+        return FdhColors.primary;
       case 'cancelled':
-        return Colors.red;
+        return FdhColors.error;
       default:
-        return Colors.grey;
+        return FdhColors.muted;
     }
   }
 
@@ -794,7 +795,7 @@ class AnalyticsDashboardScreen extends HookConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to export report: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: FdhColors.error,
           ),
         );
       }
@@ -819,13 +820,13 @@ class _PieChartWidget extends HookWidget {
         centerSpaceRadius: 30,
         sections: [
           PieChartSectionData(
-            color: Colors.green,
+            color: FdhColors.success,
             value: totalPaid,
             title: '',
             radius: 20,
           ),
           PieChartSectionData(
-            color: Colors.orange,
+            color: FdhColors.warning,
             value: totalRemaining,
             title: '',
             radius: 20,

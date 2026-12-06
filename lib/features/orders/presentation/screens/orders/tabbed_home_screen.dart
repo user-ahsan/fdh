@@ -10,6 +10,7 @@ import '../../../../../shared/providers/providers.dart';
 import '../../../../../shared/services/core/settings_service.dart';
 import '../../../../../shared/services/notifications/notification_providers.dart';
 import '../../../../../shared/widgets/app_drawer.dart';
+import '../../../../../shared/widgets/dynamic_island_refresh.dart';
 import '../../../../../shared/widgets/network_operations_status_widget.dart';
 import '../../../../../shared/widgets/skeleton_loader_widget.dart';
 import '../../../data/db/app_database.dart' as app_db;
@@ -476,24 +477,19 @@ class _ActiveOrdersTabState extends State<_ActiveOrdersTab>
                 result.lastSyncTime;
           }
 
-          // Show success message
+          // Show the result as a top pill, never a bottom sheet.
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Sync complete: Orders and measurements updated'),
-                duration: Duration(seconds: 2),
-                backgroundColor: Colors.green,
-              ),
+            showTopRefreshBanner(
+              context,
+              'Sync complete: Orders and measurements updated',
             );
           }
         } catch (e) {
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Sync failed: $e'),
-                duration: const Duration(seconds: 3),
-                backgroundColor: Colors.red,
-              ),
+            showTopRefreshBanner(
+              context,
+              'Sync failed: $e',
+              success: false,
             );
           }
         }
@@ -702,24 +698,19 @@ class _CompletedOrdersTabState extends State<_CompletedOrdersTab>
                 result.lastSyncTime;
           }
 
-          // Show success message
+          // Show the result as a top pill, never a bottom sheet.
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Sync complete: Orders and measurements updated'),
-                duration: Duration(seconds: 2),
-                backgroundColor: Colors.green,
-              ),
+            showTopRefreshBanner(
+              context,
+              'Sync complete: Orders and measurements updated',
             );
           }
         } catch (e) {
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Sync failed: $e'),
-                duration: const Duration(seconds: 3),
-                backgroundColor: Colors.red,
-              ),
+            showTopRefreshBanner(
+              context,
+              'Sync failed: $e',
+              success: false,
             );
           }
         }

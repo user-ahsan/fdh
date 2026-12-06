@@ -370,7 +370,7 @@ class SyncDiagnosticsScreen extends HookConsumerWidget {
             content: Text(
               ok
                   ? 'Database sync completed successfully'
-                  : 'Database sync failed — see logs',
+                  : 'Database sync failed, see logs',
             ),
           ),
         );

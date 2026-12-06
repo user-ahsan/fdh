@@ -40,18 +40,11 @@ class PaymentInfoSection extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(UIConstants.spacingSm),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(UIConstants.radius),
-                  ),
-                  child: Icon(
+                Icon(
                     Icons.payments_outlined,
-                    size: UIConstants.iconSizeSm,
+                    size: 28,
                     color: Theme.of(context).colorScheme.primary,
                   ),
-                ),
                 const SizedBox(width: UIConstants.spacingMd),
                 Text(
                   'Payment Information',
@@ -157,6 +150,12 @@ class PaymentInfoSection extends StatelessWidget {
       ).copyWith(fontWeight: UIConstants.fontWeightSemiBold),
       decoration: InputDecoration(
         labelText: 'Total Amount',
+        hintText: 'Enter total amount',
+        hintStyle: TextStyle(
+          color: Theme.of(
+            context,
+          ).colorScheme.onSurfaceVariant.withOpacity(0.45),
+        ),
         prefixText: '${SettingsService.currency} ',
         prefixIcon: Icon(
           Icons.account_balance_wallet,
@@ -198,6 +197,12 @@ class PaymentInfoSection extends StatelessWidget {
       ).copyWith(fontWeight: UIConstants.fontWeightSemiBold),
       decoration: InputDecoration(
         labelText: 'Advance Amount',
+        hintText: 'Enter advance amount',
+        hintStyle: TextStyle(
+          color: Theme.of(
+            context,
+          ).colorScheme.onSurfaceVariant.withOpacity(0.45),
+        ),
         prefixText: '${SettingsService.currency} ',
         prefixIcon: Icon(
           Icons.payments,

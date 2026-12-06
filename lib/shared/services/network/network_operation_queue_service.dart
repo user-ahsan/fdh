@@ -32,6 +32,15 @@ class NetworkOperationQueueService {
       );
 
       if (existing != null) {
+        // Dedupe: keep the single pending operation, but refresh its
+        // payload so the newest offline edit is what syncs.
+        await _dao.updateQueueOperation(
+          NetworkOperationsQueueCompanion(
+            id: Value(existing.id),
+            priority: Value(priority.value),
+            metadata: Value(metadata != null ? jsonEncode(metadata) : null),
+          ),
+        );
         return existing.id;
       }
 
@@ -377,7 +386,15 @@ class NetworkOperationQueueService {
     }
   }
 
+  static bool _disposed = false;
+
   static void dispose() {
+    // Idempotent: a second dispose, or a dispose after the app
+    // already tore the stream down, must never throw.
+    if (_disposed || _operationUpdatesController.isClosed) {
+      return;
+    }
+    _disposed = true;
     _operationUpdatesController.close();
   }
 }

@@ -13,14 +13,21 @@ enum SyncOperation {
 
 class SyncCoordinator {
   factory SyncCoordinator() => _instance;
-  SyncCoordinator._internal();
+  SyncCoordinator._internal() : _minSyncInterval = _defaultMinSyncInterval;
+
+  /// A coordinator that is independent of the app-wide singleton.
+  /// Used by [UnifiedSyncService] so one service owns its own
+  /// debounce state, and by tests so runs never interfere.
+  SyncCoordinator.detached({Duration minSyncInterval = _defaultMinSyncInterval})
+      : _minSyncInterval = minSyncInterval;
   static final SyncCoordinator _instance = SyncCoordinator._internal();
 
   final Map<SyncOperation, Completer<SyncResult>> _activeSyncs = {};
   final Map<SyncOperation, DateTime> _lastSyncTimes = {};
   final Map<SyncOperation, int> _syncCounts = {};
 
-  static const Duration _minSyncInterval = Duration(seconds: 5);
+  static const Duration _defaultMinSyncInterval = Duration(seconds: 5);
+  final Duration _minSyncInterval;
 
   // Check if two operations conflict (meaning they mutate the same data sets)
   bool _conflicts(SyncOperation op1, SyncOperation op2) {

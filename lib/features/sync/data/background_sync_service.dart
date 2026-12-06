@@ -1,13 +1,10 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:workmanager/workmanager.dart';
 
-import '../../../../shared/config/supabase_config.dart';
 import '../../../../shared/services/core/error_handling_service.dart';
 import '../../../../shared/services/core/sync_engine.dart';
 import '../../orders/data/db/app_database.dart';
@@ -19,7 +16,6 @@ class BackgroundSyncService {
 
   // Mutex to prevent concurrent background syncs
   static bool _syncInProgress = false;
-  static DateTime? _lastSyncAttempt;
 
   // Cache initialization state to avoid expensive re-initialization
   static bool _hasInitialized = false;
@@ -28,9 +24,16 @@ class BackgroundSyncService {
   // Startup phase tracking to prevent sync during critical startup
   static bool _isStartupPhase = true;
 
-  // Initialize background sync
+  // Initialize background sync.
+  //
+  // No WorkManager is used here. WorkManager failed in testing and
+  // does not work universally across platforms. Sync now runs as one
+  // Dart service while the app is alive (UnifiedSyncService), driven
+  // by a timer, connectivity changes and app lifecycle events. This
+  // method only marks the service initialized so existing callers
+  // keep working.
   static Future<void> initialize() async {
-    // Skip if initialized in last 10 minutes (avoid redundant WorkManager setup)
+    // Skip if initialized in last 10 minutes (avoid redundant setup)
     if (_hasInitialized && _lastInitTime != null) {
       final elapsed = DateTime.now().difference(_lastInitTime!);
       if (elapsed.inMinutes < 10) {
@@ -40,98 +43,11 @@ class BackgroundSyncService {
         return;
       }
     }
-    try {
-      if (kIsWeb ||
-          defaultTargetPlatform == TargetPlatform.windows ||
-          defaultTargetPlatform == TargetPlatform.macOS ||
-          defaultTargetPlatform == TargetPlatform.linux) {
-        // Desktop/web: use connectivity-triggered sync only
-        print(
-          '[BackgroundSyncService] Desktop/web platform detected, using connectivity-triggered sync',
-        );
-        _hasInitialized = true;
-        _lastInitTime = DateTime.now();
-        return;
-      }
-
-      // Mobile platforms: enable WorkManager
-      print(
-        '[BackgroundSyncService] Initializing WorkManager for mobile platform',
-      );
-
-      // Ensure WorkManager is properly initialized
-      await Workmanager().initialize(
-        callbackDispatcher,
-        isInDebugMode: kDebugMode, // Use debug mode in debug builds
-      );
-
-      // Cancel any existing tasks first
-      await Workmanager().cancelAll();
-
-      await Workmanager().registerPeriodicTask(
-        'syncOrders_lightweight',
-        'syncOrders_lightweight',
-        frequency: _syncInterval,
-        constraints: Constraints(
-          networkType: NetworkType.connected, // any connection
-          requiresBatteryNotLow: false,
-          requiresCharging: false,
-          requiresDeviceIdle: false,
-        ),
-        backoffPolicy: BackoffPolicy.exponential,
-        backoffPolicyDelay: const Duration(minutes: 1),
-        initialDelay: const Duration(minutes: 5),
-      );
-
-      await Workmanager().registerPeriodicTask(
-        'syncOrders_heavy',
-        'syncOrders_heavy',
-        frequency: _syncInterval,
-        constraints: Constraints(
-          networkType: NetworkType.unmetered, // Wi-Fi only
-          requiresBatteryNotLow: true, // Needs battery
-          requiresCharging: false,
-          requiresDeviceIdle: false,
-        ),
-        backoffPolicy: BackoffPolicy.exponential,
-        backoffPolicyDelay: const Duration(minutes: 1),
-        initialDelay: const Duration(minutes: 5),
-      );
-
-      print(
-        '[BackgroundSyncService] WorkManager periodic task registered successfully',
-      );
-
-      // Also register a one-off task for immediate sync needs
-      await Workmanager().registerOneOffTask(
-        'immediateSync',
-        'immediateSync',
-        constraints: Constraints(networkType: NetworkType.connected),
-      );
-
-      print(
-        '[BackgroundSyncService] WorkManager one-off task registered for immediate sync',
-      );
-
-      print(
-        '[BackgroundSyncService] WorkManager initialized successfully',
-      );
-
-      // Mark as initialized
-      _hasInitialized = true;
-      _lastInitTime = DateTime.now();
-    } catch (e) {
-      print('[BackgroundSyncService] WorkManager initialization failed: $e');
-      ErrorHandlingService.handleError(
-        'WorkManager initialization failed: $e',
-        exception: e,
-        context: 'BackgroundSyncService.initialize',
-      );
-      // Fallback to connectivity-triggered sync
-      print(
-        '[BackgroundSyncService] Falling back to connectivity-triggered sync',
-      );
-    }
+    print(
+      '[BackgroundSyncService] Dart sync only, no WorkManager. Sync is driven by UnifiedSyncService (timer, connectivity, lifecycle).',
+    );
+    _hasInitialized = true;
+    _lastInitTime = DateTime.now();
   }
 
   // Start background sync
@@ -151,30 +67,8 @@ class BackgroundSyncService {
       // We do this concurrently so it doesn't block, giving us instant results if app is active
       Future.microtask(performBackgroundSync);
 
-      // Only use Workmanager on mobile platforms as a backup
-      if (kIsWeb ||
-          defaultTargetPlatform == TargetPlatform.windows ||
-          defaultTargetPlatform == TargetPlatform.macOS ||
-          defaultTargetPlatform == TargetPlatform.linux) {
-        return;
-      }
-
-      // Mobile platforms: check if WorkManager is available and working
-      try {
-        // Try to trigger immediate sync via WorkManager in case the app is about to die
-        await Workmanager().registerOneOffTask(
-          'immediateSync_${DateTime.now().millisecondsSinceEpoch}',
-          'immediateSync',
-          constraints: Constraints(networkType: NetworkType.connected),
-        );
-        print(
-          '[BackgroundSyncService] Triggered immediate sync via WorkManager',
-        );
-      } catch (workManagerError) {
-        print(
-          '[BackgroundSyncService] WorkManager not available for backup sync: $workManagerError',
-        );
-      }
+      // No WorkManager backup: sync runs in Dart through
+      // UnifiedSyncService while the app is alive.
     } catch (e) {
       print('[BackgroundSyncService] Background sync start failed: $e');
       ErrorHandlingService.handleError(
@@ -186,38 +80,12 @@ class BackgroundSyncService {
     }
   }
 
-  // Stop background sync
+  // Stop background sync. No WorkManager tasks exist any more, so
+  // this only stops the in-app periodic sync and clears the last
+  // sync time to force a fresh sync on the next start.
   static Future<void> stopBackgroundSync() async {
     try {
-      // Only use Workmanager on mobile platforms
-      if (kIsWeb ||
-          defaultTargetPlatform == TargetPlatform.windows ||
-          defaultTargetPlatform == TargetPlatform.macOS ||
-          defaultTargetPlatform == TargetPlatform.linux) {
-        // For desktop/web, just stop the periodic timer
-        print(
-          '[BackgroundSyncService] Desktop/web platform, stopping periodic sync',
-        );
-        AppLifecycleManager.stopPeriodicSync();
-        return;
-      }
-
-      // Mobile platforms: cancel WorkManager tasks
-      print('[BackgroundSyncService] Cancelling WorkManager tasks');
-
-      try {
-        await Workmanager().cancelAll();
-        print(
-          '[BackgroundSyncService] All WorkManager tasks cancelled successfully',
-        );
-      } catch (e) {
-        print('[BackgroundSyncService] Failed to cancel WorkManager tasks: $e');
-        ErrorHandlingService.handleError(
-          'Workmanager cancel failed: $e',
-          exception: e,
-          context: 'BackgroundSyncService.stopBackgroundSync',
-        );
-      }
+      AppLifecycleManager.stopPeriodicSync();
 
       // Clear last sync time to force fresh sync on next start
       final prefs = await SharedPreferences.getInstance();
@@ -298,7 +166,6 @@ class BackgroundSyncService {
       return;
     }
     _syncInProgress = true;
-    _lastSyncAttempt = DateTime.now();
 
     try {
       // Check if background sync is enabled
@@ -362,75 +229,8 @@ class BackgroundSyncService {
   }
 }
 
-// Background task callback
-@pragma('vm:entry-point')
-void callbackDispatcher() {
-  Workmanager().executeTask((task, inputData) async {
-    try {
-      print('[BackgroundSyncService] Executing background task: $task');
-
-      // Check if Supabase is already initialized before attempting initialization
-      var supabaseInitialized = false;
-      try {
-        // Try to access Supabase instance - if it doesn't throw, it's initialized
-        final _ = Supabase.instance.client;
-        supabaseInitialized = true;
-        print('[BackgroundSyncService] Supabase already initialized');
-      } catch (_) {
-        // Not initialized yet
-      }
-
-      // Only initialize if not already done
-      if (!supabaseInitialized) {
-        try {
-          await Supabase.initialize(
-            url: SupabaseConfig.url,
-            anonKey: SupabaseConfig.anonKey,
-          );
-          print(
-            '[BackgroundSyncService] Supabase initialized in background isolate',
-          );
-        } catch (e) {
-          print('[BackgroundSyncService] Supabase initialization failed: $e');
-          // Continue anyway - might still work
-        }
-      }
-
-      // Initialize ErrorHandlingService
-      await ErrorHandlingService.initialize();
-
-      switch (task) {
-        case 'syncOrders_lightweight':
-          print('[BackgroundSyncService] Executing lightweight periodic sync');
-          await BackgroundSyncService.performBackgroundSync(heavy: false);
-          break;
-        case 'syncOrders_heavy':
-          print('[BackgroundSyncService] Executing heavy periodic sync');
-          await BackgroundSyncService.performBackgroundSync(heavy: true);
-          break;
-        case 'immediateSync':
-          print('[BackgroundSyncService] Executing immediate sync');
-          await BackgroundSyncService.performBackgroundSync();
-          break;
-        default:
-          print('[BackgroundSyncService] Unknown task: $task');
-          break;
-      }
-
-      print('[BackgroundSyncService] Background task completed successfully');
-      return Future.value(true);
-    } catch (e) {
-      print('[BackgroundSyncService] Background task failed: $e');
-      ErrorHandlingService.handleError(
-        'Background task failed: $e',
-        exception: e,
-        type: ErrorType.sync,
-        context: 'BackgroundSyncService.callbackDispatcher',
-      );
-      return Future.value(false);
-    }
-  });
-}
+// WorkManager background callback removed. Sync runs only
+// in Dart through UnifiedSyncService while the app is alive.
 
 // App lifecycle manager for non-Android platforms
 class AppLifecycleManager {

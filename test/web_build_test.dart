@@ -59,5 +59,12 @@ void main() {
         contains('WebDatabase'),
       );
     });
+
+    test('web index.html loads local sql-wasm.js and sql-wasm.wasm exists', () {
+      final indexHtml = File('web/index.html').readAsStringSync();
+      expect(indexHtml, contains('sql-wasm.js'));
+      expect(File('web/sql-wasm.js').existsSync(), isTrue);
+      expect(File('web/sql-wasm.wasm').existsSync(), isTrue);
+    });
   });
 }
